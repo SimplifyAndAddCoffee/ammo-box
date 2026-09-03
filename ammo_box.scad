@@ -65,7 +65,7 @@ box_rows = 10; // [1:1:40]
 // Pockets along X
 box_columns = 10; // [1:1:40]
 
-// Material between neighbouring pockets; 0 leaves a knife edge
+// Material between neighbouring pockets; 0 leaves a knife edge -- must override printer minimum feature width to 85%
 box_inner_wall_thickness = 0.0; // [0:0.1:5]
 
 // Percent of cartridge length standing above the pocket block
@@ -79,16 +79,16 @@ box_corner_radius = 2.0; // [0:0.5:10]
 // Perimeter wall
 box_outer_wall_thickness = 2.4; // [1:0.1:6]
 // Floor under the pockets
-box_bottom_thickness = 2.4; // [0.8:0.1:6]
+box_bottom_thickness = 2.0; // [0.8:0.1:6]
 // Ceiling panel carried by the lid
 lid_panel_thickness = 1.6; // [0.8:0.1:6]
 
 /* [Clearances] */
 
 // Added to the pocket radius
-cartridge_hole_clearance = 0.04; // [0:0.01:0.5]
+cartridge_hole_clearance = 0.12; // [0:0.01:0.5]
 // Added to the rim counterbore radius
-rim_counterbore_clearance = 0.04; // [0:0.01:0.5]
+rim_counterbore_clearance = 0.12; // [0:0.01:0.5]
 // Extra fudge folded into every fit
 global_print_clearance = 0.0; // [0:0.01:0.5]
 // Air above the rim, under the ceiling; raise to ~1.0 with a conforming nose socket
@@ -96,7 +96,7 @@ cartridge_headroom = 0.5; // [0:0.1:5]
 // Extra height so the sliding lid clears every rim
 box_cavity_overhead_clearance = 0.5; // [0:0.1:5]
 // Sliding gap at the base/lid seam
-box_lid_clearance = 0.06; // [0:0.01:0.5]
+box_lid_clearance = 0.15; // [0:0.01:0.5]
 // Air between the outermost pocket and the wall
 cavity_side_clearance = 0.3; // [0:0.05:2]
 
@@ -106,20 +106,20 @@ cavity_side_clearance = 0.3; // [0:0.05:2]
 lid_rail_style = "half"; // [full, half]
 
 // full: dovetail root width. half: tongue root thickness
-lid_rail_width = 0.9; // [0.3:0.05:4]
+lid_rail_width = 0.8; // [0.3:0.05:4]
 // full: extra half-width per side. half: outboard growth at the top
-lid_rail_flare = 0.85; // [0.1:0.05:3]
+lid_rail_flare = 0.60; // [0.1:0.05:3]
 // Rail height above the seam
 lid_rail_height = 1.2; // [0.4:0.1:4]
 // Rail-to-groove sliding fit
-lid_rail_clearance = 0.06; // [0:0.01:0.4]
+lid_rail_clearance = 0.1; // [0:0.01:0.4]
 // Thinnest wall the joint is allowed to leave
 lid_rail_skin = 0.5; // [0.2:0.05:2]
 
 // Snap bump sphere diameter
-lid_detent_diameter = 1.1; // [0.4:0.05:3]
+lid_detent_diameter = 1.4; // [0.4:0.05:3]
 // Interference the lid flexes over to snap home
-lid_detent_engagement = 0.25; // [0:0.05:1]
+lid_detent_engagement = 0.1; // [0:0.05:1]
 // Open travel as a fraction of box width
 lid_open_fraction = 0.40; // [0.1:0.05:0.9]
 
@@ -128,15 +128,15 @@ lid_open_fraction = 0.40; // [0.1:0.05:0.9]
 // inset: male ring on the lid. outset: male ring under the base
 stacking_lip_type = "inset"; // [inset, outset]
 // Ring wall thickness
-stacking_lip_width = 1.6; // [0.4:0.1:5]
+stacking_lip_width = 1.2; // [0.4:0.1:5]
 // Ring height
-stacking_lip_height = 1.6; // [0.4:0.1:6]
+stacking_lip_height = 1.2; // [0.4:0.1:6]
 // Male-to-female stacking fit
-stacking_lip_clearance = 0.15; // [0:0.01:0.6]
+stacking_lip_clearance = 0.2; // [0:0.01:0.6]
 // Depth the insert tab sinks into the lid channel
-stacking_lip_tab_depth = 0.4; // [0.1:0.05:2]
+stacking_lip_tab_depth = 0.6; // [0.1:0.05:2]
 // Insert tab fit in its channel
-stacking_lip_tab_clearance = 0.10; // [0:0.01:0.5]
+stacking_lip_tab_clearance = 0.15; // [0:0.01:0.5]
 
 // Slide gap between end-to-end nested boxes; hex pattern only
 nest_clearance = 0.3; // [0:0.05:2]
@@ -146,7 +146,7 @@ nest_clearance = 0.3; // [0:0.05:2]
 // Any font installed on this machine
 label_font = "Overpass:style=Bold";
 // Deboss depth; label-only renders emit matching positives
-label_depth = 0.8; // [0.2:0.1:3]
+label_depth = 0.6; // [0.2:0.1:3]
 // Lid text height
 label_size_lid = 6.0; // [2:0.5:20]
 // Side text height
@@ -159,7 +159,21 @@ plate_gap = 5.0; // [0:0.5:30]
 // auto picks whichever arrangement has the smaller longest edge
 plate_layout = "auto"; // [auto, rows_y, rows_x]
 
-/* [Watermark] */
+/* [Printer] */
+
+// Slicer layer height; the seam and ceiling snap to it so rail and detent land on layer boundaries
+layer_height = 0.2; // [0:0.01:0.4]
+// First layer height; set equal to layer_height for exact alignment
+first_layer_height = 0.2; // [0:0.01:0.5]
+
+
+/* [Preview] */
+
+// Cartridges drawn per axis in assembly_preview
+preview_cartridge_count = 3; // [0:1:20]
+
+/* [Hidden] */
+
 
 // Deboss a QR code and maker text into the bottom of the base
 watermark_enable = true;
@@ -170,7 +184,7 @@ watermark_qr_ecc = "M"; // [L, M, Q, H]
 // QR patch size, square
 watermark_qr_size = 23.2; // [8:0.1:80]
 // Skip the watermark if scaling drops the QR below this
-watermark_qr_min_size = 14.0; // [8:0.5:40]
+watermark_qr_min_size = 20.0; // [8:0.5:40]
 // Maker text under the QR
 watermark_text = "SimplifyAndAddCoffee";
 // Maker text cap height
@@ -181,13 +195,6 @@ watermark_gap = 1.6; // [0:0.1:10]
 watermark_depth = 0.4; // [0.2:0.05:2]
 // Clear space kept inside the wall
 watermark_margin = 2.0; // [0:0.5:10]
-
-/* [Preview] */
-
-// Cartridges drawn per axis in assembly_preview
-preview_cartridge_count = 3; // [0:1:20]
-
-/* [Hidden] */
 
 // ============================================================
 //  SECTION 1: DERIVED VALUES
@@ -251,7 +258,7 @@ _governing_r = max(_hole_r, _rim_r);
 
 // ── 1c. Grid ──
 _square      = (packing_pattern == "square");
-_cell_insc_r = _governing_r + box_inner_wall_thickness / 2;
+_cell_insc_r = max(_governing_r, _hole_r + box_inner_wall_thickness / 2);
 _cell_circ_r = _cell_insc_r / cos(30);
 _col_pitch_x   = 2 * _cell_insc_r;
 _row_pitch_y   = _square ? _col_pitch_x : 1.5 * _cell_circ_r;
@@ -273,11 +280,15 @@ _nest_depth = _square ? 0 : max(0, min(_row_stagger_x, _nest_limit(_row_pitch_y)
                                        _nest_limit(2 * _row_pitch_y)) - nest_clearance);
 _nest_pitch = _box_width - _nest_depth;
 
+function _snap(z) = layer_height <= 0 ? z
+    : first_layer_height + ceil((z - first_layer_height) / layer_height - 1e-6) * layer_height;
+
 // ── 1f. Height stack ──
-_pocket_depth = _cart_col * (1 - percent_cartridge_exposed / 100);
-_seam_z       = box_bottom_thickness + _pocket_depth;
+_seam_z       = _snap(box_bottom_thickness + _cart_col * (1 - percent_cartridge_exposed / 100));
+_pocket_depth = _seam_z - box_bottom_thickness;
 _rim_z        = box_bottom_thickness + _cart_col + _length_clearance;
-_ceiling_z    = _rim_z + cartridge_headroom + box_cavity_overhead_clearance;
+_ceiling_z    = _snap(_rim_z + cartridge_headroom + box_cavity_overhead_clearance);
+
 _box_total_height = _ceiling_z + lid_panel_thickness;
 _exposed_height   = _cart_col - _pocket_depth;
 _lid_wall_height  = _ceiling_z - _seam_z - box_lid_clearance;
@@ -312,8 +323,10 @@ _rail_x_limit = _box_width - _seam_x;   // end of the constant-section band
 _detent_r     = lid_detent_diameter / 2;
 _detent_x_closed = _seam_x + _wall + lid_detent_diameter;
 _detent_x_open   = _detent_x_closed + _lid_travel;
-_detent_z = _seam_z + lid_rail_height + lid_rail_clearance
-          + lid_detent_engagement - _detent_r;
+//_detent_z = _seam_z + lid_rail_height + lid_rail_clearance     + lid_detent_engagement - _detent_r;
+_detent_z = _seam_z + lid_rail_height / 2;
+_detent_u = _wall - lid_rail_width - lid_rail_clearance - lid_detent_engagement + _detent_r;
+
 
 // ── 1i. Misc ──
 _lip_inset = box_outer_wall_thickness - stacking_lip_width;
@@ -388,6 +401,16 @@ assert(!_bottleneck || _shld_d <= cart_base_diameter(_CART) + 1e-6, str(
 assert(!_bottleneck || _body_l > 0.5, str(
     "Bottleneck geometry does not close: neck (", _neck_l, ") + shoulder cone (",
     _shld_axial, ") >= case length (", _case_len, ")."));
+    
+    assert(stacking_lip_type != "inset" || box_bottom_thickness >= stacking_lip_height + 0.6, str(
+    "Inset lip recess (", stacking_lip_height, ") leaves under 0.6 mm of floor above it (bottom ",
+    box_bottom_thickness, "). Thicken the floor or shorten the lip."));
+assert(max(stacking_lip_tab_depth, _label_t) < lid_panel_thickness - 0.4, str(
+    "Tab channel / label recess too deep for a ", lid_panel_thickness, " mm lid panel."));
+
+if (stacking_lip_type == "outset")
+    echo("WARNING: outset lip makes the whole floor a bridge over a thin ring — needs full support.");
+
 
 if (_bottleneck && (_neck_wall < 0.15 || _neck_wall > 0.7))
     echo("WARNING: implausible neck wall", _neck_wall,
@@ -429,6 +452,7 @@ function pocket_x(col, row) =
     _halo_r + col * _col_pitch_x + ((row % 2 == 1) ? _row_stagger_x : 0);
 function pocket_y(row) = _halo_r + row * _row_pitch_y;
 function _label_lines(v) = is_string(v) ? [v] : v;
+
 
 // ============================================================
 //  SECTION 4: CARTRIDGE GEOMETRY
