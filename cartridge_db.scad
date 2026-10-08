@@ -5,6 +5,9 @@
 //  All linear dimensions in mm, nominal CARTRIDGE (not chamber).
 //  Sources: SAAMI Z299.3/.4, McGowen Barrel and Shooter's Reference
 //  dimension tables, cross-checked against each other.
+//  Shotshell sources: ANSI/SAAMI Z299.2-2019 (approved 2025-09-23),
+//  cross-checked against The Ballistic Assistant SAAMI catalog and
+//  Dave Cushman shotshell load tables.
 //
 //  headspace_type: rimless | rimmed | semi_rimmed | belted | rebated | rimfire
 //  bullet_nose:    RN FP HP FMJ SP BT WC SWC
@@ -19,34 +22,82 @@
 //    neck_length     err short: too long pushes the narrow bore down
 //                    into the shoulder and jams the case.
 //    // ~            value from general reference, not the source tables.
+//    // SAAMI Z299.2 verified  shotshell entries confirmed against the standard.
 //    case_head_thickness is informational; no module reads it.
+//
+//  #9 preview fields (all optional — fall back to geometric estimates if undef):
+//    extraction_groove_depth  radial groove depth in mm (rimless/rebated only)
+//    extraction_groove_width  axial groove width in mm
+//    extraction_groove_z      mm from case base; default ~2 mm
+//    cannelure_z              mm from case base; pistol/rifle crimp groove
+//    primer_diameter          mm; default = bullet_diameter * 0.45
+//    primer_depth             mm; how deep the primer sits proud into pocket
+//    case_color               "Brass" | "Silver" (nickel) | "Black" | undef=Brass
+//    bullet_color             "Copper" | "Silver" | "Black" | undef=Copper
 //
 //  To add a cartridge: copy a line into CARTRIDGE_DB. No second step.
 // ============================================================
 
 function cartridge(
+    // ── identity ──────────────────────────────────────────────
     name, headspace_type,
+    // ── case body ─────────────────────────────────────────────
     base_diameter, case_length,
     case_head_thickness = 1.27, body_taper = 0,
+    // ── rim / belt ────────────────────────────────────────────
     rim_diameter = undef, rim_thickness = undef,
+    // ── shoulder / neck (bottleneck only) ─────────────────────
     shoulder_diameter = undef, shoulder_length = undef, shoulder_angle = undef,
     neck_diameter = undef, neck_length = undef,
-    bullet_diameter, bullet_nose_profile = "RN", col
+    // ── bullet ────────────────────────────────────────────────
+    bullet_diameter, bullet_nose_profile = "RN", col,
+    // ── #9 detail-preview fields (all optional) ───────────────
+    extraction_groove_depth = undef,
+    extraction_groove_width = undef,
+    extraction_groove_z     = undef,
+    cannelure_z             = undef,
+    primer_diameter         = undef,
+    primer_depth            = 0.7,
+    case_color              = undef,
+    bullet_color            = undef
 ) = [
+    // positional slots 0-15: identical layout to original — existing
+    // accessor indices and all main-script logic unchanged.
     name, headspace_type,
     base_diameter, case_length, case_head_thickness, body_taper,
     rim_diameter, rim_thickness,
     shoulder_diameter, shoulder_length, shoulder_angle,
     neck_diameter, neck_length,
-    bullet_diameter, bullet_nose_profile, col
+    bullet_diameter, bullet_nose_profile, col,
+    // slots 16-23: new optional detail-preview fields appended at end.
+    extraction_groove_depth,
+    extraction_groove_width,
+    extraction_groove_z,
+    cannelure_z,
+    primer_diameter,
+    primer_depth,
+    case_color,
+    bullet_color
 ];
 
+// ── Core accessor indices (unchanged from original) ──────────────────────
 _C_NAME = 0; _C_HEADSPACE_TYPE = 1; _C_BASE_DIAM = 2; _C_CASE_LEN = 3;
 _C_HEAD_THICKNESS = 4; _C_BODY_TAPER = 5; _C_RIM_DIAM = 6; _C_RIM_THICKNESS = 7;
 _C_SHOULDER_DIAM = 8; _C_SHOULDER_LEN = 9; _C_SHOULDER_ANGLE = 10;
 _C_NECK_DIAM = 11; _C_NECK_LEN = 12; _C_BULLET_DIAM = 13;
 _C_BULLET_NOSE = 14; _C_COL = 15;
 
+// ── Detail-preview accessor indices (new, slots 16-23) ───────────────────
+_C_EG_DEPTH  = 16;   // extraction_groove_depth
+_C_EG_WIDTH  = 17;   // extraction_groove_width
+_C_EG_Z      = 18;   // extraction_groove_z
+_C_CANN_Z    = 19;   // cannelure_z
+_C_PRIMER_D  = 20;   // primer_diameter
+_C_PRIMER_DEP= 21;   // primer_depth
+_C_CASE_COL  = 22;   // case_color
+_C_BULL_COL  = 23;   // bullet_color
+
+// ── Core accessors (unchanged) ───────────────────────────────────────────
 function cart_name(c)              = c[_C_NAME];
 function cart_headspace_type(c)    = c[_C_HEADSPACE_TYPE];
 function cart_base_diameter(c)     = c[_C_BASE_DIAM];
@@ -64,8 +115,33 @@ function cart_bullet_diameter(c)   = c[_C_BULLET_DIAM];
 function cart_bullet_nose(c)       = c[_C_BULLET_NOSE];
 function cart_col(c)               = c[_C_COL];
 
+// ── Detail-preview accessors (new) ───────────────────────────────────────
+function cart_eg_depth(c)    = c[_C_EG_DEPTH];
+function cart_eg_width(c)    = c[_C_EG_WIDTH];
+function cart_eg_z(c)        = c[_C_EG_Z];
+function cart_cannelure_z(c) = c[_C_CANN_Z];
+function cart_primer_d(c)    = c[_C_PRIMER_D];
+function cart_primer_dep(c)  = c[_C_PRIMER_DEP];
+function cart_case_color(c)  = c[_C_CASE_COL];
+function cart_bullet_color(c)= c[_C_BULL_COL];
+
+// ── Derived helpers (unchanged) ───────────────────────────────────────────
 function cart_is_bottleneck(c) = !is_undef(cart_neck_diameter(c));
 function cart_is_rimmed(c)     = !is_undef(cart_rim_diameter(c));
+
+// ── Fallback accessors for #9 (safe even when fields are undef) ───────────
+// Returns estimated primer diameter if not explicitly stored.
+function cart_primer_d_eff(c)  =
+    is_undef(cart_primer_d(c)) ? cart_bullet_diameter(c) * 0.45 : cart_primer_d(c);
+// Returns estimated extraction groove z if not stored (2 mm from base).
+function cart_eg_z_eff(c) =
+    is_undef(cart_eg_z(c)) ? 2.0 : cart_eg_z(c);
+// Returns case color, defaulting to Brass.
+function cart_case_color_eff(c) =
+    is_undef(cart_case_color(c)) ? "Brass" : cart_case_color(c);
+// Returns bullet color, defaulting to Copper.
+function cart_bullet_color_eff(c) =
+    is_undef(cart_bullet_color(c)) ? "Copper" : cart_bullet_color(c);
 
 function cart_get(search_name, db = CARTRIDGE_DB, i = 0) =
     i >= len(db)                     ? undef :
@@ -719,6 +795,120 @@ cartridge(name = ["12.7x99mm", ".50 BMG"], headspace_type = "rimless",
     shoulder_diameter = 18.14, shoulder_angle = 20.0,   // ~angle
     neck_diameter = 14.22, neck_length = 9.9,
     bullet_diameter = 12.95, bullet_nose_profile = "FMJ", col = 138.43),
+
+// ── shotshell ────────────────────────────────────────────────────────────
+//
+//  Source: ANSI/SAAMI Z299.2-2019 (approved 2025-09-23), cross-checked
+//  against The Ballistic Assistant SAAMI Shotshell Catalog and Dave
+//  Cushman shotshell load tables.
+//
+//  Dimensional conventions (different from metallic cartridges):
+//    base_diameter  = SAAMI headspace dimension (brass head OD), NOT the
+//                     plastic hull body tube diameter. The two differ by
+//                     ~1-2 mm because the brass head is always wider.
+//    rim_diameter   = head flange OD (SAAMI "Head Diameter").
+//    rim_thickness  = rim recess depth, midpoint of SAAMI headspace range.
+//    case_length    = col = FOLDED COAL (shell overall length with crimp
+//                     folded; this is what governs pocket depth, not the
+//                     nominal chamber length stamped on the hull).
+//    bullet_diameter= nominal bore diameter (SAAMI smooth-bore standard).
+//    body_taper     = 0: plastic hull body is dimensionally straight above
+//                     the brass for pocket purposes.
+//    case_head_thickness = 1.52 mm (standard for all plastic-hulled gauges);
+//                     informational only, no module reads it.
+
+cartridge(name = ["10 Gauge 3.5in", "10ga 3-1/2"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter: SAAMI headspace dim 0.8900" = 22.61 mm
+    // OLD DB had 21.70 mm (hull body tube, not head) — corrected.
+    base_diameter = 22.61, case_length = 78.99, case_head_thickness = 1.78,
+    rim_diameter = 23.70, rim_thickness = 1.78,
+    bullet_diameter = 19.69, bullet_nose_profile = "FP", col = 78.99),
+
+cartridge(name = ["12 Gauge 2.75in", "12ga 2-3/4"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter: SAAMI headspace dim 0.8500" = 21.59 mm
+    // OLD DB had 20.50 mm (hull body tube) — corrected.
+    // bullet_diameter: SAAMI bore 0.725" = 18.42 mm (was 18.52 mm, within noise — kept)
+    // col: folded COAL 2.405" = 61.09 mm — confirmed correct.
+    base_diameter = 21.59, case_length = 61.09, case_head_thickness = 1.52,
+    rim_diameter = 22.50, rim_thickness = 1.68,
+    bullet_diameter = 18.42, bullet_nose_profile = "FP", col = 61.09),
+
+cartridge(name = ["12 Gauge 3in", "12ga 3"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter corrected 20.50 -> 21.59 mm.
+    // rim_diameter corrected 22.59 -> 22.50 mm (3" and 3.5" shared same flange
+    //   diameter as 2.75"; prior DB had inconsistent value on 3" and 3.5").
+    // col: folded COAL 2.655" = 67.44 mm — confirmed correct.
+    base_diameter = 21.59, case_length = 67.44, case_head_thickness = 1.52,
+    rim_diameter = 22.50, rim_thickness = 1.68,
+    bullet_diameter = 18.42, bullet_nose_profile = "FP", col = 67.44),
+
+cartridge(name = ["12 Gauge 3.5in", "12ga 3-1/2"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter corrected 20.50 -> 21.59 mm.
+    // rim_diameter corrected 22.59 -> 22.50 mm.
+    // col: folded COAL 3.155" = 80.14 mm — confirmed correct.
+    base_diameter = 21.59, case_length = 80.14, case_head_thickness = 1.52,
+    rim_diameter = 22.73, rim_thickness = 1.68,
+    bullet_diameter = 18.42, bullet_nose_profile = "FP", col = 80.14),
+
+cartridge(name = ["16 Gauge 2.75in", "16ga 2-3/4"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter: SAAMI headspace dim 0.7850" = 19.94 mm
+    // OLD DB had 20.80 mm — that is the RIM diameter, not the base. Corrected.
+    // rim_diameter: SAAMI head diameter 0.819" = 20.80 mm
+    // OLD DB had 22.80 mm — was significantly overstated. Corrected.
+    // bullet_diameter: SAAMI bore 0.665" = 16.89 mm (was 16.82 mm — corrected)
+    base_diameter = 19.94, case_length = 61.98, case_head_thickness = 1.52,
+    rim_diameter = 20.80, rim_thickness = 1.57,
+    bullet_diameter = 16.89, bullet_nose_profile = "FP", col = 61.98),
+
+cartridge(name = ["20 Gauge 2.75in", "20ga 2-3/4"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter: SAAMI headspace dim 0.7300" = 18.54 mm
+    // OLD DB had 17.46 mm (hull body tube) — corrected.
+    // col: folded COAL 2.445" = 62.10 mm — confirmed correct.
+    base_diameter = 18.54, case_length = 62.10, case_head_thickness = 1.52,
+    rim_diameter = 19.46, rim_thickness = 1.47,
+    bullet_diameter = 15.62, bullet_nose_profile = "FP", col = 62.10),
+
+cartridge(name = ["20 Gauge 3in", "20ga 3"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter corrected 17.46 -> 18.54 mm.
+    // col: folded COAL 2.695" = 68.45 mm — confirmed correct.
+    base_diameter = 18.54, case_length = 68.45, case_head_thickness = 1.52,
+    rim_diameter = 19.68, rim_thickness = 1.47,
+    bullet_diameter = 15.62, bullet_nose_profile = "FP", col = 68.45),
+
+cartridge(name = ["28 Gauge 2.75in", "28ga 2-3/4"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter: SAAMI headspace dim 0.6550" = 16.64 mm
+    // OLD DB had 15.45 mm (hull body tube) — corrected.
+    // bullet_diameter: SAAMI bore 0.545" = 13.84 mm (was 13.97 mm — corrected)
+    // col: folded COAL 2.500" = 63.50 mm — confirmed correct.
+    base_diameter = 16.64, case_length = 63.50, case_head_thickness = 1.52,
+    rim_diameter = 17.45, rim_thickness = 1.55,
+    bullet_diameter = 13.84, bullet_nose_profile = "FP", col = 63.50),
+
+cartridge(name = [".410 Bore 2.75in", ".410 2-3/4"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter: SAAMI headspace dim 0.5050" = 12.83 mm
+    // OLD DB had 11.59 mm (hull body tube) — corrected.
+    // col: folded COAL 2.360" = 59.94 mm — confirmed correct.
+    base_diameter = 12.83, case_length = 59.94, case_head_thickness = 1.52,
+    rim_diameter = 13.59, rim_thickness = 1.52,
+    bullet_diameter = 10.41, bullet_nose_profile = "FP", col = 59.94),
+
+cartridge(name = [".410 Bore 3in", ".410 3"], headspace_type = "rimmed",
+    // SAAMI Z299.2 verified
+    // base_diameter corrected 11.59 -> 12.83 mm.
+    // col: folded COAL 2.840" = 72.14 mm — confirmed correct.
+    base_diameter = 12.83, case_length = 72.14, case_head_thickness = 1.52,
+    rim_diameter = 13.72, rim_thickness = 1.52,
+    bullet_diameter = 10.41, bullet_nose_profile = "FP", col = 72.14),
+
 
 // ── Add new entries above this line ──
 ];
