@@ -485,13 +485,38 @@ python3 export_ammoboxes.py --preset "My Custom 9mm 100rd Box"
 
 ## 3D Printing, Slicing & Calibration Guide
 
-### Recommended Print Settings
+### PrusaSlicer MK4S HF Profile: High Speed Translucent AmmoBox
+
+A specialized, importable profile package is included directly in this repository for the **Prusa MK4S with High Flow (HF) 0.4mm nozzle**, configured for **High Speed PLA+ (Natural / Translucent)** filament (rated up to 400 mm/s) with all parts plated together on the build plate.
+
+#### Included Profile Files:
+1. **`PrusaSlicer_MK4S_HF04_Translucent_AmmoBox_Bundle.ini`**: Unified Config Bundle containing both the Print Settings and Filament profiles.
+   - **How to Import**: In PrusaSlicer, click **File -> Import -> Import Config Bundle...** and select this file. Both presets will appear in your dropdown menus immediately.
+2. **`print_0.20mm_translucent_ammobox_mk4s_hf04.ini`**: Standalone print settings profile (`0.20mm HighSpeed Translucent AmmoBox @MK4S HF0.4`).
+   - **How to Import**: Click **File -> Import -> Import Config...** and select this file.
+3. **`filament_high_speed_pla_plus_natural_mk4s_hf04.ini`**: Standalone filament profile (`High Speed PLA+ Natural Translucent @MK4S HF0.4`).
+   - **How to Import**: Click **File -> Import -> Import Config...** and select this file.
+
+#### Design Priorities & Technical Breakdown:
+
+| Priority | Objective | Slicer Configuration in Profile | Engineering Rationale |
+| :--- | :--- | :--- | :--- |
+| **1. Speed** | Maximize speed-to-defect ratio | • Infill: 280 mm/s<br>• Perimeters: 240 mm/s (ext: 180 mm/s)<br>• Solid infill: 250 mm/s (top: 160 mm/s)<br>• Max flow: 26 mm³/s<br>• Accel: 3500–4000 mm/s²<br>• Dynamic overhang speeds enabled | Exploits the MK4S CHT-style High Flow nozzle and 360° turbine cooling to maintain near-maximum speeds without exceeding volumetric melt limits or causing corner ringing. |
+| **2. Minimal Stringing** | Zero cobwebs in pocket bores or rails | • Avoid crossing perimeters: Enabled (detour: 0/unlimited)<br>• Retraction: 0.8 mm at 40 mm/s (deretract: 30 mm/s)<br>• Wipe while retracting: Enabled (70% retract before wipe)<br>• Retract on layer change: Enabled<br>• Z-hop: 0.2 mm<br>• Temp: 220°C (100% fan) | Direct-drive Nextruder tuning combined with combing (travel moves routed strictly within printed walls) prevents the nozzle from traversing open pocket bores, eliminating post-processing cleanup. |
+| **3. Dimensional Accuracy** | Exact rail fits, PiP latch clearances & cartridge holes | • Wall ordering: Inner perimeters first (`external_perimeters_first = 0`)<br>• Elephant's foot compensation: 0.20 mm<br>• Seam position: `rear`<br>• Perimeter generator: Arachne<br>• Extrusion multiplier: 1.00 | Inner perimeters freeze first to lock in internal pocket bore diameters and rail tongue geometry. Elephant's foot compensation prevents the inverted lid mouth and latch track from mushrooming. Rear seam placement isolates start zits away from sliding rail faces. |
+| **4. Structural Strength** | Drop resistance under heavy cartridge loads | • Perimeters: 4 walls (1.8 mm solid shell)<br>• Top / Bottom solid layers: 5 layers (1.0 mm)<br>• Infill: 20% Gyroid<br>• Infill overlap: 25% | 4 perimeters ensure side rail tongues and sliding dovetail tracks are 100% solid plastic. Gyroid infill provides isotropic 3D shear strength against dropping or shifting. |
+| **5. Optical Clarity** | Maximized translucence & minimal milky hazing | • Material: Natural (unpigmented) PLA+<br>• Solid infill line width: 0.48 mm<br>• Infill line width: 0.48 mm<br>• Temp: 220°C (225°C first layer)<br>• Infill angle: 45° uniform rectilinear/monotonic | Wider extrusion beads and 220°C melt temperature fuse layer lines with fewer refractive boundary crevices, allowing unpigmented polymer to transmit light cleanly so primer and cartridge brass are clearly visible. |
+| **6. All Other Concerns** | Seamless plated printing | • Complete objects: 0 (layer-by-layer across all plated parts)<br>• Support material: Disabled (0)<br>• Brim: Disabled (0)<br>• Bed temp: 60°C (PEI sheet) | Prints the entire kit (box, lid with print-in-place latches, stacking lip) in a single run with zero deburring and zero post-print support removal. |
+
+---
+
+### General Slicer Guidelines & Setup
 - **Layer Height**: `0.20 mm` (optimal balance of speed and 45° rail overhang quality). For high-precision fit, `0.16 mm` is excellent. Seam and ceiling heights snap automatically to multiples of your configured layer height.
 - **Wall Loops / Perimeters**: **3 or 4 walls** (minimum 1.6 mm solid perimeter). Strong walls are essential for rail rigidity, dovetail strength, and drop resistance.
 - **Top / Bottom Solid Layers**: **4 or 5 layers** (minimum 0.8–1.0 mm).
 - **Infill**: **15% to 25%** Gyroid, Grid, or Honeycomb. Avoid low-density infill to prevent sagging beneath the pocket floor.
-- **Material**:
-  - **PLA / PLA+**: Exceptional dimensional accuracy, minimal warping, rigid rail detent snap. Recommended for general use.
+- **Material Selection**:
+  - **High Speed PLA+ (Natural / Translucent)**: Recommended. Maximum print speed, crystal-clear translucency, rigid detents, and rapid printing with the included MK4S HF profile.
   - **PETG**: Superior drop impact resistance and temperature tolerance (e.g. hot vehicles). Ensure cooling is sufficient to prevent stringing in bores.
   - **ABS / ASA**: Excellent UV/outdoor durability and temperature resistance. An enclosure is recommended to prevent corner lifting on large boxes.
 
