@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Batch-exports every printable part of ammo_box.scad across a set of
     cartridges, row x column arrangements, and packing patterns.
@@ -32,6 +32,13 @@
     (pockets along Y), COLS to box_columns (pockets along X). Accepts x, X
     or * as the separator.
 
+.PARAMETER Preset
+    One or more preset names from ammo_box.json to export. When passed,
+    -ShellType and -Arrangement are optional.
+
+.PARAMETER PresetFile
+    Path to the JSON presets library file. Defaults to .\ammo_box.json.
+
 .PARAMETER Pattern
     hex, square, or both. Defaults to both.
 
@@ -42,18 +49,26 @@
     .\export-ammoboxes.ps1 -ShellType "9x19mm",".45 ACP" -Arrangement 8x10,10x12,12x12 -Jobs 6
 
 .EXAMPLE
+    .\export-ammoboxes.ps1 -Preset "9mm Luger 50rd Hex (.50 Cal M2A1)"
+
+.EXAMPLE
     .\export-ammoboxes.ps1 -ShellType "5.56x45mm" -Arrangement 6x10 -Pattern hex -Define @{ percent_cartridge_exposed = 40 } -Strict
 #>
 
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true, Position = 0)]
+    [Parameter(Position = 0)]
     [Alias('Cartridge')]
     [string[]] $ShellType,
 
-    [Parameter(Mandatory = $true, Position = 1)]
+    [Parameter(Position = 1)]
     [Alias('Layout', 'RowsByCols')]
     [string[]] $Arrangement,
+
+    [Alias('p')]
+    [string[]] $Preset,
+
+    [string] $PresetFile = '.\ammo_box.json',
 
     [ValidateSet('hex', 'square', 'both')]
     [string] $Pattern = 'both',
@@ -77,9 +92,11 @@ param(
     # Extra -D pairs applied to every render, e.g. @{ layer_height = 0.25 }
     [hashtable] $Define = @{},
 
-    # Only emit these part keys (see .DESCRIPTION). Default: all nine.
+    # Only emit these part keys. Default: standard printable parts
     [ValidateSet('box','box_backed','box_labels','box_backing',
-                 'lid','lid_backed','lid_labels','lid_backing','lip')]
+                 'lid','lid_backed','lid_only','lid_only_backed',
+                 'lid_labels','lid_backing','latches_only','latches_in_lid_position',
+                 'lip','plated_main','plated_all','tri_can_preview','lapping_cartridge')]
     [string[]] $Only,
 
     # strict_checks = true: every advisory warning becomes a hard error
@@ -210,48 +227,118 @@ Write-Host "Backend  : $(if ($backendArgs) { $backendArgs[0] } else { 'default (
 $ext = switch ($Format) { 'binstl' { 'stl' } 'asciistl' { 'stl' } default { $Format } }
 
 # ============================================================
-#  Parse arrangements
-# ============================================================
-
-# @() wrapper: a foreach loop that yields exactly ONE object returns it
-# unwrapped, and Set-StrictMode -Version Latest then throws
-# PropertyNotFoundException on $layouts.Count in the banner below.
-# Forcing array context makes one arrangement behave like many.
-$layouts = @(
-    foreach ($a in $Arrangement) {
-        if ($a -notmatch '^\s*(\d+)\s*[xX*]\s*(\d+)\s*$') {
-            throw "Arrangement '$a' is not ROWSxCOLS, e.g. 10x12."
-        }
-        $r = [int]$Matches[1]; $c = [int]$Matches[2]
-        if ($r -lt 1 -or $r -gt 40 -or $c -lt 1 -or $c -gt 40) {
-            throw "Arrangement '$a' is outside the 1-40 range ammo_box.scad allows for box_rows / box_columns."
-        }
-        [pscustomobject]@{ Rows = $r; Cols = $c; Tag = "{0}rx{1}c" -f $r, $c }
-    }
-)
-
-$patterns = if ($Pattern -eq 'both') { @('hex', 'square') } else { @($Pattern) }
-
-# ============================================================
 #  Part table
 #  Backing renders MUST enable their text_backing_* flag or
 #  text_backing_solid() is skipped and the STL comes out empty.
 # ============================================================
 
-$partTable = @(
-    [pscustomobject]@{ Key='box';         Render='box_body';            BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='box_backed';  Render='box_body';            BoxBack=$true;  LidBack=$false }
-    [pscustomobject]@{ Key='box_labels';  Render='box_labels';          BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='box_backing'; Render='box_backing';         BoxBack=$true;  LidBack=$false }
-    [pscustomobject]@{ Key='lid';         Render='lid';                 BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lid_backed';  Render='lid';                 BoxBack=$false; LidBack=$true  }
-    [pscustomobject]@{ Key='lid_labels';  Render='lid_labels';          BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lid_backing'; Render='lid_backing';         BoxBack=$false; LidBack=$true  }
-    [pscustomobject]@{ Key='lip';         Render='stacking_lip_insert'; BoxBack=$false; LidBack=$false }
+$allParts = @(
+    [pscustomobject]@{ Key='box';                     Render='box';                     BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='box_backed';              Render='box_backed';              BoxBack=$true;  LidBack=$false }
+    [pscustomobject]@{ Key='box_labels';              Render='box_labels';              BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='box_backing';             Render='box_backing';             BoxBack=$true;  LidBack=$false }
+    [pscustomobject]@{ Key='lid';                     Render='lid';                     BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_backed';              Render='lid_backed';              BoxBack=$false; LidBack=$true  }
+    [pscustomobject]@{ Key='lid_only';                Render='lid_only';                BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_only_backed';         Render='lid_only_backed';         BoxBack=$false; LidBack=$true  }
+    [pscustomobject]@{ Key='lid_labels';              Render='lid_labels';              BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_backing';             Render='lid_backing';             BoxBack=$false; LidBack=$true  }
+    [pscustomobject]@{ Key='latches_only';            Render='latches_only';            BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='latches_in_lid_position'; Render='latches_in_lid_position'; BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lip';                     Render='lip';                     BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='plated_main';             Render='plated_main';             BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='plated_all';              Render='plated_all';              BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='tri_can_preview';         Render='tri_can_preview';         BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lapping_cartridge';       Render='lapping_cartridge';       BoxBack=$false; LidBack=$false }
 )
-# @() wrapper again: Where-Object with a single match unwraps identically,
-# so -Only lip would have thrown the same Count error.
-if ($Only) { $partTable = @($partTable | Where-Object { $Only -contains $_.Key }) }
+
+$defaultPartKeys = @(
+    'box', 'box_backed', 'box_labels', 'box_backing',
+    'lid', 'lid_backed', 'lid_only', 'lid_labels', 'lid_backing', 'lip'
+)
+
+$partTable = if ($Only) {
+    @($allParts | Where-Object { $Only -contains $_.Key })
+} else {
+    @($allParts | Where-Object { $defaultPartKeys -contains $_.Key })
+}
+
+# ============================================================
+#  Resolve targets (Presets or Cartridge x Arrangement)
+# ============================================================
+
+$targets = New-Object System.Collections.Generic.List[object]
+
+if ($Preset -and $Preset.Count -gt 0) {
+    if (-not (Test-Path -LiteralPath $PresetFile)) {
+        throw "Preset file '$PresetFile' not found."
+    }
+    $presetRaw = Get-Content -LiteralPath $PresetFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $presetMap = $presetRaw.parameterSets
+
+    foreach ($pname in $Preset) {
+        if (-not $presetMap.PSObject.Properties[$pname]) {
+            Write-Warning "Preset '$pname' not found in $PresetFile, skipping."
+            continue
+        }
+        $psetObj = $presetMap.$pname
+        $cart = if ($psetObj.selected_cartridge_name) { [string]$psetObj.selected_cartridge_name } else { '9x19mm' }
+        $pat  = if ($psetObj.packing_pattern) { [string]$psetObj.packing_pattern } else { 'hex' }
+        $r    = if ($psetObj.box_rows) { [int]$psetObj.box_rows } else { 10 }
+        $c    = if ($psetObj.box_columns) { [int]$psetObj.box_columns } else { 10 }
+
+        $pDefs = @{}
+        foreach ($prop in $psetObj.PSObject.Properties) {
+            $pDefs[$prop.Name] = $prop.Value
+        }
+
+        $targets.Add([pscustomobject]@{
+            Cartridge   = $cart
+            Pattern     = $pat
+            Rows        = $r
+            Cols        = $c
+            Tag         = "{0}rx{1}c" -f $r, $c
+            PresetName  = $pname
+            PresetDefs  = $pDefs
+        })
+    }
+} elseif ($ShellType -and $Arrangement) {
+    $layouts = @(
+        foreach ($a in $Arrangement) {
+            if ($a -notmatch '^\s*(\d+)\s*[xX*]\s*(\d+)\s*$') {
+                throw "Arrangement '$a' is not ROWSxCOLS, e.g. 10x12."
+            }
+            $r = [int]$Matches[1]; $c = [int]$Matches[2]
+            if ($r -lt 1 -or $r -gt 40 -or $c -lt 1 -or $c -gt 40) {
+                throw "Arrangement '$a' is outside the 1-40 range ammo_box.scad allows for box_rows / box_columns."
+            }
+            [pscustomobject]@{ Rows = $r; Cols = $c; Tag = "{0}rx{1}c" -f $r, $c }
+        }
+    )
+    $patterns = if ($Pattern -eq 'both') { @('hex', 'square') } else { @($Pattern) }
+
+    foreach ($cart in $ShellType) {
+        foreach ($pat in $patterns) {
+            foreach ($lay in $layouts) {
+                $targets.Add([pscustomobject]@{
+                    Cartridge   = $cart
+                    Pattern     = $pat
+                    Rows        = $lay.Rows
+                    Cols        = $lay.Cols
+                    Tag         = $lay.Tag
+                    PresetName  = $null
+                    PresetDefs  = @{}
+                })
+            }
+        }
+    }
+} else {
+    throw "Must provide either -ShellType and -Arrangement, or -Preset."
+}
+
+if ($targets.Count -eq 0) {
+    throw "No valid export targets resolved."
+}
 
 # ============================================================
 #  Build the job list
@@ -262,64 +349,62 @@ $logDir = (New-Item -ItemType Directory -Force -Path (Join-Path $root '_logs')).
 
 $jobList = New-Object System.Collections.Generic.List[object]
 
-foreach ($cart in $ShellType) {
-    $cartSafe = Get-SafeName $cart
-    foreach ($pat in $patterns) {
-        foreach ($lay in $layouts) {
+foreach ($tgt in $targets) {
+    $cartSafe = Get-SafeName $tgt.Cartridge
+    $stem = '{0}_{1}_{2}' -f $cartSafe, $tgt.Pattern, $tgt.Tag
+    $outSub = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path $cartSafe "$($tgt.Pattern)_$($tgt.Tag)"))
 
-            $stem   = '{0}_{1}_{2}' -f $cartSafe, $pat, $lay.Tag
-            $outSub = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path $cartSafe "$pat`_$($lay.Tag)"))
+    foreach ($p in $partTable) {
+        $outFile = Join-Path $outSub.FullName ('{0}_{1}.{2}' -f $stem, $p.Key, $ext)
 
-            foreach ($p in $partTable) {
-
-                $outFile = Join-Path $outSub.FullName ('{0}_{1}.{2}' -f $stem, $p.Key, $ext)
-
-                $defs = [ordered]@{
-                    render_part             = $p.Render
-                    selected_cartridge_name = $cart
-                    packing_pattern         = $pat
-                    box_rows                = $lay.Rows
-                    box_columns             = $lay.Cols
-                    text_backing_box        = $p.BoxBack
-                    text_backing_lid        = $p.LidBack
-                    strict_checks           = [bool]$Strict
-                }
-                foreach ($k in $Define.Keys) { $defs[$k] = $Define[$k] }
-
-                $tokens = New-Object System.Collections.Generic.List[string]
-                foreach ($b in $backendArgs) { $tokens.Add($b) }
-                if ($HardWarnings) { $tokens.Add('--hardwarnings') }
-                $tokens.Add('--export-format'); $tokens.Add($Format)
-                foreach ($k in $defs.Keys) {
-                    $tokens.Add('-D')
-                    $tokens.Add(('{0}={1}' -f $k, (ConvertTo-ScadLiteral $defs[$k])))
-                }
-                $tokens.Add('-o'); $tokens.Add($outFile)
-                $tokens.Add($scad)
-
-                # Built outside the .Add() call: inside a method call's
-                # parentheses, the comma in "-f $stem, $p.Key" is parsed as
-                # an argument separator and breaks the hash literal.
-                $entry = [pscustomobject]@{
-                    Name    = '{0}_{1}' -f $stem, $p.Key
-                    Cart    = $cart
-                    Pattern = $pat
-                    Layout  = $lay.Tag
-                    Part    = $p.Key
-                    Rounds  = $lay.Rows * $lay.Cols
-                    Out     = $outFile
-                    Log     = Join-Path $logDir ('{0}_{1}.log' -f $stem, $p.Key)
-                    Cmd     = (($tokens | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
-                }
-                $jobList.Add($entry)
+        $defs = [ordered]@{}
+        if ($tgt.PresetDefs) {
+            foreach ($k in $tgt.PresetDefs.Keys) {
+                $defs[$k] = $tgt.PresetDefs[$k]
             }
         }
+        $defs['render_part']             = $p.Render
+        $defs['selected_cartridge_name'] = $tgt.Cartridge
+        $defs['packing_pattern']         = $tgt.Pattern
+        $defs['box_rows']                = $tgt.Rows
+        $defs['box_columns']             = $tgt.Cols
+        $defs['text_backing_box']        = $p.BoxBack
+        $defs['text_backing_lid']        = $p.LidBack
+        $defs['strict_checks']           = [bool]$Strict
+
+        foreach ($k in $Define.Keys) {
+            $defs[$k] = $Define[$k]
+        }
+
+        $tokens = New-Object System.Collections.Generic.List[string]
+        foreach ($b in $backendArgs) { $tokens.Add($b) }
+        if ($HardWarnings) { $tokens.Add('--hardwarnings') }
+        $tokens.Add('--export-format'); $tokens.Add($Format)
+        foreach ($k in $defs.Keys) {
+            $tokens.Add('-D')
+            $tokens.Add(('{0}={1}' -f $k, (ConvertTo-ScadLiteral $defs[$k])))
+        }
+        $tokens.Add('-o'); $tokens.Add($outFile)
+        $tokens.Add($scad)
+
+        $entry = [pscustomobject]@{
+            Name    = '{0}_{1}' -f $stem, $p.Key
+            Cart    = $tgt.Cartridge
+            Pattern = $tgt.Pattern
+            Layout  = $tgt.Tag
+            Part    = $p.Key
+            Rounds  = $tgt.Rows * $tgt.Cols
+            Out     = $outFile
+            Log     = Join-Path $logDir ('{0}_{1}.log' -f $stem, $p.Key)
+            Cmd     = (($tokens | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
+        }
+        $jobList.Add($entry)
     }
 }
 
 $total = $jobList.Count
-Write-Host ("Planned  : {0} exports  ({1} cartridge(s) x {2} pattern(s) x {3} arrangement(s) x {4} part(s))" -f `
-    $total, $ShellType.Count, $patterns.Count, $layouts.Count, $partTable.Count)
+Write-Host ("Planned  : {0} exports across {1} target configuration(s) and {2} part(s)" -f `
+    $total, $targets.Count, $partTable.Count)
 Write-Host "Output   : $root`n"
 
 if ($DryRun) {

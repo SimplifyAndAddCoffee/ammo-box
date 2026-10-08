@@ -29,27 +29,33 @@ from pathlib import Path
 # ============================================================
 
 ALL_PARTS = [
-    {"key": "box",                     "render": "box_body",                "box_back": False, "lid_back": False},
-    {"key": "box_backed",              "render": "box_body",                "box_back": True,  "lid_back": False},
+    {"key": "box",                     "render": "box",                     "box_back": False, "lid_back": False},
+    {"key": "box_backed",              "render": "box_backed",              "box_back": True,  "lid_back": False},
     {"key": "box_labels",              "render": "box_labels",              "box_back": False, "lid_back": False},
     {"key": "box_backing",             "render": "box_backing",             "box_back": True,  "lid_back": False},
     {"key": "lid",                     "render": "lid",                     "box_back": False, "lid_back": False},
-    {"key": "lid_with_latches",        "render": "lid_with_latches",        "box_back": False, "lid_back": False},
-    {"key": "lid_without_latches",     "render": "lid_without_latches",     "box_back": False, "lid_back": False},
-    {"key": "latches_in_lid_position", "render": "latches_in_lid_position", "box_back": False, "lid_back": False},
-    {"key": "locking_latch",           "render": "locking_latch",           "box_back": False, "lid_back": False},
-    {"key": "lid_backed",              "render": "lid",                     "box_back": False, "lid_back": True},
+    {"key": "lid_backed",              "render": "lid_backed",              "box_back": False, "lid_back": True},
+    {"key": "lid_only",                "render": "lid_only",                "box_back": False, "lid_back": False},
+    {"key": "lid_only_backed",         "render": "lid_only_backed",         "box_back": False, "lid_back": True},
     {"key": "lid_labels",              "render": "lid_labels",              "box_back": False, "lid_back": False},
     {"key": "lid_backing",             "render": "lid_backing",             "box_back": False, "lid_back": True},
-    {"key": "lip",                     "render": "stacking_lip_insert",     "box_back": False, "lid_back": False},
+    {"key": "latches_only",            "render": "latches_only",            "box_back": False, "lid_back": False},
+    {"key": "latches_in_lid_position", "render": "latches_in_lid_position", "box_back": False, "lid_back": False},
+    {"key": "lip",                     "render": "lip",                     "box_back": False, "lid_back": False},
     {"key": "plated_main",             "render": "plated_main",             "box_back": False, "lid_back": False},
     {"key": "plated_all",              "render": "plated_all",              "box_back": False, "lid_back": False},
+    {"key": "tri_can_preview",         "render": "tri_can_preview",         "box_back": False, "lid_back": False},
     {"key": "lapping_cartridge",       "render": "lapping_cartridge",       "box_back": False, "lid_back": False},
+    # Legacy aliases
+    {"key": "box_body",                "render": "box",                     "box_back": False, "lid_back": False},
+    {"key": "lid_with_latches",        "render": "lid",                     "box_back": False, "lid_back": False},
+    {"key": "lid_without_latches",     "render": "lid_only",                "box_back": False, "lid_back": False},
+    {"key": "locking_latch",           "render": "latches_only",            "box_back": False, "lid_back": False},
 ]
 
 DEFAULT_PARTS = [
     "box", "box_backed", "box_labels", "box_backing",
-    "lid", "lid_backed", "lid_labels", "lid_backing", "lip"
+    "lid", "lid_backed", "lid_only", "lid_labels", "lid_backing", "lip"
 ]
 
 # ANSI colors for terminal output
@@ -456,7 +462,10 @@ def main():
             log_file = log_dir / f"{stem}_{p['key']}.log"
 
             # Assemble OpenSCAD -D variables
-            defs = {
+            defs = {}
+            if tgt["preset_defs"]:
+                defs.update(tgt["preset_defs"])
+            defs.update({
                 "render_part": p["render"],
                 "selected_cartridge_name": tgt["cartridge"],
                 "packing_pattern": tgt["pattern"],
@@ -465,9 +474,7 @@ def main():
                 "text_backing_box": p["box_back"],
                 "text_backing_lid": p["lid_back"],
                 "strict_checks": args.strict,
-            }
-            if tgt["preset_defs"]:
-                defs.update(tgt["preset_defs"])
+            })
             defs.update(extra_defines)
 
             # Build command list
