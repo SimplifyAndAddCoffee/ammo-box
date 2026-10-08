@@ -826,30 +826,19 @@ cartridge(name = ["10 Gauge 3.5in", "10ga 3-1/2"], headspace_type = "rimmed",
     bullet_diameter = 19.69, bullet_nose_profile = "FP", col = 78.99),
 
 cartridge(name = ["12 Gauge 2.75in", "12ga 2-3/4"], headspace_type = "rimmed",
-    // SAAMI Z299.2 verified
-    // base_diameter: SAAMI headspace dim 0.8500" = 21.59 mm
-    // OLD DB had 20.50 mm (hull body tube) — corrected.
-    // bullet_diameter: SAAMI bore 0.725" = 18.42 mm (was 18.52 mm, within noise — kept)
-    // col: folded COAL 2.405" = 61.09 mm — confirmed correct.
+    // SAAMI Z299.2 max rim diameter: 0.895" = 22.73 mm
     base_diameter = 21.59, case_length = 61.09, case_head_thickness = 1.52,
-    rim_diameter = 22.50, rim_thickness = 1.68,
+    rim_diameter = 22.73, rim_thickness = 1.68,
     bullet_diameter = 18.42, bullet_nose_profile = "FP", col = 61.09),
 
 cartridge(name = ["12 Gauge 3in", "12ga 3"], headspace_type = "rimmed",
-    // SAAMI Z299.2 verified
-    // base_diameter corrected 20.50 -> 21.59 mm.
-    // rim_diameter corrected 22.59 -> 22.50 mm (3" and 3.5" shared same flange
-    //   diameter as 2.75"; prior DB had inconsistent value on 3" and 3.5").
-    // col: folded COAL 2.655" = 67.44 mm — confirmed correct.
+    // SAAMI Z299.2 max rim diameter: 0.895" = 22.73 mm
     base_diameter = 21.59, case_length = 67.44, case_head_thickness = 1.52,
-    rim_diameter = 22.50, rim_thickness = 1.68,
+    rim_diameter = 22.73, rim_thickness = 1.68,
     bullet_diameter = 18.42, bullet_nose_profile = "FP", col = 67.44),
 
 cartridge(name = ["12 Gauge 3.5in", "12ga 3-1/2"], headspace_type = "rimmed",
-    // SAAMI Z299.2 verified
-    // base_diameter corrected 20.50 -> 21.59 mm.
-    // rim_diameter corrected 22.59 -> 22.50 mm.
-    // col: folded COAL 3.155" = 80.14 mm — confirmed correct.
+    // SAAMI Z299.2 max rim diameter: 0.895" = 22.73 mm
     base_diameter = 21.59, case_length = 80.14, case_head_thickness = 1.52,
     rim_diameter = 22.73, rim_thickness = 1.68,
     bullet_diameter = 18.42, bullet_nose_profile = "FP", col = 80.14),

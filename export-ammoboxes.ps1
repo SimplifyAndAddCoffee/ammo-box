@@ -1,0 +1,502 @@
+﻿<#
+.SYNOPSIS
+    Batch-exports every printable part of ammo_box.scad across a set of
+    cartridges, row x column arrangements, and packing patterns.
+
+.DESCRIPTION
+    For each (cartridge x arrangement x pattern) combination the script emits
+    nine STLs:
+
+      box           box_body,            plain shell
+      box_backed    box_body,            text_backing_box = true
+      box_labels    box_labels,          side text + watermark positives
+      box_backing   box_backing,         side plaque positives
+      lid           lid,                 plain lid
+      lid_backed    lid,                 text_backing_lid = true
+      lid_labels    lid_labels,          lid text positive
+      lid_backing   lid_backing,         lid plaque positive
+      lip           stacking_lip_insert, glue-in ring
+
+    "box" and "box_backed" are mutually exclusive prints: use the plain pair
+    for a single-material job, the backed pair when you are running the
+    plaque as a second filament. The label and backing positives register
+    against BOTH, because ammo_box.scad derives them from the same
+    _face_xform() placement.
+
+.PARAMETER ShellType
+    One or more cartridge names, matching name[0] in cartridge_db.scad
+    exactly. Quote anything containing spaces or an ampersand.
+
+.PARAMETER Arrangement
+    One or more ROWSxCOLS strings, e.g. 10x10, 8x12. ROWS maps to box_rows
+    (pockets along Y), COLS to box_columns (pockets along X). Accepts x, X
+    or * as the separator.
+
+.PARAMETER Pattern
+    hex, square, or both. Defaults to both.
+
+.EXAMPLE
+    .\export-ammoboxes.ps1 -ShellType "9x19mm" -Arrangement 10x10
+
+.EXAMPLE
+    .\export-ammoboxes.ps1 -ShellType "9x19mm",".45 ACP" -Arrangement 8x10,10x12,12x12 -Jobs 6
+
+.EXAMPLE
+    .\export-ammoboxes.ps1 -ShellType "5.56x45mm" -Arrangement 6x10 -Pattern hex -Define @{ percent_cartridge_exposed = 40 } -Strict
+#>
+
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true, Position = 0)]
+    [Alias('Cartridge')]
+    [string[]] $ShellType,
+
+    [Parameter(Mandatory = $true, Position = 1)]
+    [Alias('Layout', 'RowsByCols')]
+    [string[]] $Arrangement,
+
+    [ValidateSet('hex', 'square', 'both')]
+    [string] $Pattern = 'both',
+
+    [string] $ScadFile = '.\ammo_box.scad',
+
+    [string] $OutputDir = '.\stl',
+
+    [string] $OpenScadPath = 'C:\Program Files\OpenSCAD (Nightly)\openscad.exe',
+
+    [ValidateSet('stl', 'binstl', 'asciistl', '3mf', 'off', 'amf')]
+    [string] $Format = 'binstl',
+
+    # auto probes --help; the others force a choice when the probe misreads
+    [ValidateSet('auto', 'backend', 'enable', 'none')]
+    [string] $Backend = 'auto',
+
+    [ValidateRange(1, 64)]
+    [int] $Jobs = 4,
+
+    # Extra -D pairs applied to every render, e.g. @{ layer_height = 0.25 }
+    [hashtable] $Define = @{},
+
+    # Only emit these part keys (see .DESCRIPTION). Default: all nine.
+    [ValidateSet('box','box_backed','box_labels','box_backing',
+                 'lid','lid_backed','lid_labels','lid_backing','lip')]
+    [string[]] $Only,
+
+    # strict_checks = true: every advisory warning becomes a hard error
+    [switch] $Strict,
+
+    # Also pass --hardwarnings, so OpenSCAD's own warnings abort the render
+    [switch] $HardWarnings,
+
+    # Re-export files that already exist
+    [switch] $Force,
+
+    # Print the command lines and exit without rendering
+    [switch] $DryRun
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+# ============================================================
+#  Helpers
+# ============================================================
+
+# Windows CommandLineToArgvW quoting. Wrap the token, escape embedded
+# quotes as \" , and double any backslash run that butts against a quote.
+# Doing this by hand and handing the launcher ONE pre-escaped string
+# sidesteps the difference between PS 5.1 legacy argument passing and
+# 7.3+ Standard.
+function ConvertTo-WinArg {
+    param([string] $Token)
+    if ($Token -notmatch '[\s"]') { return $Token }
+    $sb = [System.Text.StringBuilder]::new()
+    [void]$sb.Append('"')
+    $slashes = 0
+    foreach ($ch in $Token.ToCharArray()) {
+        if ($ch -eq '\') { $slashes++; continue }
+        if ($ch -eq '"') {
+            [void]$sb.Append('\' * ($slashes * 2 + 1)).Append('"')
+        } else {
+            [void]$sb.Append('\' * $slashes).Append($ch)
+        }
+        $slashes = 0
+    }
+    [void]$sb.Append('\' * ($slashes * 2)).Append('"')
+    return $sb.ToString()
+}
+
+# Render a PowerShell value as an OpenSCAD literal.
+function ConvertTo-ScadLiteral {
+    param($Value)
+    if ($null -eq $Value)      { return 'undef' }
+    if ($Value -is [bool])     { return $(if ($Value) { 'true' } else { 'false' }) }
+    if ($Value -is [switch])   { return $(if ($Value.IsPresent) { 'true' } else { 'false' }) }
+    if ($Value -is [array])    { return '[' + (($Value | ForEach-Object { ConvertTo-ScadLiteral $_ }) -join ',') + ']' }
+    if ($Value -is [string])   { return '"' + ($Value -replace '\\', '\\' -replace '"', '\"') + '"' }
+    return [string]([double]$Value).ToString([System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Get-SafeName {
+    param([string] $Text)
+    $s = $Text -replace '[^\w\.\-]+', '_'
+    return ($s -replace '_+', '_').Trim('_')
+}
+
+# ============================================================
+#  Validate environment
+# ============================================================
+
+if (-not (Test-Path -LiteralPath $OpenScadPath)) {
+    throw "OpenSCAD not found at '$OpenScadPath'. Pass -OpenScadPath to override."
+}
+$scad = (Resolve-Path -LiteralPath $ScadFile).Path
+$scadDir = Split-Path -Parent $scad
+
+foreach ($dep in 'cartridge_db.scad', 'qr.scad') {
+    if (-not (Test-Path -LiteralPath (Join-Path $scadDir $dep))) {
+        Write-Warning "'$dep' is not beside $([IO.Path]::GetFileName($scad)) - OpenSCAD resolves include/use relative to the .scad file and will fail."
+    }
+}
+
+# ── Which manifold switch does this build understand? ────────────
+# OpenSCAD writes its usage banner to STDERR, and PowerShell turns
+# stderr from a native command into ErrorRecords. Under
+# $ErrorActionPreference = 'Stop' the first one is fatal, so the probe
+# must not route stderr through the error stream at all. Start-Process
+# with file redirection bypasses it completely.
+function Get-OpenScadHelp {
+    param([string] $Exe)
+    $o = [IO.Path]::GetTempFileName()
+    $e = [IO.Path]::GetTempFileName()
+    try {
+        Start-Process -FilePath $Exe -ArgumentList '--help' `
+                      -NoNewWindow -Wait `
+                      -RedirectStandardOutput $o -RedirectStandardError $e | Out-Null
+        return ((Get-Content -LiteralPath $o -Raw -ErrorAction SilentlyContinue),
+                (Get-Content -LiteralPath $e -Raw -ErrorAction SilentlyContinue)) -join "`n"
+    } catch {
+        Write-Warning "Could not run '$Exe --help': $($_.Exception.Message)"
+        return ''
+    } finally {
+        Remove-Item -LiteralPath $o, $e -Force -ErrorAction SilentlyContinue
+    }
+}
+
+$backendArgs = @()
+switch ($Backend) {
+    'backend' { $backendArgs = @('--backend=Manifold') }
+    'enable'  { $backendArgs = @('--enable=manifold') }
+    'none'    { $backendArgs = @() }
+    default {
+        $helpText = Get-OpenScadHelp -Exe $OpenScadPath
+        if ($helpText -match '--backend') {
+            $backendArgs = @('--backend=Manifold')
+        } elseif ($helpText -match '--enable[^\r\n]*manifold') {
+            $backendArgs = @('--enable=manifold')
+        } else {
+            Write-Warning ('Could not detect a manifold switch in --help. ' +
+                'Renders will use the default engine. Force it with ' +
+                '-Backend backend  (2023.06 and newer)  or  -Backend enable  (older nightlies).')
+        }
+    }
+}
+
+Write-Host "OpenSCAD : $OpenScadPath"
+Write-Host "Backend  : $(if ($backendArgs) { $backendArgs[0] } else { 'default (CGAL)' })"
+
+# -o infers the format from the file extension, so binstl/asciistl -- which
+# are --export-format tokens, not extensions -- both have to land on .stl
+$ext = switch ($Format) { 'binstl' { 'stl' } 'asciistl' { 'stl' } default { $Format } }
+
+# ============================================================
+#  Parse arrangements
+# ============================================================
+
+# @() wrapper: a foreach loop that yields exactly ONE object returns it
+# unwrapped, and Set-StrictMode -Version Latest then throws
+# PropertyNotFoundException on $layouts.Count in the banner below.
+# Forcing array context makes one arrangement behave like many.
+$layouts = @(
+    foreach ($a in $Arrangement) {
+        if ($a -notmatch '^\s*(\d+)\s*[xX*]\s*(\d+)\s*$') {
+            throw "Arrangement '$a' is not ROWSxCOLS, e.g. 10x12."
+        }
+        $r = [int]$Matches[1]; $c = [int]$Matches[2]
+        if ($r -lt 1 -or $r -gt 40 -or $c -lt 1 -or $c -gt 40) {
+            throw "Arrangement '$a' is outside the 1-40 range ammo_box.scad allows for box_rows / box_columns."
+        }
+        [pscustomobject]@{ Rows = $r; Cols = $c; Tag = "{0}rx{1}c" -f $r, $c }
+    }
+)
+
+$patterns = if ($Pattern -eq 'both') { @('hex', 'square') } else { @($Pattern) }
+
+# ============================================================
+#  Part table
+#  Backing renders MUST enable their text_backing_* flag or
+#  text_backing_solid() is skipped and the STL comes out empty.
+# ============================================================
+
+$partTable = @(
+    [pscustomobject]@{ Key='box';         Render='box_body';            BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='box_backed';  Render='box_body';            BoxBack=$true;  LidBack=$false }
+    [pscustomobject]@{ Key='box_labels';  Render='box_labels';          BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='box_backing'; Render='box_backing';         BoxBack=$true;  LidBack=$false }
+    [pscustomobject]@{ Key='lid';         Render='lid';                 BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_backed';  Render='lid';                 BoxBack=$false; LidBack=$true  }
+    [pscustomobject]@{ Key='lid_labels';  Render='lid_labels';          BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_backing'; Render='lid_backing';         BoxBack=$false; LidBack=$true  }
+    [pscustomobject]@{ Key='lip';         Render='stacking_lip_insert'; BoxBack=$false; LidBack=$false }
+)
+# @() wrapper again: Where-Object with a single match unwraps identically,
+# so -Only lip would have thrown the same Count error.
+if ($Only) { $partTable = @($partTable | Where-Object { $Only -contains $_.Key }) }
+
+# ============================================================
+#  Build the job list
+# ============================================================
+
+$root = (New-Item -ItemType Directory -Force -Path $OutputDir).FullName
+$logDir = (New-Item -ItemType Directory -Force -Path (Join-Path $root '_logs')).FullName
+
+$jobList = New-Object System.Collections.Generic.List[object]
+
+foreach ($cart in $ShellType) {
+    $cartSafe = Get-SafeName $cart
+    foreach ($pat in $patterns) {
+        foreach ($lay in $layouts) {
+
+            $stem   = '{0}_{1}_{2}' -f $cartSafe, $pat, $lay.Tag
+            $outSub = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path $cartSafe "$pat`_$($lay.Tag)"))
+
+            foreach ($p in $partTable) {
+
+                $outFile = Join-Path $outSub.FullName ('{0}_{1}.{2}' -f $stem, $p.Key, $ext)
+
+                $defs = [ordered]@{
+                    render_part             = $p.Render
+                    selected_cartridge_name = $cart
+                    packing_pattern         = $pat
+                    box_rows                = $lay.Rows
+                    box_columns             = $lay.Cols
+                    text_backing_box        = $p.BoxBack
+                    text_backing_lid        = $p.LidBack
+                    strict_checks           = [bool]$Strict
+                }
+                foreach ($k in $Define.Keys) { $defs[$k] = $Define[$k] }
+
+                $tokens = New-Object System.Collections.Generic.List[string]
+                foreach ($b in $backendArgs) { $tokens.Add($b) }
+                if ($HardWarnings) { $tokens.Add('--hardwarnings') }
+                $tokens.Add('--export-format'); $tokens.Add($Format)
+                foreach ($k in $defs.Keys) {
+                    $tokens.Add('-D')
+                    $tokens.Add(('{0}={1}' -f $k, (ConvertTo-ScadLiteral $defs[$k])))
+                }
+                $tokens.Add('-o'); $tokens.Add($outFile)
+                $tokens.Add($scad)
+
+                # Built outside the .Add() call: inside a method call's
+                # parentheses, the comma in "-f $stem, $p.Key" is parsed as
+                # an argument separator and breaks the hash literal.
+                $entry = [pscustomobject]@{
+                    Name    = '{0}_{1}' -f $stem, $p.Key
+                    Cart    = $cart
+                    Pattern = $pat
+                    Layout  = $lay.Tag
+                    Part    = $p.Key
+                    Rounds  = $lay.Rows * $lay.Cols
+                    Out     = $outFile
+                    Log     = Join-Path $logDir ('{0}_{1}.log' -f $stem, $p.Key)
+                    Cmd     = (($tokens | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
+                }
+                $jobList.Add($entry)
+            }
+        }
+    }
+}
+
+$total = $jobList.Count
+Write-Host ("Planned  : {0} exports  ({1} cartridge(s) x {2} pattern(s) x {3} arrangement(s) x {4} part(s))" -f `
+    $total, $ShellType.Count, $patterns.Count, $layouts.Count, $partTable.Count)
+Write-Host "Output   : $root`n"
+
+if ($DryRun) {
+    foreach ($j in $jobList) { Write-Host "`"$OpenScadPath`" $($j.Cmd)" }
+    return
+}
+
+# ============================================================
+#  Run, with a simple throttled process pool
+# ============================================================
+
+$results = New-Object System.Collections.Generic.List[object]
+$running = New-Object System.Collections.ArrayList
+$queue   = [System.Collections.Queue]::Synchronized((New-Object System.Collections.Queue))
+foreach ($j in $jobList) { [void]$queue.Enqueue($j) }
+
+$done = 0
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+
+# Launch one OpenSCAD render as a raw System.Diagnostics.Process.
+# Start-Process -NoNewWindow -PassThru drops the process handle, which
+# makes ExitCode come back $null on every job (PowerShell issue #5421),
+# so the pool could never tell success from failure -- every render was
+# reported FAILED even though the STL was written. A raw Process keeps
+# the handle and ExitCode works.
+#
+# stderr/stdout are drained with async reads into Tasks; OpenSCAD's
+# echo() output is large and would otherwise deadlock the child once
+# the OS pipe buffer fills.
+function Start-ScadJob {
+    param($Job)
+
+    $psi = [System.Diagnostics.ProcessStartInfo]::new()
+    $psi.FileName                = $OpenScadPath
+    $psi.Arguments               = $Job.Cmd
+    $psi.UseShellExecute         = $false
+    $psi.CreateNoWindow          = $true
+    $psi.RedirectStandardError   = $true
+    $psi.RedirectStandardOutput  = $true
+
+    $p = [System.Diagnostics.Process]::new()
+    $p.StartInfo = $psi
+    [void]$p.Start()
+
+    [pscustomobject]@{
+        Job     = $Job
+        Proc    = $p
+        ErrTask = $p.StandardError.ReadToEndAsync()
+        OutTask = $p.StandardOutput.ReadToEndAsync()
+        Watch   = [System.Diagnostics.Stopwatch]::StartNew()
+    }
+}
+
+function Complete-ScadJob {
+    param($Entry)
+    $j = $Entry.Job
+
+    # Belt and braces: if a future PowerShell build ever hands back a null
+    # ExitCode again, treat it as success and let the file size decide.
+    $code = $Entry.Proc.ExitCode
+    if ($null -eq $code) { $code = 0 }
+
+    $size = if (Test-Path -LiteralPath $j.Out) { (Get-Item -LiteralPath $j.Out).Length } else { 0 }
+
+    # OpenSCAD happily writes a valid-but-empty mesh. Anything under a few
+    # hundred bytes has no triangles worth printing.
+    $status =
+        if ($code -ne 0) { 'FAILED' }
+        elseif ($size -lt 300) { 'EMPTY' }
+        else { 'OK' }
+
+    $fit = $null
+    if (Test-Path -LiteralPath $j.Log) {
+        $fit = Select-String -LiteralPath $j.Log -Pattern 'PACK\|[^"]*|FIT\|[^"]*' -AllMatches |
+               ForEach-Object { $_.Matches.Value } | Select-Object -First 1
+    }
+
+    $colour = switch ($status) { 'OK' { 'DarkGray' } 'EMPTY' { 'Yellow' } default { 'Red' } }
+    Write-Host ("[{0,4}/{1}] {2,-7} {3,9:N0} B  {4}" -f `
+        $script:done, $script:total, $status, $size, $j.Name) -ForegroundColor $colour
+
+    if ($status -eq 'EMPTY') {
+        Write-Host ("           -> no geometry. If this is a *_backing part, check that the plaque " +
+                    "fits: _tb_t() clamps to (wall - text_backing_inset - 0.4).") -ForegroundColor Yellow
+    }
+    if ($status -eq 'FAILED') {
+        $tail = Get-Content -LiteralPath $j.Log -Tail 6 -ErrorAction SilentlyContinue
+        foreach ($line in $tail) { Write-Host "           $line" -ForegroundColor Red }
+    }
+
+    $script:results.Add([pscustomobject]@{
+        Name = $j.Name; Cartridge = $j.Cart; Pattern = $j.Pattern; Layout = $j.Layout
+        Part = $j.Part; Rounds = $j.Rounds; Status = $status; ExitCode = $code
+        Bytes = $size; Seconds = [math]::Round($Entry.Watch.Elapsed.TotalSeconds, 1)
+        File = $j.Out; Fit = $fit
+    })
+}
+
+while ($queue.Count -gt 0 -or $running.Count -gt 0) {
+
+    while ($running.Count -lt $Jobs -and $queue.Count -gt 0) {
+        $j = $queue.Dequeue()
+
+        if ((Test-Path -LiteralPath $j.Out) -and -not $Force) {
+            $done++
+            Write-Host ("[{0,4}/{1}] SKIP    (exists)   {2}" -f $done, $total, $j.Name) -ForegroundColor DarkCyan
+            $results.Add([pscustomobject]@{
+                Name = $j.Name; Cartridge = $j.Cart; Pattern = $j.Pattern; Layout = $j.Layout
+                Part = $j.Part; Rounds = $j.Rounds; Status = 'SKIPPED'; ExitCode = 0
+                Bytes = (Get-Item -LiteralPath $j.Out).Length; Seconds = 0
+                File = $j.Out; Fit = $null
+            })
+            continue
+        }
+
+        [void]$running.Add((Start-ScadJob -Job $j))
+    }
+
+    Start-Sleep -Milliseconds 200
+
+    for ($i = $running.Count - 1; $i -ge 0; $i--) {
+        $entry = $running[$i]
+        if ($entry.Proc.HasExited) {
+            # WaitForExit() reaps the child, guarantees ExitCode is final, and
+            # waits for the async pipe readers to finish so .Result can't block.
+            $entry.Proc.WaitForExit()
+            $entry.Watch.Stop()
+            $done++
+            # Flush the drained pipes to the log files now that the child is
+            # dead and both Tasks are complete. OpenSCAD puts echo() and
+            # warnings on stderr; keep both streams.
+            Set-Content -LiteralPath $entry.Job.Log -Value $entry.ErrTask.Result -ErrorAction SilentlyContinue
+            Set-Content -LiteralPath ($entry.Job.Log + '.out') -Value $entry.OutTask.Result -ErrorAction SilentlyContinue
+            Complete-ScadJob -Entry $entry
+            Remove-Item -LiteralPath ($entry.Job.Log + '.out') -ErrorAction SilentlyContinue
+            $entry.Proc.Dispose()
+            $running.RemoveAt($i)
+        }
+    }
+
+    if ($total -gt 0) {
+        Write-Progress -Activity 'Exporting ammo box parts' `
+                       -Status "$done of $total" `
+                       -PercentComplete ([int](100 * $done / $total))
+    }
+}
+
+$sw.Stop()
+Write-Progress -Activity 'Exporting ammo box parts' -Completed
+
+# ============================================================
+#  Summary
+# ============================================================
+
+$manifest = Join-Path $root 'manifest.csv'
+$results | Sort-Object Cartridge, Pattern, Layout, Part |
+    Export-Csv -LiteralPath $manifest -NoTypeInformation -Encoding UTF8
+
+$ok      = @($results | Where-Object Status -eq 'OK').Count
+$empty   = @($results | Where-Object Status -eq 'EMPTY')
+$failed  = @($results | Where-Object Status -eq 'FAILED')
+$skipped = @($results | Where-Object Status -eq 'SKIPPED').Count
+
+Write-Host ''
+Write-Host '════════════════════════════════════════════════════'
+Write-Host ("  OK {0}   empty {1}   failed {2}   skipped {3}   in {4:mm\:ss}" -f `
+    $ok, $empty.Count, $failed.Count, $skipped, $sw.Elapsed)
+Write-Host "  Manifest : $manifest"
+Write-Host "  Logs     : $logDir"
+Write-Host '════════════════════════════════════════════════════'
+
+if ($empty.Count) {
+    Write-Host "`nEmpty geometry:" -ForegroundColor Yellow
+    $empty | ForEach-Object { Write-Host "  $($_.Name)" -ForegroundColor Yellow }
+}
+if ($failed.Count) {
+    Write-Host "`nFailed:" -ForegroundColor Red
+    $failed | ForEach-Object { Write-Host "  $($_.Name)   (see $logDir)" -ForegroundColor Red }
+    exit 1
+}
