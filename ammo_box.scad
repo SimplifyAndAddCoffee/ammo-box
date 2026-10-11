@@ -20,17 +20,6 @@
 // - Parametric cartridge pocket clearance and guaranteed wall spacing
 // - Multi-orientation container packing preview and efficiency calculations
 
-/* 
-
-KNOWN ISSUES / TO FIX
-
-1. fix batch exporter
-
- // Reminder: never call the openscad linux binary for testing. Only use the nightly build with manifold via WINE, located at /opt/openscad-nightly/openscad.exe . The batch export files should also use ths and contain the relevant process calls and parameters. 
-
-
-*/
-
 /*
 PRINT PROFILE & SLICER RECOMMENDATIONS (To minimize stringing, blobs, & fit issues):
 
@@ -78,397 +67,439 @@ $fa = $preview ? 12  : 4;
 $fs = $preview ? 1.0 : 0.3;
 
 // // ════════════════════════════════════════════════════════════
-//  PRIMARY PARAMETERS (Most Commonly Used)
+//  CUSTOMIZER PARAMETERS
 // ════════════════════════════════════════════════════════════
 
-/* [Basic: Part & Cartridge] */
+/* [Basic Setup] */
 
-// What to render, already oriented for the build plate
+// What to render, oriented for print or preview
 render_part = "assembly_preview"; // [assembly_preview, tri_can_preview, lid_pip, lid_with_backing, lid_no_backing, lid_labels, lid_backing, latches_multimaterial, latches_plated, box_with_backing, box_no_backing, box_labels, box_backing, stacking_lip, lapping_cartridge, nest_check, detent_check, cartridge_list]
 
-// Chambering; must match name[0] in cartridge_db.scad
+// Chambering; matches cartridge database entry
 selected_cartridge_name = "9x19mm"; // [".17 HM2", ".17 HMR", ".17 Remington", ".204 Ruger", ".218 Bee", ".22 Hornet", ".22 LR", ".22 Short", ".22 WMR", ".22 WRF", ".22-250 Remington", ".220 Swift", ".222 Remington", ".223 Remington", ".224 Valkyrie", ".243 Winchester", ".25 ACP", ".25-06 Remington", ".25-20 Winchester", ".270 Winchester", ".277 SIG Fury", ".30 Carbine", ".30 Luger", ".30 Super Carry", ".30-06 Springfield", ".30-30 Winchester", ".30-40 Krag", ".300 Blackout", ".300 PRC", ".300 Win Mag", ".303 British", ".308 Winchester", ".32 ACP", ".32 H&R Magnum", ".32 S&W Long", ".32 Winchester Special", ".32-20 Winchester", ".327 Federal Magnum", ".338 Lapua Magnum", ".338 Win Mag", ".348 Winchester", ".35 Remington", ".35 Whelen", ".350 Legend", ".357 Magnum", ".357 Maximum", ".357 SIG", ".375 H&H Magnum", ".38 S&W", ".38 Special", ".38 Super Auto", ".38-40 Winchester", ".38-55 Winchester", ".380 ACP", ".40 S&W", ".400 Legend", ".405 Winchester", ".41 Remington Magnum", ".416 Rigby", ".44 Magnum", ".44 Special", ".44-40 Winchester", ".444 Marlin", ".45 ACP", ".45 Auto Rim", ".45 Colt", ".45 GAP", ".45 Schofield", ".45 Win Mag", ".45-70 Government", ".450 Bushmaster", ".454 Casull", ".458 SOCOM", ".458 Win Mag", ".460 S&W Magnum", ".470 Nitro Express", ".475 Linebaugh", ".480 Ruger", ".50 AE", ".50 Beowulf", ".50-70 Government", ".50-140 Sharps", ".500 Linebaugh", ".500 S&W Magnum", ".577 Nitro Express", "4.6x30mm", "5.56x45mm", "5.7x28mm", "6mm ARC", "6mm Creedmoor", "6.5 Creedmoor", "6.5 Grendel", "6.5 PRC", "6.5x52 Carcano", "6.5x55 Swedish", "6.8 SPC", "7mm Rem Mag", "7mm-08 Remington", "7x57mm Mauser", "7.5x55mm Swiss", "7.62x25 Tokarev", "7.62x39mm", "7.62x54mmR", "7.65x53mm Argentine", "7.92x33mm Kurz", "8mm Lebel", "8x57mm IS", "9x18 Makarov", "9x19mm", "10mm Auto", "12.7x99mm", "10 Gauge 3.5in", "12 Gauge 2.75in", "12 Gauge 3in", "12 Gauge 3.5in", "16 Gauge 2.75in", "20 Gauge 2.75in", "20 Gauge 3in", "28 Gauge 2.75in", ".410 Bore 2.75in", ".410 Bore 3in"]
 
-// Pockets arrangement: hex staggers rows for density; square aligns in a grid
+// Pocket packing arrangement
 packing_pattern = "hex"; // [hex, square]
 
-// Pockets count along X (columns)
+// Pockets along X axis (columns)
 box_columns = 10; // [1:1:40]
 
-// Pockets count along Y (rows)
+// Pockets along Y axis (rows)
 box_rows = 7; // [1:1:40]
 
-// Percentage of cartridge standing above the pocket block
+// Percentage of cartridge case height standing above pocket deck
 percent_cartridge_exposed = 33; // [5:1:95]
 
-/* [Basic: Ammo Can Fitment] */
+// Slicer layer height (mm); seam and ceiling heights snap to integer multiples
+layer_height = 0.2; // [0.05:0.01:0.4]
 
-// Evaluate fitment inside an ammo can; outputs console report and preview mockup
+// First layer height (mm)
+first_layer_height = 0.2; // [0.05:0.01:0.5]
+
+
+/* [Ammo Can Fitment] */
+
+// Evaluate fitment inside military/commercial ammo cans
 container_check = true;
 
-// Preset container model from ammocan_db.scad
+// Pre-measured container model
 container_preset = "HF Plastic 30 Cal"; // [".30 Cal (M19A1)", ".50 Cal (M2A1)", ".50 Cal Tall (M2A2)", "Fat 50 (PA-108)", "40mm (M116A2)", "20mm (M548)", "81mm Mortar (PA-156)", "120mm Mortar (PA-154)", "Plastic 50 Cal", "Sportsman Dry Box", "HF Plastic 30 Cal", "HF Plastic 50 Cal", "Custom"]
 
-// Spatial orientation of can: 0=Upright, 1=On Side, 2=On End
+// Spatial container orientation
 container_orientation = 0; // [0: Upright, 1: On Side, 2: On End]
 
-// Draw the packed ammo can mockup behind the box in preview
+// Display packed ammo can mockup in assembly preview
 container_preview = true;
 
-// Show all 3 container orientations side-by-side at 1/5 scale in preview
+// Show all 3 container orientations side-by-side at 1/5 scale
 container_show_tri_preview = true;
 
-/* [Basic: Stripper Clips] */
+// Visual separation between box and container mockup (mm)
+container_preview_gap = 50; // [0:5:200]
 
-// Mode for stripper clip access or storage (forces square alignment)
-stripper_clip_mode = "none"; // [none, single_column_access, stored_clips]
+// Center packed block in container rather than corner anchoring
+container_center_pack = true;
 
-// Standard stripper clip profile preset
-stripper_clip_preset = "auto"; // [auto, "5.56mm NATO (10-rd)", "7.62x39mm (10-rd)", "7.62x51mm / .308 (5-rd)", ".30-06 (5-rd)", "7.62x54mmR (5-rd)", "Custom"]
+// Pack copies of current box ("as_built") or search recommendation ("ideal")
+container_preview_mode = "as_built"; // [as_built, ideal]
 
-// Spacing for stripper clip access: gap between columns and between first column and wall
-stripper_clip_col_gap = 3.0; // [0:0.5:30]
+// Expand upper box tiers for trapezoidal drafting cans in upright mode
+container_ideal_fill_enable = false;
 
-// Extra clearance at column ends (Y axis) for clip tabs
-stripper_clip_row_clearance = 0.0; // [0:0.25:5]
+// Tier index when inspecting a tiered box
+ideal_fill_tier = 0; // [0:Tier 0 (Base), 1:Tier 1, 2:Tier 2, 3:Tier 3, 4:Tier 4]
 
-// Show stripper clip holding the rounds in assembly preview
-preview_show_stripper_clip = true;
 
-/* [Basic: Locking Latch] */
+/* [Features & Accessories] */
 
 // Captive sliding dovetail latch panels on both lid sidewalls
 locking_latch_enable = true;
 
-/* [Basic: Text & Labels] */
+// Debossed hexagonal honeycomb grip texture on latches and lid sidewalls
+grip_pattern_enable = true;
 
-// Add a round-count line under the cartridge name
-label_show_count = true;
-
-// Lid text cap height (mm)
-label_size_lid = 6.0; // [2:0.5:20]
-
-// Lid text rotation angle (degrees)
-label_rotation_lid = 90; // [0:90:270]
-
-// Embed an opaque plaque behind the lid lettering
+// Recessed backing plaque cavity in lid for multi-material contrast
 text_backing_lid = true;
 
-// Embed an opaque plaque behind the side lettering
+// Recessed backing plaque cavity in box front wall for multi-material contrast
 text_backing_box = false;
+
+// Display round count line below cartridge name
+label_show_count = true;
+
+// Stripper clip access or storage mode (forces square packing)
+stripper_clip_mode = "none"; // [none, single_column_access, stored_clips]
+
+// Stripper clip profile preset
+stripper_clip_preset = "auto"; // [auto, "5.56mm NATO (10-rd)", "7.62x39mm (10-rd)", "7.62x51mm / .308 (5-rd)", ".30-06 (5-rd)", "7.62x54mmR (5-rd)", "Custom"]
+
+// Which face glue-in stacking ring is bonded to
+stacking_lip_side = "top"; // [top, bottom]
+
+
+/* [Labels & Typography] */
 
 // Font family installed on system
 label_font = "Overpass:style=Bold";
 
+// Lid text cap height (mm)
+label_size_lid = 6.0; // [2:0.5:20]
+
 // Side text cap height (mm)
 label_size_side = 5.0; // [2:0.5:20]
+
+// Lid text rotation angle (degrees)
+label_rotation_lid = 90; // [0:90:270]
+
+// Text after the round count
+label_count_suffix = " RDS";
+
+// Count line size relative to cartridge name
+label_count_scale = 0.75; // [0.4:0.05:1]
 
 // Automatically downscale text if it exceeds available face area
 label_auto_fit = true;
 
-/* [Basic: 3D Printing Setup] */
+// Deboss depth for text lettering (mm)
+label_depth = 0.84; // [0.2:0.1:3]
 
-// Slicer layer height; seam and ceiling heights snap to integer multiples
-layer_height = 0.2; // [0:0.01:0.4]
+// Plaque top face depth below exterior face (mm)
+text_backing_inset = 0.2; // [0:0.05:3]
 
-// First layer height; match layer_height for exact alignment
-first_layer_height = 0.2; // [0:0.01:0.5]
+// Plaque thickness (mm)
+text_backing_thickness = 0.6; // [0.2:0.05:3]
+
+// Halo margin of plaque around text glyphs (mm)
+text_backing_margin = 1.6; // [0:0.1:8]
+
+// Extra horizontal margin / plaque width padding around text (mm)
+text_backing_margin_x = 2.4; // [0:0.2:10]
+
+// Width scaling factor for text backing plaque
+text_backing_width_scale = 1.35; // [1.0:0.02:2.0]
+
+// Glyphs punch through plaque so body colour reads as letters
+text_backing_punch = true;
 
 
-// ════════════════════════════════════════════════════════════
-//  ADVANCED PARAMETERS (Tolerances, Clearances & Geometry)
-// ════════════════════════════════════════════════════════════
-
-/* [Advanced: Locking Latch Tolerances & Geometry] */
-
-// Width of sliding latch panel along X
-locking_latch_width = 15.0; // [6:1:20]
-
-// Vertical sliding travel distance of the latch panel
-locking_latch_travel = 3.0; // [2:0.5:6]
-
-// Dovetail angle from vertical (degrees)
-locking_latch_angle = 30; // [10:1:30]
-
-// Thickness of sliding latch body (mm, 0 = auto-maximize into rail interface)
-locking_latch_thickness = 1.2; // [0:0.1:4.0]
-
-// Minimum remaining web thickness behind latch track in lid sidewall/rail (mm)
-locking_latch_web_thickness = 0.8; // [0.4:0.05:2.0]
-
-// Horizontal sliding clearance on latch dovetail flanks and track
-locking_latch_clearance = 0.12; // [0.05:0.01:0.5]
-
-// Vertical clearance between latch shoulder and lid stop ledge in locked position
-locking_latch_vert_clearance = 0.25; // [0.1:0.05:0.6]
-
-// Detent bead & dimple diameter on latch shoulders
-locking_latch_detent_diameter = 1.1; // [0.4:0.05:1.6]
-
-// Plated standalone latches orientation: outer face down or inner face down
-latch_plate_face_down = "inner"; // [outer, inner]
-
-/* [Advanced: Stripper Clip Custom Dimensions] */
-
-// Custom clip width (mm) when preset is Custom
-stripper_clip_custom_width = 12.0; // [8:0.5:25]
-
-// Custom clip thickness (mm) when preset is Custom
-stripper_clip_custom_thickness = 2.8; // [1:0.1:6]
-
-/* [Advanced: Walls & Cavity Clearance] */
+/* [Wall & Cavity Dimensions] */
 
 // Outer side wall thickness along sliding rails and latch dovetails (mm)
 box_outer_side_wall_thickness = 2.4; // [1.0:0.1:6.0]
 
-// Outer end wall thickness along scalloped nesting front and rear walls (mm)
+// Outer end wall thickness along scalloped front and rear walls (mm)
 box_outer_end_wall_thickness = 1.6; // [1.0:0.1:6.0]
 
-// Floor thickness beneath the pockets
+// Floor thickness beneath cartridge pockets (mm)
 box_bottom_thickness = 2.0; // [0.8:0.1:6]
 
-// Ceiling panel carried by the lid
+// Ceiling panel thickness carried by the lid (mm)
 lid_panel_thickness = 1.6; // [0.8:0.1:6]
 
-// Material between neighbouring pockets (0 leaves knife edge)
+// Web thickness between neighbouring pockets (mm, 0 = knife edge)
 box_inner_wall_thickness = 0.1; // [0:0.1:5]
 
-// Air between the outermost pocket and the outer wall
+// Radial clearance between outermost pockets and outer wall (mm)
 cavity_side_clearance = 0.3; // [0:0.05:2]
 
-// Outer corner fillet radius (square pattern only)
-box_corner_radius = 2.0; // [0:0.5:10]
-
-// Slide gap between end-to-end nested boxes (hex only)
-nest_clearance = 0.3; // [0:0.05:2]
-
-/* [Advanced: Cartridge Fits & Profiles] */
-
-// Added radial clearance for pocket bore
+// Radial clearance for pocket bore (mm)
 cartridge_hole_clearance = 0.14; // [0:0.01:0.5]
 
-// Added radial clearance for rim counterbore
+// Radial clearance for rim counterbore (mm)
 rim_counterbore_clearance = 0.14; // [0:0.01:0.5]
 
-// Extra printer fudge folded into all cartridge dimensions
-global_print_clearance = 0.0; // [0:0.01:0.5]
-
-// Air above the rim beneath the ceiling
+// Headroom clearance above cartridge rim beneath ceiling (mm)
 cartridge_headroom = 0.5; // [0:0.1:5]
 
-// Extra overhead height so sliding lid clears every rim
+// Overhead clearance so sliding lid clears every rim during travel (mm)
 box_cavity_overhead_clearance = 0.5; // [0:0.1:5]
 
-// Sliding gap at the base/lid seam
+// Sliding fit clearance at the base/lid horizontal seam (mm)
 box_lid_clearance = 0.06; // [0:0.01:0.5]
 
-// Pocket follows real case profile (bottleneck cartridges only)
-pocket_case_profile = "profiled"; // [profiled, straight]
+// Outer corner fillet radius for square packing (mm)
+box_corner_radius = 2.0; // [0:0.5:10]
 
-// Extra radial clearance over shoulder and neck
-neck_extra_clearance = 0.10; // [0:0.01:1]
+// Sliding fit clearance between nested boxes in hex packing (mm)
+nest_clearance = 0.3; // [0:0.05:2]
 
-// Flat / cylindrical relief diameter at bullet tip
-bullet_tip_relief_dia = 2.4; // [0:0.2:6]
 
-// Depth of tip relief pocket at bottom of bore
-bullet_tip_relief_depth = 2.0; // [0:0.2:8]
+/* [Rails, Latches & Detents] */
 
-// Nose shape; auto maps the database token
-bullet_profile = "auto"; // [auto, rn_pistol, rn_rifle, fn, wc, swc, hp_pistol, hp_rifle, spire_point]
-
-// Also clear round-nose pistol bullet
-include_rn_pistol = false;
-
-// Also clear spire-point rifle bullet
-include_rn_rifle = false;
-
-// Also clear flat-nose bullet
-include_fn = false;
-
-// Also clear wadcutter bullet
-include_wc = false;
-
-// Also clear semi-wadcutter bullet
-include_swc = false;
-
-// Also clear pistol hollow point bullet
-include_hp_pistol = false;
-
-// Also clear rifle hollow point bullet
-include_hp_rifle = false;
-
-/* [Advanced: Lid Rails & Retention] */
-
-// full = symmetric dovetail; half = lid wraps a base tongue
+// Rail geometry: half = exterior tongue wrap; full = symmetric dovetail
 lid_rail_style = "half"; // [full, half]
 
-// Tongue root thickness (half) or dovetail root width (full)
+// Tongue root thickness (half) or dovetail root width (full) (mm)
 lid_rail_width = 0.2; // [0.1:0.05:4]
 
-// Outboard growth at top of the tongue
+// Outboard 45-degree flare at top of rail tongue (mm)
 lid_rail_flare = 1.4; // [0.1:0.05:3]
 
-// Rail height above the seam
+// Rail vertical height above base seam (mm)
 lid_rail_height = 3.0; // [0.4:0.1:4]
 
-// Rail-to-groove sliding fit clearance
+// Sliding clearance on rail tongue-and-groove interface (mm)
 lid_rail_clearance = 0.0; // [0:0.01:0.4]
 
-// Side rail snap detent clearance in lid socket
-lid_detent_clearance = 0.18; // [0:0.01:0.5]
-
-// Thinnest outer wall skin the joint may leave
+// Minimum outer skin thickness over lid groove (mm)
 lid_rail_skin = 0.8; // [0.2:0.05:5]
 
-// Snap stud diameter on rails
-lid_detent_diameter = 1.8; // [0.4:0.05:3]
-
-// Interference the lid skin splays over to snap home
-lid_detent_engagement = 0.8; // [0:0.05:1]
-
-// Number of detents along each side rail
+// Snap detent count along each side rail
 lid_detent_count = 2; // [1, 2]
 
-// Open travel as fraction of box width
-lid_open_fraction = 0.40; // [0.1:0.05:0.9]
+// Side rail snap detent bead diameter (mm)
+lid_detent_diameter = 1.8; // [0.4:0.05:3]
 
-// Inward camber / bow of lid sidewalls creating spring retention
+// Interference snap engagement on rail detents (mm)
+lid_detent_engagement = 0.8; // [0:0.05:1]
+
+// Side rail snap detent clearance in lid socket (mm)
+lid_detent_clearance = 0.18; // [0:0.01:0.5]
+
+// Inward camber / bow of lid sidewalls creating spring retention (mm)
 lid_flex_pretension = 0.10; // [0:0.05:1.0]
 
-// Plug far end of lid groove; ties end wall into sides
+// Open travel fraction of box width in assembly preview
+lid_open_fraction = 0.40; // [0.1:0.05:0.9]
+
+// Solid end cap closing far end of lid groove
 lid_end_cap = true;
 
-// Running clearance between tongue tip and cap face
+// Running clearance between tongue tip and end cap face (mm)
 lid_end_cap_gap = 0.3; // [0.1:0.05:2]
 
-// Concave cove buttressing the base tongue
+// Concave cove buttressing base rail tongue
 rail_shore_enable = true;
 
-// Cove radius: how far it reaches inboard and high
+// Rail buttress cove radius (mm)
 rail_shore_radius = 3.0; // [0:0.1:8]
 
-// Straight vertical land at tongue face before curve
+// Vertical land before buttress curve (mm)
 rail_shore_land = 0.0; // [0:0.1:2]
 
-/* [Advanced: Anti-Lift Interlocks & Closure] */
-
-// Positive horizontal anti-lift pin at forward (+X) end of rails
+// Forward horizontal anti-lift pin at (+X) rail end
 rail_end_interlock_enable = true;
 
-// Forward horizontal pin diameter
+// Forward horizontal pin diameter (mm)
 rail_end_interlock_diameter = 2.0; // [1:0.1:4]
 
-// Forward horizontal pin length into lid socket
+// Forward horizontal pin length into lid socket (mm)
 rail_end_interlock_length = 2.0; // [0.5:0.1:5]
 
-// Forward rail-end horizontal pin clearance in lid socket
+// Forward rail-end pin clearance in lid socket (mm)
 rail_end_interlock_clearance = 0.22; // [0:0.01:0.5]
 
-// Positive horizontal anti-lift pins on fixed rear wall (-X)
+// Rear horizontal anti-lift pins on fixed rear wall (-X)
 rear_interlock_enable = true;
 
-// Rear horizontal pin diameter
+// Rear horizontal pin diameter (mm)
 rear_interlock_diameter = 2.0; // [1:0.1:4]
 
-// Rear horizontal pin length
+// Rear horizontal pin length (mm)
 rear_interlock_length = 1.5; // [0.5:0.1:5]
 
-// Rear horizontal anti-lift pin clearance in lid socket
+// Rear horizontal pin clearance in lid socket (mm)
 rear_interlock_clearance = 0.25; // [0:0.01:0.5]
 
-// Lead-in chamfer on edges that sweep over each other
+// Lead-in chamfer on closing edges (mm)
 closure_chamfer = 0.8; // [0:0.05:2]
 
-// Slices in the taper
+// Slices in closure lead-in chamfer
 closure_chamfer_steps = 3; // [1:1:12]
 
-// Optional: enable lid-to-top-of-wall closure detents on box back wall (Item 2)
+// Lid-to-top-of-wall closure detents on box rear wall
 closure_detent_enable = false;
 
-// Snap stud diameter on closure wall (automatically capped to wall thickness - 0.38mm)
-closure_detent_diameter = 1.2; // [0.6:0.1:4]
-
-// Interference ceiling panel flexes over
-closure_detent_engagement = 0.8; // [0:0.05:1]
-
-// Stud centre measured in from -X face
-closure_detent_setback = 1.4; // [0.4:0.1:4]
-
-// Rear closure wall snap detent clearance in lid socket
-closure_detent_clearance = 0.18; // [0:0.01:0.5]
-
-// Number of studs across the end wall
+// Number of closure detents across rear wall
 closure_detent_count = 2; // [1:1:2]
 
-/* [Advanced: Stacking Rings] */
+// Rear wall closure detent diameter (mm, capped to wall - 0.38mm)
+closure_detent_diameter = 1.2; // [0.6:0.1:4]
 
-// Which face glue-in ring is bonded to
-stacking_lip_side = "top"; // [top, bottom]
+// Interference rear wall ceiling flexes over (mm)
+closure_detent_engagement = 0.8; // [0:0.05:1]
 
-// Ring wall thickness
+// Rear closure wall detent clearance in lid socket (mm)
+closure_detent_clearance = 0.18; // [0:0.01:0.5]
+
+// Latch panel width along X (mm)
+locking_latch_width = 15.0; // [6:1:20]
+
+// Latch panel vertical travel distance (mm)
+locking_latch_travel = 3.0; // [2:0.5:6]
+
+// Latch dovetail angle from vertical (degrees)
+locking_latch_angle = 30; // [10:1:30]
+
+// Latch body thickness (mm, 0 = auto-maximize into rail interface)
+locking_latch_thickness = 1.2; // [0:0.1:4.0]
+
+// Minimum remaining web thickness behind latch track in lid sidewall (mm)
+locking_latch_web_thickness = 0.8; // [0.4:0.05:2.0]
+
+// Sliding fit clearance on latch dovetail flanks and track (mm)
+locking_latch_clearance = 0.12; // [0.05:0.01:0.5]
+
+// Vertical clearance between latch shoulder and lid stop ledge in locked position (mm)
+locking_latch_vert_clearance = 0.25; // [0.1:0.05:0.6]
+
+// Detent bead & dimple diameter on latch shoulders (mm)
+locking_latch_detent_diameter = 1.1; // [0.4:0.05:1.6]
+
+// Plated standalone latches build plate orientation
+latch_plate_face_down = "inner"; // [outer, inner]
+
+
+/* [Cartridge Profiles & Tooling] */
+
+// Stepped cavity profile matching bottleneck cartridges
+pocket_case_profile = "profiled"; // [profiled, straight]
+
+// Extra radial clearance over shoulder and neck (mm)
+neck_extra_clearance = 0.10; // [0:0.01:1]
+
+// Diameter of bullet tip relief well at bottom of bore (mm)
+bullet_tip_relief_dia = 2.4; // [0:0.2:6]
+
+// Depth of bullet tip relief well (mm)
+bullet_tip_relief_depth = 2.0; // [0:0.2:8]
+
+// Bullet nose shape profile (auto maps database token)
+bullet_profile = "auto"; // [auto, rn_pistol, rn_rifle, fn, wc, swc, hp_pistol, hp_rifle, spire_point]
+
+// Additional clearance for round-nose pistol bullets
+include_rn_pistol = false;
+
+// Additional clearance for spire-point rifle bullets
+include_rn_rifle = false;
+
+// Additional clearance for flat-nose bullets
+include_fn = false;
+
+// Additional clearance for wadcutter bullets
+include_wc = false;
+
+// Additional clearance for semi-wadcutter bullets
+include_swc = false;
+
+// Additional clearance for pistol hollow point bullets
+include_hp_pistol = false;
+
+// Additional clearance for rifle hollow point bullets
+include_hp_rifle = false;
+
+// Honeycomb grip cell across-flats diameter (mm)
+grip_pattern_size = 1.6; // [1.0:0.1:10.0]
+
+// Honeycomb grip deboss depth (mm)
+grip_pattern_depth = 0.4; // [0.1:0.05:1.2]
+
+// Honeycomb grip cell wall line width (mm)
+grip_pattern_line_width = 0.45; // [0.2:0.05:1.5]
+
+// Stripper clip column gap and end clearance (mm)
+stripper_clip_col_gap = 3.0; // [0:0.5:30]
+
+// Extra row clearance for stripper clip end tabs (mm)
+stripper_clip_row_clearance = 0.0; // [0:0.25:5]
+
+// Custom stripper clip width (mm)
+stripper_clip_custom_width = 12.0; // [8:0.5:25]
+
+// Custom stripper clip thickness (mm)
+stripper_clip_custom_thickness = 2.8; // [1:0.1:6]
+
+// Stacking ring wall thickness (mm)
 stacking_lip_width = 1.2; // [0.4:0.1:5]
 
-// Recess depth on both faces
+// Stacking ring recess depth on box and lid (mm)
 stacking_lip_height = 1.0; // [0.4:0.1:3]
 
-// Free end: box-on-box stacking play per side
+// Stacking ring clearance on free sliding joint (mm)
 stacking_lip_clearance = 0.3; // [0:0.01:0.6]
 
-// Glued end clearance per side
+// Stacking ring clearance on glued interface (mm)
 stacking_lip_glue_clearance = 0.10; // [0:0.01:0.4]
 
-// Lead-in taper at recess mouth
+// Stacking ring lead-in taper angle (mm)
 stacking_lip_lead_in = 0.4; // [0:0.05:1.5]
 
-// Slices in stacking lead taper
+// Slices in stacking ring lead-in taper
 stacking_lip_lead_steps = 4; // [1:1:12]
 
-// Solid rib that must survive outboard of recess
+// Minimum outer solid plastic rib around stacking ring recess (mm)
 stacking_lip_outer_min = 0.8; // [0.4:0.1:3]
 
-/* [Advanced: Ammo Can Search Constraints] */
+// Thickness of sandpaper wrapped around lapping mandrel body (mm)
+sandpaper_thickness = 0.3; // [0.2:0.05:2]
 
-// Maximum lines of fitment results in console leaderboard
+// Radial fit clearance under wrapped sandpaper (mm)
+sandpaper_fit_clearance = 0.05; // [0:0.05:1]
+
+// Tangential width of paper-holding kerf (mm)
+lapping_slot_width = 1.0; // [1:0.25:8]
+
+// Depth of sandpaper kerf slot (mm)
+lapping_slot_depth = 5.0; // [2:0.25:10]
+
+// Depth of sandpaper kerf slot on lapping mandrel (alias)
+lapping_cartridge_kerf_depth = 5.0; // [1:0.25:10]
+
+// Steel drive shank size across flats (1/4 in hex) (mm)
+hex_shank_af = 6.35; // [4:0.05:12]
+
+// Clearance for steel shank in socket (mm)
+hex_shank_clearance = 0.20; // [0:0.01:0.4]
+
+// Hex socket depth from rear face (mm)
+hex_socket_depth = 16; // [4:1:60]
+
+
+/* [Advanced Can Search & Plating] */
+
+// Maximum rows in console ammo can fitment leaderboard
 container_top_results_count = 20; // [1:1:30]
 
-// Maximum columns per box to consider in search
+// Maximum columns per box to evaluate in search
 container_max_columns = 30; // [2:1:40]
 
-// Maximum rows per box to consider in search
+// Maximum rows per box to evaluate in search
 container_max_rows = 20; // [2:1:40]
 
 // Maximum rounds per box in search recommendation (0 = unlimited)
 container_max_rounds_per_box = 250; // [0:5:500]
 
-// Packing mode: expand higher tiers in trapezoidal upright cans
-container_ideal_fill_enable = false;
-
-// Tier selector when inspecting an ideal fill tier box
-ideal_fill_tier = 0; // [0:Tier 0 (Base), 1:Tier 1, 2:Tier 2, 3:Tier 3, 4:Tier 4]
-
-// Slack against can walls and between adjacent boxes
+// Slack between ammo can walls and adjacent boxes (mm)
 container_gap = 1.0; // [0:0.5:10]
 
-// as_built packs copies of current box; ideal packs search recommendation
-container_preview_mode = "as_built"; // [as_built, ideal]
-
-// Centre packed block in can instead of corner-anchoring
-container_center_pack = true;
-
-// Fill leftover strip with cross-turned boxes
+// Fill leftover space with cross-turned boxes in search
 container_pack_remainder = true;
 
-// Search only: max boxes along run
+// Search limit: max boxes along run axis
 container_run_boxes = 4; // [1:1:8]
 
-// Search only: max boxes across run
+// Search limit: max boxes across run axis
 container_cross_boxes = 4; // [1:1:6]
-
-// Gap between real box and mockup in preview
-container_preview_gap = 50; // [0:5:200]
-
-/* [Advanced: Custom Ammo Can Dimensions] */
 
 // Custom can: interior X (mm)
 container_x = 0; // [0:1:2000]
@@ -479,106 +510,43 @@ container_y = 0; // [0:1:2000]
 // Custom can: interior height (mm, 0 = single layer)
 container_z = 0; // [0:1:2000]
 
-// Custom can: top interior X for trapezoidal draft (0 = rectangular)
+// Custom can: top interior X for trapezoidal draft (mm, 0 = rectangular)
 container_trap_x = 0; // [0:1:2000]
 
-// Custom can: top interior Y for trapezoidal draft (0 = rectangular)
+// Custom can: top interior Y for trapezoidal draft (mm, 0 = rectangular)
 container_trap_y = 0; // [0:1:2000]
 
-// Nominal can wall thickness for mockup
+// Custom can nominal wall thickness for preview mockup (mm)
 container_wall = 2.0; // [0.5:0.5:5]
 
-/* [Advanced: Lapping Cartridge Bench] */
-
-// Thickness of sandpaper strip wrapped around body
-sandpaper_thickness = 0.3; // [0.2:0.05:2]
-
-// Radial air under wrapped sandpaper
-sandpaper_fit_clearance = 0.05; // [0:0.05:1]
-
-// Tangential width of paper-holding kerf
-lapping_slot_width = 1.0; // [1:0.25:8]
-
-// Depth of paper holding kerf
-lapping_slot_depth = 5.0; // [2:0.25:10]
-
-// Depth of sandpaper kerf slot on lapping mandrel (alias)
-lapping_cartridge_kerf_depth = 5.0; // [1:0.25:10]
-
-// Steel shank size across flats (1/4" hex)
-hex_shank_af = 6.35; // [4:0.05:12]
-
-// Running fit for steel shank in socket
-hex_shank_clearance = 0.20; // [0:0.01:0.4]
-
-// Hex socket depth from back face
-hex_socket_depth = 16; // [4:1:60]
-
-/* [Advanced: Text & Plaque Insets] */
-
-// Deboss depth for text lettering (mm)
-label_depth = 0.84; // [0.2:0.1:3]
-
-// Text after the round count
-label_count_suffix = " RDS";
-
-// Count line size relative to cartridge name
-label_count_scale = 0.75; // [0.4:0.05:1]
-
-// Plaque top face sits this far below lettered surface
-text_backing_inset = 0.2; // [0:0.05:3]
-
-// Plaque thickness (mm)
-text_backing_thickness = 0.6; // [0.2:0.05:3]
-
-// Halo margin of plaque around glyphs
-text_backing_margin = 1.6; // [0:0.1:8]
-
-// Extra horizontal margin / plaque width padding around text (mm)
-text_backing_margin_x = 2.4; // [0:0.2:10]
-
-// Width scaling factor for text backing plaque (widens plaque along text line direction)
-text_backing_width_scale = 1.35; // [1.0:0.02:2.0]
-
-// Glyphs punch through plaque so body colour reads as letters
-text_backing_punch = true;
-
-/* [Advanced: Grip Texture & Aesthetics] */
-
-// Enable debossed hexagonal honeycomb grip texture on latches and lid sidewalls
-grip_pattern_enable = true;
-
-// Across-flats cell diameter of hexagonal honeycomb grip pattern (mm)
-grip_pattern_size = 1.6; // [1.0:0.1:10.0]
-
-// Deboss cut depth of hexagonal honeycomb grip pattern (mm)
-grip_pattern_depth = 0.4; // [0.1:0.05:1.2]
-
-// Kerf / line width of honeycomb cell walls (mm)
-grip_pattern_line_width = 0.45; // [0.2:0.05:1.5]
-
-/* [Advanced: Plating & Print Bed Layout] */
-
-// Gap between parts on plated layouts (mm)
+// Separation between parts on plated build plate (mm)
 plate_gap = 5.0; // [0:0.5:30]
 
-// Plating orientation: auto picks smaller bounding box
+// Plating arrangement orientation
 plate_layout = "auto"; // [auto, rows_y, rows_x]
 
-// Cartridges drawn per axis in assembly_preview
+// Number of sample cartridges drawn per axis in preview
 preview_cartridge_count = 3; // [0:1:20]
 
-// Render realistic detailed cartridges with grooves and primers
+// Render realistic cartridges with primer and extractor grooves
 preview_cartridge_detail = true;
 
-/* [Advanced: Checks & Verification] */
+// Draw stripper clip holding sample cartridges in preview
+preview_show_stripper_clip = true;
 
-// Turn every advisory warning into hard error; use for batch export
+// Convert every advisory warning into hard assertion error
 strict_checks = false;
+
+// Global printer horizontal expansion offset folded into all cartridge cavities (mm)
+global_print_clearance = 0.0; // [0:0.01:0.5]
+
 
 /* [Hidden] */
 
-// Deboss a QR code or logo into bottom of base
+// Rear wall closure detent setback distance (mm, retained for preset compatibility)
+closure_detent_setback = 1.4; // [0.4:0.1:4]
+
+// Deboss art into bottom of base
 watermark_enable = true;
 
 // Bottom art type: logo (built-in Digital Front vector), qr (QR code), svg (file), none
@@ -587,10 +555,10 @@ watermark_art = "logo"; // [logo, qr, svg, none]
 // SVG path relative to this file
 watermark_svg_file = "digitalfront.svg";
 
-// Logo height in mm; width follows file's aspect
+// Logo height in mm; width follows file aspect
 watermark_svg_size = 30.0; // [5:0.5:80]
 
-// Artwork width/height ratio
+// Artwork aspect ratio
 watermark_svg_aspect = 1.0; // [0.2:0.05:5]
 
 // Flip SVG along Y axis
@@ -627,13 +595,12 @@ watermark_depth = 0.4; // [0.2:0.05:2]
 watermark_margin = 2.0; // [0:0.5:10]
 
 // ============================================================
-// ============================================================
 //  SECTION 1: DERIVED VALUES
 // ============================================================
 
 _CART = cart_get(selected_cartridge_name);
 
-// ── 1a. Cartridge ──
+// ── Cartridge Dimensions ──
 _pocket_clearance = cartridge_hole_clearance  + global_print_clearance;
 _rim_clearance    = rim_counterbore_clearance + global_print_clearance;
 _length_clearance = cartridge_hole_clearance  + global_print_clearance;
@@ -645,7 +612,7 @@ _bullet_r   = cart_bullet_diameter(_CART) / 2;
 _bullet_h   = _cart_col - _case_len;
 _seat_depth = _bullet_r * 2;
 
-// ── 1b. Nose profile ──
+// ── Bullet Nose Profile ──
 _cart_fn = $preview ? 16 : 48;
 _rifle = cart_is_bottleneck(_CART) || _case_len >= 40;
 
@@ -664,7 +631,7 @@ _nose = (bullet_profile == "auto") ? _nose_auto() : bullet_profile;
 _nose_extra = [for (n = [["rn_pistol", include_rn_pistol], ["rn_rifle", include_rn_rifle], ["fn", include_fn], ["wc", include_wc], ["swc", include_swc], ["hp_pistol", include_hp_pistol], ["hp_rifle", include_hp_rifle]]) if (n[1]) n[0]];
 _noses = concat([_nose], _nose_extra);
 
-// ── 1c. Case profile (bottleneck) ──
+// ── Case Profile & Bottleneck Geometry ──
 _bottleneck = cart_is_bottleneck(_CART);
 _neck_d = cart_neck_diameter(_CART);
 _neck_l = cart_neck_length(_CART);
@@ -673,9 +640,8 @@ _shld_a = cart_shoulder_angle(_CART);
 
 _shld_axial = _bottleneck ? (_shld_d - _neck_d) / 2 / tan(_shld_a) : 0;
 _body_l     = _bottleneck ? _case_len - _neck_l - _shld_axial : _case_len;
-_neck_wall  = _bottleneck ? (_neck_d - cart_bullet_diameter(_CART)) / 2 : undef;
 
-// ── 1d. Grid & Stripper Clip Layout ──
+// ── Grid & Stripper Clip Layout ──
 _hole_r      = cart_base_diameter(_CART) / 2 + _pocket_clearance;
 _rim_r       = cart_is_rimmed(_CART) ? cart_rim_diameter(_CART) / 2 + _rim_clearance : _hole_r;
 _governing_r = max(_hole_r, _rim_r);
@@ -705,7 +671,7 @@ _sc_spec = _sc_dim(stripper_clip_preset, cart_name(_CART)[0]);
 _cell_insc_r = _governing_r + box_inner_wall_thickness / 2;
 _cell_circ_r = _cell_insc_r / cos(30);
 
-// Stripper clip clearances: room before 1st column, and column-to-column spacing (Item 1)
+// Stripper clip clearances: room before 1st column, and column-to-column spacing
 _clip_wall_gap_x    = _clip_active ? stripper_clip_col_gap : 0;
 _clip_extra_col_gap = (_clip_active && stripper_clip_mode == "stored_clips")
     ? (2 * stripper_clip_col_gap)
@@ -721,7 +687,7 @@ _clip_first_row_gap = _clip_active ? max(3.5, stripper_clip_row_clearance + 3.5)
 // Overhead space for stored clips mode so lid closes over clips
 _clip_overhead = (stripper_clip_mode == "stored_clips") ? (_sc_spec[1] + 1.2) : 0;
 
-// ── 1e. Footprint Base Functions ──
+// ── Outer Footprint Dimensions ──
 _wall_side = box_outer_side_wall_thickness;
 _wall_end  = box_outer_end_wall_thickness;
 _wall      = _wall_side;
@@ -738,7 +704,7 @@ function _bd_of(rows) = (rows - 1) * _row_pitch_y + 2 * _halo_y + _clip_first_ro
 _base_bw = _bw_of(box_columns, box_rows);
 _base_bd = _bd_of(box_rows);
 
-// ── 1g. Height stack ──
+// ── Vertical Height Stack ──
 function _snap(z) = layer_height <= 0 ? z : first_layer_height + ceil((z - first_layer_height) / layer_height - 1e-6) * layer_height;
 
 _seam_z       = _snap(box_bottom_thickness + _cart_col * (1 - percent_cartridge_exposed / 100));
@@ -749,9 +715,8 @@ _ceiling_z    = _snap(_rim_z + cartridge_headroom + box_cavity_overhead_clearanc
 _box_total_height = _ceiling_z + lid_panel_thickness;
 _exposed_height   = _cart_col - _pocket_depth;
 _lid_wall_height  = _ceiling_z - _seam_z - box_lid_clearance;
-_shld_z_hi        = _rim_z - _body_l;
 
-// ── 1o. Container Database Lookup & Usable Envelope ──
+// ── Container Database Lookup & Usable Envelope ──
 _ctr_can = ammocan_get(container_preset, AMMOCAN_DB);
 _ctr_use_base = (container_preset == "Custom" || is_undef(_ctr_can))
     ? [container_x, container_y, container_z]
@@ -792,11 +757,11 @@ function _can_layer_y(k) =
     ? _ctr_y
     : _ctr_use_base[1] + (ty - _ctr_use_base[1]) * min(1, (k * _box_total_height) / _ctr_iz) - 2 * container_gap;
 
-// ── 1f. End-to-end nesting helper (hex only) ──
+// ── End-to-End Nesting (Hex Packing) ──
 function _nest_limit(dy) = 2 * _halo_x - sqrt(max(0, 4 * _halo_x * _halo_x - dy * dy));
 _nest_depth = _square ? 0 : max(0, min(_col_pitch_x / 2, _nest_limit(_row_pitch_y), _nest_limit(2 * _row_pitch_y)) - nest_clearance);
 
-// ── 1p. Packing Engine (Per-Layer & Multi-Orientation) ──
+// ── Packing Engine ──
 function _pk_fx(rot) = (rot == 0) ? _base_bw : _base_bd;
 function _pk_fy(rot) = (rot == 0) ? _base_bd : _base_bw;
 function _pk_px(rot) = (rot == 0) ? _base_bw - _nest_depth + container_gap : _base_bd + container_gap;
@@ -830,12 +795,9 @@ function _eval_layer_pack(Lx, Ly) =
 
 _pk_layer0 = _ctr_fits_z ? _eval_layer_pack(_can_layer_x(0), _can_layer_y(0)) : [0, 0, 0, 0, 0, 0, "none"];
 _pk_rot    = _pk_layer0[1];
-_pk_alt    = (_pk_rot == 0) ? 90 : 0;
 _pk_main   = [_pk_layer0[2], _pk_layer0[3]];
-_pk_rem    = [_pk_layer0[4], _pk_layer0[5]];
-_pk_rem_side = _pk_layer0[6];
 
-// ── Ideal Ammo Can Fill Evaluation for Upright Trapezoidal Cans (Item 6) ──
+// ── Ideal Ammo Can Fill Evaluation for Upright Trapezoidal Cans ──
 function _tier_test_fit(c, r, k) =
     let(W = _bw_of(c, r),
         D = _bd_of(r),
@@ -883,23 +845,21 @@ _prev_cols = _prev_cr[0];
 _prev_rows = _prev_cr[1];
 
 _row_stagger_x = _stag_of(_use_rows);
-_grid_span_x   = (_use_cols - 1) * _col_pitch_x + _row_stagger_x;
-_grid_span_y   = (_use_rows - 1) * _row_pitch_y;
 _num_rnds      = _use_rows * _use_cols;
 
 _box_width     = _bw_of(_use_cols, _use_rows);
 _box_depth     = _bd_of(_use_rows);
 _nest_pitch    = _box_width - _nest_depth;
 
-// ── 1h. Part split ──
+// ── Part Split & Clearances ──
 _seam_x = _wall_end + _row_stagger_x;
 _lid_travel   = _box_width * lid_open_fraction;
 
-// ── 1i. Rail and rail detents ──
+// ── Rail & Rail Detent Sizing ──
 _skin_lid  = (lid_rail_style == "half") ? _wall - lid_rail_width - lid_rail_flare - lid_rail_clearance : (_wall - lid_rail_width) / 2 - lid_rail_flare - lid_rail_clearance;
 _skin_base = (lid_rail_style == "half") ? lid_rail_width : _skin_lid;
 
-// Item 1: Rails stop a lid minimum skin thickness + anti liftoff interlock length + interlock engagement clearance from the end of the box
+// Rails stop a lid minimum skin thickness + anti-liftoff interlock length + engagement clearance from the box end
 _lid_skin_min = max(_wall_end, _skin_lid);
 _interlock_stop_margin = (rail_end_interlock_enable ? (rail_end_interlock_length + rail_end_interlock_clearance) : 0);
 _rail_end_margin = _lid_skin_min + _interlock_stop_margin;
@@ -910,7 +870,6 @@ _end_cap_len = _rail_end_margin;
 _end_cap_on  = lid_end_cap && (_end_cap_len >= 1.0);
 
 _detent_r  = lid_detent_diameter / 2;
-_flare_len = sqrt(lid_rail_flare * lid_rail_flare + lid_rail_height * lid_rail_height);
 _rail_u_face = (lid_rail_style == "half")
     ? (_wall - lid_rail_width - lid_rail_flare / 2)
     : (_wall / 2 - lid_rail_width / 2 - lid_rail_flare / 2);
@@ -918,7 +877,7 @@ _detent_eng = min(_detent_r * 0.85, max(0.2, lid_detent_engagement));
 _detent_u  = _rail_u_face + (_detent_r - _detent_eng);
 _detent_z  = _seam_z + lid_rail_height / 2;
 
-// Latch footprint and non-interfering rail detent positioning (Items 5 & 10)
+// Latch footprint and non-interfering rail detent positioning
 _detent_x_first = _seam_x + _wall + lid_detent_diameter;
 _latch_x        = _detent_x_first + lid_detent_diameter / 2 + locking_latch_width / 2 + 2.5;
 
@@ -933,7 +892,7 @@ _detent_x_list = (lid_detent_count == 2)
     ? [_detent_x_closed, _detent_x_open]
     : [_detent_x_closed, _detent_x_mid, _detent_x_open];
 
-// ── Captive Sliding Dovetail Latch Dimensions (Items 5, 5.a, 5.b) ──
+// ── Captive Sliding Dovetail Latch Dimensions ──
 _latch_t_auto  = max(1.2, _wall_side - locking_latch_web_thickness);
 _latch_t_req   = (locking_latch_thickness > 0) ? locking_latch_thickness : _latch_t_auto;
 _latch_t       = min(_latch_t_req, _wall_side - 0.2);
@@ -944,7 +903,7 @@ _latch_h       = max(6.0, (_ceiling_z - _seam_z - box_lid_clearance) - 1.2);
 _latch_sh_w    = 1.0; // Captive shoulder tab width on each side
 _latch_sh_h    = min(1.6, max(1.0, _latch_h * 0.15)); // Thin shoulder tab near top edge
 
-// ── 1j. Closure detent and rear interlocks (Item 2) ──
+// ── Closure Detents & Anti-Lift Interlocks ──
 _min_printable = 0.38;
 _cd_d_max = max(0.5, _wall_end - _min_printable);
 _cd_d     = min(closure_detent_diameter, _cd_d_max);
@@ -958,20 +917,18 @@ _cd_ys = _square
     ? ((closure_detent_count == 1) ? [_box_depth / 2] : [_box_depth * 0.28, _box_depth * 0.72])
     : ((closure_detent_count == 1) ? [pocket_y(_cd_row(0.5))] : [pocket_y(_cd_row(0.25)), pocket_y(_cd_row(0.75))]);
 
-_cd_foot  = sqrt(max(0, pow(_cd_r, 2) - pow(max(0, _cd_r - closure_detent_engagement - box_lid_clearance), 2)));
-_cd_proud = closure_detent_engagement + box_lid_clearance;
 
 _el_ys = [_wall / 2 + 0.5, _box_depth - _wall / 2 - 0.5];
 
-// ── 1k. Rail shoring ──
+// ── Rail Buttress Shoring ──
 _shore_r = (rail_shore_radius > 0) ? rail_shore_radius : abs(_halo_y - _wall_side);
 
-// ── 1l. Stacking ──
+// ── Stacking Rim Dimensions ──
 _lip_lead_in  = stacking_lip_height * tan(stacking_lip_lead_in);
 _lip_lead_out = stacking_lip_height * tan(stacking_lip_lead_in);
 _lip_inset    = max(min(_wall_end, _wall_side) / 2 - stacking_lip_width / 2, stacking_lip_outer_min);
 
-// ── 1m. Text and watermark ──
+// ── Labels & Watermark Dimensions ──
 _label_t      = 0.4;
 _wm_on        = (watermark_art != "none" && watermark_enable);
 _wm_svg       = (watermark_art == "svg") && (watermark_svg_file != "");
@@ -980,7 +937,7 @@ _wm_art_h     = _wm_gfx_h + watermark_gap + watermark_text_size;
 _wm_box_min_d = min(_box_width - 2 * _wall_end, _box_depth - 2 * _wall_side);
 _wm_scale     = (_wm_art_h > _wm_box_min_d && _wm_art_h > 0) ? (_wm_box_min_d * 0.9) / _wm_art_h : 1.0;
 
-// ── 1n. Print Bed Sizing ──
+// ── Print Bed Footprint ──
 _box_bed_x = _box_width;
 _box_bed_y = _box_depth;
 _box_bed_diag = sqrt(_box_width * _box_width + _box_depth * _box_depth);
@@ -1011,35 +968,11 @@ _pk_ideal_tier_counts = _ctr_fits_z ? [
 _pk_ideal_total_rds = _sum_vec(_pk_ideal_tier_counts);
 _pk_palette = ["#B4694A", "#D9C38B", "#6E8CA0"];
 
-function _ctr_best(v, i = 0, b = undef) =
-    i >= len(v) ? b : _ctr_best(v, i + 1, (is_undef(b) || v[i][0] > b[0]) ? v[i] : b);
-
-function _eval_orient_as_built(orient_idx) =
-    let(base = _ctr_use_base,
-        dims = (orient_idx == 1) ? [base[0], base[2], base[1]]
-             : (orient_idx == 2) ? [base[1], base[2], base[0]]
-             : [base[0], base[1], base[2]],
-        Lx = dims[0] - 2 * container_gap,
-        Ly = dims[1] - 2 * container_gap,
-        Lz = (dims[2] > 0) ? dims[2] - container_gap : 0,
-        lvls = (Lz > 0) ? floor(Lz / _box_total_height) : 0)
-    (lvls < 1 || Lx <= 0 || Ly <= 0) ? [0, 0, lvls]
-    : let(p = _eval_layer_pack(Lx, Ly),
-          b_per_lvl = p[0],
-          tot_b = b_per_lvl * lvls)
-      [tot_b, tot_b * (box_columns * box_rows), lvls];
-
-// ── 1q. Multi-Orientation Evaluation for Summary Leaderboard ──
+// ── Multi-Orientation Container Fitment Calculations ──
 function _dyn_row_pitch(pat) =
     (pat == "hex") ? (1.5 * (_cell_insc_r / cos(30))) : (2 * _cell_insc_r);
 function _dyn_nest_depth(pat) =
     (pat == "hex") ? _nest_depth : 0;
-function _dyn_halo_x() = _halo_x;
-function _dyn_halo_y() = _halo_y;
-
-function _dyn_bw(c, r, pat) = (c - 1) * (2 * _cell_insc_r) + ((pat == "hex" && r >= 2) ? _cell_insc_r : 0) + 2 * _halo_x + 2 * _clip_wall_gap_x;
-function _dyn_bd(r, pat)    = (r - 1) * _dyn_row_pitch(pat) + 2 * _halo_y + _clip_first_row_gap;
-
 function _dyn_share_run(L, n, pat)   = (L - (n - 1) * container_gap + (n - 1) * _dyn_nest_depth(pat)) / n;
 function _dyn_share_cross(L, m, pat) = (L - (m - 1) * container_gap) / m;
 
@@ -1129,7 +1062,7 @@ _warn(lid_rail_flare > 0, "lid_rail_flare = 0: the lid will lift straight off.")
 _warn(min(_skin_lid, _skin_base) >= lid_rail_skin, str("Joint leaves only ", min(_skin_lid, _skin_base), " mm (want ", lid_rail_skin, "). lid skin=", _skin_lid, " base tongue=", _skin_base, "."));
 _warn(lid_rail_style != "half" || atan(lid_rail_flare / lid_rail_height) <= 45, str("Tongue overhang ", atan(lid_rail_flare / lid_rail_height), " deg from vertical."));
 
-// ── Printability & Feature Size Checks (Items 3 & 4: 0.38mm min, 0.76mm strength min) ──
+// ── Printability & Feature Size Checks (0.38mm minimum, 0.76mm strength recommendation) ──
 _pocket_web_min = box_inner_wall_thickness;
 _warn(_pocket_web_min >= 0.76, str("Inter-pocket web thickness (", round(_pocket_web_min * 100) / 100, " mm) is below 0.76 mm strength recommendation."));
 _warn(_pocket_web_min >= 0.38, str("Inter-pocket web thickness (", round(_pocket_web_min * 100) / 100, " mm) is below 0.38 mm minimum printable size."));
@@ -1427,7 +1360,7 @@ module profile_outer_gen(cols, rows) {
                 }
             }
         }
-        // Smooth tangent radius corner extension at flat sidewall transitions (Item 1.a)
+        // Smooth tangent radius corner extension at flat sidewall transitions
         // Row 0 transitions smoothly into flat side Y=0 with solid rail support
         hull() {
             for (col = [0, cols - 1]) {
@@ -1489,10 +1422,6 @@ module profile_lip_gen(cols, rows, inset, width) {
     }
 }
 
-module profile_lip_2d(inset, width) {
-    profile_lip_gen(_use_cols, _use_rows, inset, width);
-}
-
 
 // ============================================================
 //  SECTION 7: SHELL, SPLIT AND CLOSURE
@@ -1523,17 +1452,13 @@ module _xz_bar(pts) {
     translate([0, _box_depth + 1, 0]) rotate([90, 0, 0]) linear_extrude(_box_depth + 2) polygon(pts);
 }
 
-module _wall_ring_prism() {
-    translate([0, 0, -1]) linear_extrude(_box_total_height + 2) difference() { profile_outer_2d(); profile_cavity_2d(); }
-}
-
 module base_closure_chamfer() {
     c = max(0.8, closure_chamfer);
     zt = _ceiling_z - box_lid_clearance;
     if (closure_chamfer > 0)
         _xz_bar([[_seam_x + 0.01, zt + 0.01], [_seam_x + 0.01, zt - c], [_seam_x - c, zt + 0.01]]);
     
-    // Scalloped inner edge chamfer along the back wall contour (Item 7)
+    // Scalloped inner edge chamfer along the back wall contour
     // Provides a lead-in ramp when lid flexes/bows inward during closure
     n = 6;
     dz = c / n;
@@ -1593,7 +1518,7 @@ module closure_detents(grow = 0) {
         for (y = _cd_ys) {
             translate([_cd_x, y, _cd_z])
                 sphere(r = r_eff, $fn = 24);
-            // Solid reinforcing cylinder below sphere for solid contact with wall surface (Item 2)
+            // Solid reinforcing cylinder below sphere for solid contact with wall surface
             z_anchor = _ceiling_z - max(0.8, closure_chamfer) - 1.0;
             h_cyl = max(0.1, _cd_z - z_anchor);
             translate([_cd_x, y, z_anchor])
@@ -1639,7 +1564,7 @@ module locking_latch_track(grow = 0) {
         z_start = _seam_z + box_lid_clearance - locking_latch_travel - c_v - 0.2;
         z_len = _latch_h + locking_latch_travel + 2 * c_v + 0.4;
         
-        // Stop ledge height: positioned c_v below shoulder in locked position for PIP separability (Item 1)
+        // Stop ledge height: positioned c_v below shoulder in locked position for PIP separability
         z_locked_sh_bottom = (_seam_z + box_lid_clearance - locking_latch_travel + c_v) + (_latch_h - 2 * c_v - _latch_sh_h);
         z_stop = z_locked_sh_bottom - c_v;
         z_sh_len = (_seam_z + box_lid_clearance + _latch_h + c_v + 0.2) - z_stop;
@@ -1649,7 +1574,7 @@ module locking_latch_track(grow = 0) {
         dz_open = _seam_z + box_lid_clearance + _latch_h * 0.5;
         dz_lock = dz_open - locking_latch_travel;
 
-        // Assembly insertion notch for plated latch installation (Item 5)
+        // Assembly insertion notch for plated latch installation
         // Cuts open outer retaining dovetail lips so wide shoulder can be pressed into the track
         notch_w = _latch_w + 2 * _latch_sh_w + 2 * (_latch_t + c_h) * tan(_latch_ang) + 0.2;
         notch_h = _latch_sh_h + 2 * c_v + 0.3;
@@ -1666,10 +1591,10 @@ module locking_latch_track(grow = 0) {
                 // Upper widened shoulder track (stops at z_stop ledge)
                 translate([0, 0, z_stop])
                     linear_extrude(z_sh_len) polygon(c_sh_poly);
-                // Assembly insertion notch through outer retaining wall (Item 5)
+                // Assembly insertion notch through outer retaining wall
                 translate([-notch_w / 2, -1.0, z_notch])
                     cube([notch_w, _latch_t + c_h + 1.2, notch_h]);
-                // Open and closed position detent dimples on side walls (Item 9: intersected with track thickness)
+                // Open and closed position detent dimples on side walls bounded to track thickness
                 intersection() {
                     union() {
                         for (dz = [dz_open, dz_lock])
@@ -1686,7 +1611,7 @@ module locking_latch_track(grow = 0) {
 }
 
 // Cutout notch in box body sidewalls (engages slider when lowered in closed position)
-// Cuts through side wall and rail tongue so slider dovetail drops cleanly into locked engagement (Item 5.a)
+// Cuts through side wall and rail tongue so slider dovetail drops cleanly into locked engagement
 module locking_latch_recess(grow = 0) {
     if (locking_latch_enable) {
         c_h = _latch_c_h + grow + 0.05;
@@ -1702,13 +1627,13 @@ module locking_latch_recess(grow = 0) {
     }
 }
 
-// ── Hexagonal Honeycomb Grip Texture Modules (Item 3 & honeycomb.scad) ──
+// ── Hexagonal Honeycomb Grip Texture Modules ──
 module hex_grip_panel(w, h, s = grip_pattern_size, d = grip_pattern_depth, lw = grip_pattern_line_width) {
     e_len = max(0.8, (s > 0 ? s : grip_pattern_size) / sqrt(3));
     min_w = 2 * e_len;
     min_h = e_len * sqrt(3);
     if (grip_pattern_enable && w >= min_w && h >= min_h && d > 0.05) {
-        // Item 3: Invert pattern so webbing between cells is debossed/cut into sides, leaving cells protruding
+        // Invert pattern so webbing between cells is debossed/cut into sides, leaving cells protruding
         difference() {
             translate([0, 0, -0.01])
                 cube([w, h, d + 0.02]);
@@ -1741,7 +1666,7 @@ module _single_latch_panel() {
             // Upper captive shoulder section (catches lid stop ledge)
             translate([0, 0, sh_z0])
                 linear_extrude(sh_h) polygon(poly_sh);
-            // Detent retention beads on side shoulders (Item 9: intersected with latch thickness)
+            // Detent retention beads on side shoulders bounded to latch thickness
             intersection() {
                 union() {
                     for (sx = [-(_latch_w - 2 * c_h) / 2, (_latch_w - 2 * c_h) / 2])
@@ -1752,13 +1677,13 @@ module _single_latch_panel() {
                     cube([(_latch_w + 5) * 2, _latch_t - c_h, locking_latch_detent_diameter * 2]);
             }
         }
-        // Item 5.a: In open (UP) position, latch rides on rail along with lid
+        // In open (UP) position, latch rides on rail along with lid
         // Subtract rail tongue profile with sliding clearance from inner wall
         z_off_up = _seam_z + box_lid_clearance + c_v;
         translate([-_latch_x, -c_h, -z_off_up])
             _rail_bar(0, max(lid_rail_clearance, locking_latch_clearance), false, _latch_x - _latch_w - 5, _latch_x + _latch_w + 5);
         
-        // Item 7: Debossed hexagonal honeycomb grip texture on outer face (Z-centered)
+        // Debossed hexagonal honeycomb grip texture on outer face (Z-centered)
         if (grip_pattern_enable) {
             gw = (_latch_w - 2 * c_h) - 1.6;
             gh = h - 2.4;
@@ -2011,7 +1936,7 @@ module side_labels(proud = true) {
 
 module lid_label(proud = true) { label_solid(_cart_label_lines(), "lid_top", proud); }
 
-// Automatic text bounding dimensions for neat plaque backing (Item 1.b)
+// Automatic text bounding dimensions for neat plaque backing
 function _text_stack_dims(lines, sz, last_scale = 1) =
     let(n = len(lines),
         ss = [for (i = [0 : n - 1]) sz * ((i == n - 1 && n > 1) ? last_scale : 1)],
@@ -2020,7 +1945,7 @@ function _text_stack_dims(lines, sz, last_scale = 1) =
         tot_h = _sum([for (s = ss) s * 1.4]))
     [tot_w, tot_h];
 
-// Neat rounded rectangle text backing plaque scaling with text stack (Item 1.b & Item 6)
+// Neat rounded rectangle text backing plaque scaling with text stack
 module _text_backing_2d(lines, sz) {
     dims = _text_stack_dims(lines, sz, label_show_count ? label_count_scale : 1);
     bw = (dims[0] * text_backing_width_scale) + 2 * text_backing_margin_x;
@@ -2057,7 +1982,7 @@ module text_backing_solid(face) {
 module box_backings() { if (text_backing_box) { text_backing_solid("box_front"); text_backing_solid("box_back"); } }
 module lid_backings() { if (text_backing_lid) text_backing_solid("lid_top"); }
 
-// Built-in Digital Front Vector Logo (Item 8: independent script rendering)
+// Built-in Digital Front Vector Logo
 module digital_front_logo_2d(sz = 30) {
     r = sz / 2;
     polys = [
@@ -2138,7 +2063,7 @@ module box_body(cut_backing = undef) {
             if (do_cut) box_backing_pockets();
             locking_latch_recess(0);
         }
-        // Top-of-wall closure detents added AFTER subtractions so chamfer cannot clip them (Item 2)
+        // Top-of-wall closure detents added after subtractions so chamfer cannot clip them
         if (closure_detent_enable) closure_detents(0);
     }
 }
@@ -2160,7 +2085,7 @@ module lid_body(cut_backing = undef) {
         lid_closure_chamfer();
         if (do_cut) lid_backing_pockets();
         locking_latch_track(0);
-        // Debossed hexagonal grip pattern on lid outer sidewalls (Item 7)
+        // Debossed hexagonal grip pattern on lid outer sidewalls
         if (grip_pattern_enable) {
             gx_min = _seam_x + box_lid_clearance + 3.0;
             gx = locking_latch_enable ? max(gx_min, _latch_footprint_max + 3.0) : gx_min;
@@ -2216,7 +2141,7 @@ module _pl_lip() {
     else translate([0, _box_depth + plate_gap, 0]) children();
 }
 
-// Box plate targets (Item 1.a & Item 4)
+// Box plate targets
 module plate_box_with_backing() {
     assert(text_backing_box, "Render dispatch error: 'box_with_backing' requires text_backing_box=true. Enable text_backing_box in parameters or select 'box_no_backing'.");
     box_body(true);
@@ -2231,7 +2156,7 @@ module plate_box() {
 }
 module plate_box_backed() { plate_box_with_backing(); }
 
-// Lid plate targets (Item 1.a & Item 4)
+// Lid plate targets
 module plate_lid_with_backing() {
     assert(text_backing_lid, "Render dispatch error: 'lid_with_backing' requires text_backing_lid=true. Enable text_backing_lid in parameters or select 'lid_no_backing'.");
     _lid_plate_xform() lid_body(true);
@@ -2248,11 +2173,7 @@ module plate_lid_pip() {
     }
 }
 module plate_lid() { _lid_plate_xform() lid(); }
-module plate_lid_backed() { plate_lid_with_backing(); }
-module plate_lid_only() { plate_lid_no_backing(); }
-module plate_lid_only_backed() { plate_lid_with_backing(); }
-
-// Latch plate targets (Item 1.a & Item 4)
+// Latch plate targets
 module plate_latches_only() {
     assert(locking_latch_enable, "Render dispatch error: 'latches_only' / 'latches_plated' requires locking_latch_enable=true. Enable locking_latch_enable in parameters.");
     plate_latches_flat();
@@ -2595,7 +2516,7 @@ module assembly_preview() {
         }
     }
 
-    // Single reference cartridge profile standing across Y axis in front of the box (Item 10)
+    // Reference cartridge profile standing in front of the box
     translate([_box_width / 2, -22, 0]) {
         cartridge_silhouette();
         color([0.25, 0.25, 0.28, 0.8])
@@ -2608,11 +2529,11 @@ module assembly_preview() {
         color("RoyalBlue") lid_label(true);
         color("Ivory") lid_backings();
         if (stacking_lip_side == "top") color("Peru", 0.85) stacking_lip_insert();
-        // Latch rendered in UP / unlocked position on open lid (Item 5a)
+        // Latch rendered in UP / unlocked position on open lid
         if (locking_latch_enable) locking_latch("preview");
     }
 
-    // Tightened tri-can preview offset (Item 6)
+    // Tri-can preview mockup offset
     if (container_show_tri_preview) {
         translate([0, _box_depth + container_preview_gap + 20, 0]) tri_can_preview();
     } else {
@@ -2684,18 +2605,18 @@ module lapping_cartridge() {
 if      (render_part == "assembly_preview")        assembly_preview();
 else if (render_part == "tri_can_preview")         tri_can_preview();
 
-// Lid options (Item 1.a)
+// Lid options
 else if (render_part == "lid_pip")                 plate_lid_pip();
 else if (render_part == "lid_with_backing")        plate_lid_with_backing();
 else if (render_part == "lid_no_backing")          plate_lid_no_backing();
 else if (render_part == "lid_labels")              plate_lid_labels();
 else if (render_part == "lid_backing")             plate_lid_backing();
 
-// Latch options (Item 1.a)
+// Latch options
 else if (render_part == "latches_multimaterial")   plate_latches_in_lid_position();
 else if (render_part == "latches_plated")          plate_latches_only();
 
-// Box options (Item 1.a)
+// Box options
 else if (render_part == "box_with_backing")        plate_box_with_backing();
 else if (render_part == "box_no_backing")          plate_box_no_backing();
 else if (render_part == "box_labels")              plate_box_labels();

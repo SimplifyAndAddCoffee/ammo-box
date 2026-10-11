@@ -35,7 +35,8 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
 
 ### 1. Requirements
 - **OpenSCAD**: Version 2021.01 or newer (OpenSCAD Nightly with **Manifold** backend is strongly recommended for 10x-50x faster CSG evaluation).
-- **Files**: Ensure `ammo_box.scad`, `cartridge_db.scad`, `ammocan_db.scad`, and `qr.scad` reside in the same directory.
+- **Core Library Files**: Ensure `ammo_box.scad`, `cartridge_db.scad`, `ammocan_db.scad`, `honeycomb.scad`, and `qr.scad` reside in the same project directory.
+- **Thingiverse Edition**: For online Thingiverse Customizer use or single-file deployment, use [`ammo_box_thingiverse.scad`](ammo_box_thingiverse.scad), which rolls all dependencies directly into a self-contained script.
 
 ### 2. Generating a Box via GUI
 1. Open `ammo_box.scad` in OpenSCAD.
@@ -365,23 +366,30 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 For batch exporting hundreds of ammo box variations across multiple calibers and arrangements, two automated scripts are provided. Both tools support parallel rendering, auto-detection of the OpenSCAD Manifold engine, and export of all 17 distinct part types.
 
 ### Available Part Keys (`--only` / `-Only`)
-Both CLI tools support structured, intuitive part keys for single-material and multi-material workflows:
-- `lid_pip`: Sliding rail lid with print-in-place captive latches (single-material, no backing cavity).
-- `lid_with_backing`: Sliding rail lid with recessed text backing cavity (requires `text_backing_lid = true`).
-- `lid_no_backing`: Sliding rail lid without text backing cavity.
-- `lid_labels`: Lid text glyph solids for multi-material color assignment.
-- `lid_backing`: Opaque text backing plaque insert for lid (requires `text_backing_lid = true`).
-- `latches_multimaterial`: Pair of latches positioned in 3D lid location for multi-material print-in-place.
-- `latches_plated`: Pair of standalone latches plated flat at $Z = 0$ on build plate.
-- `box_with_backing`: Box body with recessed text backing cavity (requires `text_backing_box = true`).
-- `box_no_backing`: Box body without text backing cavity.
-- `box_labels`: Front/rear text glyph solids and watermark for multi-material printing.
-- `box_backing`: Opaque text backing plaque inserts for front/rear walls (requires `text_backing_box = true`).
-- `stacking_lip`: Modular glue-in stacking rim insert.
-- `tri_can_preview`: 3D multi-orientation ammo can mockup preview.
-- `lapping_cartridge`: Dummy cartridge pocket bore lapping tool with 1/4" hex shank.
+Both CLI tools export 13 printable parts by default, supporting single-material, multi-material, and tooling workflows:
 
-*Legacy Aliases (Preserved for compatibility)*:
+#### Default Printable Part Suite (13 Parts)
+- `box_no_backing`: Base shell without backing cavity (single-filament or plain prints).
+- `box_with_backing`: Base shell with recessed text backing cavity (requires `text_backing_box = true`).
+- `box_labels`: Front/rear embossed text glyph solids and watermark for multi-material color assignment.
+- `box_backing`: Opaque text backing plaque inserts for front/rear walls (requires `text_backing_box = true`).
+- `lid_pip`: Sliding rail lid with integrated print-in-place captive sliding latches.
+- `lid_no_backing`: Sliding rail lid without text backing cavity (for separate latch assembly).
+- `lid_with_backing`: Sliding rail lid with recessed text backing cavity (requires `text_backing_lid = true`).
+- `lid_labels`: Lid top embossed text glyph solids for multi-material color assignment.
+- `lid_backing`: Opaque text backing plaque insert for lid (requires `text_backing_lid = true`).
+- `latches_plated`: Dual locking latch sliders arranged flat on the build plate for standalone printing.
+- `latches_multimaterial`: Dual locking latch sliders positioned in 3D lid location for multi-material slicer grouping.
+- `stacking_lip`: Modular glue-in stacking rim insert.
+- `lapping_cartridge`: Dummy cartridge pocket bore lapping tool with 1/4" hex shank and sandpaper kerf slots.
+
+#### Additional Diagnostic & Preview Targets
+- `tri_can_preview`: 3D multi-orientation ammo can mockup preview.
+- `nest_check`: 2D multi-box nesting footprint visualizer.
+- `detent_check`: Localized cross-section of rear closure detent engagement.
+- `cartridge_list`: Console report of all supported cartridges.
+
+*Legacy Aliases (Preserved for backwards compatibility)*:
 - `box`, `box_backed`, `box_body`, `lid`, `lid_backed`, `lid_only`, `lid_only_backed`, `lid_with_latches`, `lid_without_latches`, `latches_only`, `latches_in_lid_position`, `lip`, `plated_main`, `plated_all`.
 
 ---
