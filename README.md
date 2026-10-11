@@ -50,7 +50,7 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
 6. When ready to print:
    - Set `render_part = "box"` -> press **F6** (Render) -> press **F7** (Export as STL).
    - Set `render_part = "lid"` -> press **F6** (Render) -> press **F7** (Export as STL).
-   - Alternatively, choose `render_part = "plated_all"` to render the entire kit ready for the build plate in a single file.
+   - etc.
 
 ---
 
@@ -58,8 +58,8 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
 
 ### Sliding Rail Lid & Flex Pre-Tension
 The lid slides onto the box body using 45° overhang guide rails that print without support material:
-- **Half-Wrap vs. Full Dovetail**: Default `lid_rail_style = "half"` wraps an exterior base tongue along each side wall, preserving maximum internal cavity width and wall strength.
-- **Flex Pre-Tension Camber (`lid_flex_pretension`)**: The lid side walls are molded with a deliberate inward camber (default 0.25 mm). When slid onto the box, the lid walls flex slightly outward, applying smooth, continuous friction across the rails to prevent loose rattling without increasing sliding friction beyond human thumb pressure.
+- **Half-Wrap vs. Full Dovetail**: Default `lid_rail_style = "half"` wraps an exterior base tongue along each side wall, preserving maximum internal cavity width and wall strength. Full Dovetail requires thicker side walls but fixes each wall on its own dovetail rail.
+- **Flex Pre-Tension Camber (`lid_flex_pretension`)**: The lid side walls are molded with a deliberate inward camber (default 0.1 mm). When slid onto the box, the lid walls flex slightly outward, applying smooth, continuous friction across the rails to prevent loose rattling without increasing sliding friction beyond human thumb pressure.
 
 ### Captive Print-In-Place Dovetail Latches
 Active sliding latches on both sides lock the lid to the box body:
