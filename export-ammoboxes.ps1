@@ -5,23 +5,21 @@
 
 .DESCRIPTION
     For each (cartridge x arrangement x pattern) combination the script emits
-    nine STLs:
+    thirteen printable STLs by default:
 
-      box           box_body,            plain shell
-      box_backed    box_body,            text_backing_box = true
-      box_labels    box_labels,          side text + watermark positives
-      box_backing   box_backing,         side plaque positives
-      lid           lid,                 plain lid
-      lid_backed    lid,                 text_backing_lid = true
-      lid_labels    lid_labels,          lid text positive
-      lid_backing   lid_backing,         lid plaque positive
-      lip           stacking_lip_insert, glue-in ring
-
-    "box" and "box_backed" are mutually exclusive prints: use the plain pair
-    for a single-material job, the backed pair when you are running the
-    plaque as a second filament. The label and backing positives register
-    against BOTH, because ammo_box.scad derives them from the same
-    _face_xform() placement.
+      box_no_backing        box body without plaque cavity
+      box_with_backing      box body with plaque cavity (text_backing_box = true)
+      box_labels            side text & caliber embossing positives
+      box_backing           side plaque positive insert (text_backing_box = true)
+      lid_pip               lid with captive print-in-place latches
+      lid_no_backing        lid body without plaque cavity
+      lid_with_backing      lid body with plaque cavity (text_backing_lid = true)
+      lid_labels            lid top text positive
+      lid_backing           lid plaque positive insert (text_backing_lid = true)
+      latches_plated        locking latches arranged flat for standalone printing
+      latches_multimaterial locking latches in lid position for multimaterial printing
+      stacking_lip          interlocking rim insert
+      lapping_cartridge     cartridge-shaped sanding / bore honing tool
 
 .PARAMETER ShellType
     One or more cartridge names, matching name[0] in cartridge_db.scad
@@ -93,10 +91,12 @@ param(
     [hashtable] $Define = @{},
 
     # Only emit these part keys. Default: standard printable parts
-    [ValidateSet('box','box_backed','box_labels','box_backing',
-                 'lid','lid_backed','lid_only','lid_only_backed',
-                 'lid_labels','lid_backing','latches_only','latches_in_lid_position',
-                 'lip','plated_main','plated_all','tri_can_preview','lapping_cartridge')]
+    [ValidateSet('lid_pip','lid_with_backing','lid_no_backing','lid_labels','lid_backing',
+                 'latches_multimaterial','latches_plated',
+                 'box_with_backing','box_no_backing','box_labels','box_backing',
+                 'stacking_lip','tri_can_preview','lapping_cartridge',
+                 'box','box_backed','lid','lid_backed','lid_only','lid_only_backed',
+                 'latches_only','latches_in_lid_position','lip','plated_main','plated_all')]
     [string[]] $Only,
 
     # strict_checks = true: every advisory warning becomes a hard error
@@ -150,7 +150,24 @@ function ConvertTo-ScadLiteral {
     if ($Value -is [bool])     { return $(if ($Value) { 'true' } else { 'false' }) }
     if ($Value -is [switch])   { return $(if ($Value.IsPresent) { 'true' } else { 'false' }) }
     if ($Value -is [array])    { return '[' + (($Value | ForEach-Object { ConvertTo-ScadLiteral $_ }) -join ',') + ']' }
-    if ($Value -is [string])   { return '"' + ($Value -replace '\\', '\\' -replace '"', '\"') + '"' }
+    if ($Value -is [string])   {
+        $str = [string]$Value.Trim()
+        if ($str -eq 'true')   { return 'true' }
+        if ($str -eq 'false')  { return 'false' }
+        if ($str -eq 'undef')  { return 'undef' }
+        if ($str -match '^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$') {
+            return $str
+        }
+        if ($str.StartsWith('[') -and $str.EndsWith(']')) {
+            try {
+                $arr = ConvertFrom-Json $str -ErrorAction Stop
+                if ($arr -is [array]) {
+                    return '[' + (($arr | ForEach-Object { ConvertTo-ScadLiteral $_ }) -join ',') + ']'
+                }
+            } catch {}
+        }
+        return '"' + ($str.Replace('\', '\\').Replace('"', '\"')) + '"'
+    }
     return [string]([double]$Value).ToString([System.Globalization.CultureInfo]::InvariantCulture)
 }
 
@@ -164,16 +181,55 @@ function Get-SafeName {
 #  Validate environment
 # ============================================================
 
-if (-not (Test-Path -LiteralPath $OpenScadPath)) {
-    throw "OpenSCAD not found at '$OpenScadPath'. Pass -OpenScadPath to override."
+if ([string]::IsNullOrWhiteSpace($OpenScadPath) -or -not (Test-Path -LiteralPath $OpenScadPath)) {
+    $candidates = @(
+        'C:\Program Files\OpenSCAD (Nightly)\openscad.exe',
+        'C:\Program Files\OpenSCAD (Nightly)\openscad.com',
+        'C:\Program Files\OpenSCAD\openscad.exe',
+        'C:\Program Files\OpenSCAD\openscad.com',
+        '/opt/openscad-nightly/openscad.exe',
+        '/opt/openscad-nightly/openscad.com'
+    )
+    $found = $null
+    foreach ($c in $candidates) {
+        if (Test-Path -LiteralPath $c) { $found = $c; break }
+    }
+    if ($found) {
+        $OpenScadPath = $found
+    } elseif (-not (Test-Path -LiteralPath $OpenScadPath)) {
+        throw "OpenSCAD not found at '$OpenScadPath'. Pass -OpenScadPath to override."
+    }
 }
 $scad = (Resolve-Path -LiteralPath $ScadFile).Path
 $scadDir = Split-Path -Parent $scad
 
-foreach ($dep in 'cartridge_db.scad', 'qr.scad') {
+foreach ($dep in 'cartridge_db.scad', 'qr.scad', 'honeycomb.scad') {
     if (-not (Test-Path -LiteralPath (Join-Path $scadDir $dep))) {
         Write-Warning "'$dep' is not beside $([IO.Path]::GetFileName($scad)) - OpenSCAD resolves include/use relative to the .scad file and will fail."
     }
+}
+
+# Auto-detect Wine if running a Windows .exe / .com on Linux
+$UseWine = $false
+$WineBin = $null
+$isWin = ($PSVersionTable.PSEdition -ne 'Core') -or $IsWindows
+if (-not $isWin -and ($OpenScadPath -match '\.(exe|com)$')) {
+    $wineCandidates = @(
+        '/opt/wine-stable/bin/wine',
+        '/usr/bin/wine',
+        '/usr/lib/wine/wine64',
+        '/usr/lib/wine/wine',
+        '/bin/wine'
+    )
+    foreach ($cand in $wineCandidates) {
+        if (Test-Path -LiteralPath $cand) { $WineBin = $cand; break }
+    }
+    if (-not $WineBin) {
+        $wineCmd = Get-Command 'wine' -ErrorAction SilentlyContinue
+        if ($wineCmd) { $WineBin = $wineCmd.Source }
+        else { $WineBin = 'wine' }
+    }
+    $UseWine = $true
 }
 
 # ── Which manifold switch does this build understand? ────────────
@@ -187,9 +243,15 @@ function Get-OpenScadHelp {
     $o = [IO.Path]::GetTempFileName()
     $e = [IO.Path]::GetTempFileName()
     try {
-        Start-Process -FilePath $Exe -ArgumentList '--help' `
-                      -NoNewWindow -Wait `
-                      -RedirectStandardOutput $o -RedirectStandardError $e | Out-Null
+        if ($UseWine) {
+            Start-Process -FilePath $WineBin -ArgumentList @($Exe, '--help') `
+                          -NoNewWindow -Wait `
+                          -RedirectStandardOutput $o -RedirectStandardError $e | Out-Null
+        } else {
+            Start-Process -FilePath $Exe -ArgumentList '--help' `
+                          -NoNewWindow -Wait `
+                          -RedirectStandardOutput $o -RedirectStandardError $e | Out-Null
+        }
         return ((Get-Content -LiteralPath $o -Raw -ErrorAction SilentlyContinue),
                 (Get-Content -LiteralPath $e -Raw -ErrorAction SilentlyContinue)) -join "`n"
     } catch {
@@ -219,7 +281,7 @@ switch ($Backend) {
     }
 }
 
-Write-Host "OpenSCAD : $OpenScadPath"
+Write-Host "OpenSCAD : $(if ($UseWine) { "$WineBin $OpenScadPath" } else { $OpenScadPath })"
 Write-Host "Backend  : $(if ($backendArgs) { $backendArgs[0] } else { 'default (CGAL)' })"
 
 # -o infers the format from the file extension, so binstl/asciistl -- which
@@ -233,28 +295,40 @@ $ext = switch ($Format) { 'binstl' { 'stl' } 'asciistl' { 'stl' } default { $For
 # ============================================================
 
 $allParts = @(
-    [pscustomobject]@{ Key='box';                     Render='box';                     BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='box_backed';              Render='box_backed';              BoxBack=$true;  LidBack=$false }
+    # Intuitive nomenclature (Item 1.a)
+    [pscustomobject]@{ Key='lid_pip';                 Render='lid_pip';                 BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_with_backing';        Render='lid_with_backing';        BoxBack=$false; LidBack=$true  }
+    [pscustomobject]@{ Key='lid_no_backing';          Render='lid_no_backing';          BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_labels';              Render='lid_labels';              BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_backing';             Render='lid_backing';             BoxBack=$false; LidBack=$true  }
+    [pscustomobject]@{ Key='latches_multimaterial';   Render='latches_multimaterial';   BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='latches_plated';          Render='latches_plated';          BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='box_with_backing';        Render='box_with_backing';        BoxBack=$true;  LidBack=$false }
+    [pscustomobject]@{ Key='box_no_backing';          Render='box_no_backing';          BoxBack=$false; LidBack=$false }
     [pscustomobject]@{ Key='box_labels';              Render='box_labels';              BoxBack=$false; LidBack=$false }
     [pscustomobject]@{ Key='box_backing';             Render='box_backing';             BoxBack=$true;  LidBack=$false }
+    [pscustomobject]@{ Key='stacking_lip';            Render='stacking_lip';            BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='tri_can_preview';         Render='tri_can_preview';         BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lapping_cartridge';       Render='lapping_cartridge';       BoxBack=$false; LidBack=$false }
+
+    # Legacy aliases (fully preserved for workflow compatibility)
+    [pscustomobject]@{ Key='box';                     Render='box';                     BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='box_backed';              Render='box_backed';              BoxBack=$true;  LidBack=$false }
     [pscustomobject]@{ Key='lid';                     Render='lid';                     BoxBack=$false; LidBack=$false }
     [pscustomobject]@{ Key='lid_backed';              Render='lid_backed';              BoxBack=$false; LidBack=$true  }
     [pscustomobject]@{ Key='lid_only';                Render='lid_only';                BoxBack=$false; LidBack=$false }
     [pscustomobject]@{ Key='lid_only_backed';         Render='lid_only_backed';         BoxBack=$false; LidBack=$true  }
-    [pscustomobject]@{ Key='lid_labels';              Render='lid_labels';              BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lid_backing';             Render='lid_backing';             BoxBack=$false; LidBack=$true  }
     [pscustomobject]@{ Key='latches_only';            Render='latches_only';            BoxBack=$false; LidBack=$false }
     [pscustomobject]@{ Key='latches_in_lid_position'; Render='latches_in_lid_position'; BoxBack=$false; LidBack=$false }
     [pscustomobject]@{ Key='lip';                     Render='lip';                     BoxBack=$false; LidBack=$false }
     [pscustomobject]@{ Key='plated_main';             Render='plated_main';             BoxBack=$false; LidBack=$false }
     [pscustomobject]@{ Key='plated_all';              Render='plated_all';              BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='tri_can_preview';         Render='tri_can_preview';         BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lapping_cartridge';       Render='lapping_cartridge';       BoxBack=$false; LidBack=$false }
 )
 
 $defaultPartKeys = @(
-    'box', 'box_backed', 'box_labels', 'box_backing',
-    'lid', 'lid_backed', 'lid_only', 'lid_labels', 'lid_backing', 'lip'
+    'box_no_backing', 'box_with_backing', 'box_labels', 'box_backing',
+    'lid_pip', 'lid_no_backing', 'lid_with_backing', 'lid_labels', 'lid_backing',
+    'latches_plated', 'latches_multimaterial', 'stacking_lip', 'lapping_cartridge'
 )
 
 $partTable = if ($Only) {
@@ -408,7 +482,13 @@ Write-Host ("Planned  : {0} exports across {1} target configuration(s) and {2} p
 Write-Host "Output   : $root`n"
 
 if ($DryRun) {
-    foreach ($j in $jobList) { Write-Host "`"$OpenScadPath`" $($j.Cmd)" }
+    foreach ($j in $jobList) {
+        if ($UseWine) {
+            Write-Host "`"$WineBin`" `"$OpenScadPath`" $($j.Cmd)"
+        } else {
+            Write-Host "`"$OpenScadPath`" $($j.Cmd)"
+        }
+    }
     return
 }
 
@@ -438,8 +518,14 @@ function Start-ScadJob {
     param($Job)
 
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
-    $psi.FileName                = $OpenScadPath
-    $psi.Arguments               = $Job.Cmd
+    if ($UseWine) {
+        $psi.FileName                = $WineBin
+        $psi.Arguments               = "`"$OpenScadPath`" $($Job.Cmd)"
+        $psi.EnvironmentVariables['WINEDEBUG'] = '-all'
+    } else {
+        $psi.FileName                = $OpenScadPath
+        $psi.Arguments               = $Job.Cmd
+    }
     $psi.UseShellExecute         = $false
     $psi.CreateNoWindow          = $true
     $psi.RedirectStandardError   = $true
@@ -491,7 +577,16 @@ function Complete-ScadJob {
                     "fits: _tb_t() clamps to (wall - text_backing_inset - 0.4).") -ForegroundColor Yellow
     }
     if ($status -eq 'FAILED') {
-        $tail = Get-Content -LiteralPath $j.Log -Tail 6 -ErrorAction SilentlyContinue
+        $wineNoise = '^[0-9a-f]{4,}:(err|fixme|warn):'
+        $rawLines = @()
+        if (Test-Path -LiteralPath $j.Log) {
+            $rawLines = (Get-Content -LiteralPath $j.Log -ErrorAction SilentlyContinue) |
+                ForEach-Object { $_.Trim() } |
+                Where-Object { $_ -and ($_ -notmatch $wineNoise) }
+        }
+        $errLines = $rawLines | Where-Object { $_ -match '(ERROR:|Assertion|syntax error|failed:)' }
+        $tail = if ($errLines) { $errLines | Select-Object -Last 4 } else { $rawLines | Select-Object -Last 4 }
+        if (-not $tail) { $tail = @("Process exited with code $code") }
         foreach ($line in $tail) { Write-Host "           $line" -ForegroundColor Red }
     }
 
@@ -533,13 +628,19 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
             $entry.Proc.WaitForExit()
             $entry.Watch.Stop()
             $done++
-            # Flush the drained pipes to the log files now that the child is
-            # dead and both Tasks are complete. OpenSCAD puts echo() and
-            # warnings on stderr; keep both streams.
-            Set-Content -LiteralPath $entry.Job.Log -Value $entry.ErrTask.Result -ErrorAction SilentlyContinue
-            Set-Content -LiteralPath ($entry.Job.Log + '.out') -Value $entry.OutTask.Result -ErrorAction SilentlyContinue
+            # Flush drained streams to the log file combining stdout and stderr
+            $logContent = @(
+                "COMMAND: $(if ($UseWine) { "$WineBin $OpenScadPath" } else { $OpenScadPath }) $($entry.Job.Cmd)",
+                "EXIT CODE: $($entry.Proc.ExitCode)",
+                "",
+                "--- STDERR / ECHO ---",
+                $entry.ErrTask.Result,
+                "",
+                "--- STDOUT ---",
+                $entry.OutTask.Result
+            )
+            Set-Content -LiteralPath $entry.Job.Log -Value $logContent -ErrorAction SilentlyContinue
             Complete-ScadJob -Entry $entry
-            Remove-Item -LiteralPath ($entry.Job.Log + '.out') -ErrorAction SilentlyContinue
             $entry.Proc.Dispose()
             $running.RemoveAt($i)
         }

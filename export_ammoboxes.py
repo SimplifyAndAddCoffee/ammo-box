@@ -18,6 +18,7 @@ import sys
 import re
 import json
 import time
+import math
 import shutil
 import argparse
 import subprocess
@@ -29,33 +30,44 @@ from pathlib import Path
 # ============================================================
 
 ALL_PARTS = [
-    {"key": "box",                     "render": "box",                     "box_back": False, "lid_back": False},
-    {"key": "box_backed",              "render": "box_backed",              "box_back": True,  "lid_back": False},
+    # Intuitive nomenclature (Item 1.a)
+    {"key": "lid_pip",                 "render": "lid_pip",                 "box_back": False, "lid_back": False},
+    {"key": "lid_with_backing",        "render": "lid_with_backing",        "box_back": False, "lid_back": True},
+    {"key": "lid_no_backing",          "render": "lid_no_backing",          "box_back": False, "lid_back": False},
+    {"key": "lid_labels",              "render": "lid_labels",              "box_back": False, "lid_back": False},
+    {"key": "lid_backing",             "render": "lid_backing",             "box_back": False, "lid_back": True},
+    {"key": "latches_multimaterial",   "render": "latches_multimaterial",   "box_back": False, "lid_back": False},
+    {"key": "latches_plated",          "render": "latches_plated",          "box_back": False, "lid_back": False},
+    {"key": "box_with_backing",        "render": "box_with_backing",        "box_back": True,  "lid_back": False},
+    {"key": "box_no_backing",          "render": "box_no_backing",          "box_back": False, "lid_back": False},
     {"key": "box_labels",              "render": "box_labels",              "box_back": False, "lid_back": False},
     {"key": "box_backing",             "render": "box_backing",             "box_back": True,  "lid_back": False},
+    {"key": "stacking_lip",            "render": "stacking_lip",            "box_back": False, "lid_back": False},
+    {"key": "tri_can_preview",         "render": "tri_can_preview",         "box_back": False, "lid_back": False},
+    {"key": "lapping_cartridge",       "render": "lapping_cartridge",       "box_back": False, "lid_back": False},
+
+    # Legacy aliases (fully preserved for workflow compatibility)
+    {"key": "box",                     "render": "box",                     "box_back": False, "lid_back": False},
+    {"key": "box_backed",              "render": "box_backed",              "box_back": True,  "lid_back": False},
+    {"key": "box_body",                "render": "box",                     "box_back": False, "lid_back": False},
     {"key": "lid",                     "render": "lid",                     "box_back": False, "lid_back": False},
     {"key": "lid_backed",              "render": "lid_backed",              "box_back": False, "lid_back": True},
     {"key": "lid_only",                "render": "lid_only",                "box_back": False, "lid_back": False},
     {"key": "lid_only_backed",         "render": "lid_only_backed",         "box_back": False, "lid_back": True},
-    {"key": "lid_labels",              "render": "lid_labels",              "box_back": False, "lid_back": False},
-    {"key": "lid_backing",             "render": "lid_backing",             "box_back": False, "lid_back": True},
+    {"key": "lid_with_latches",        "render": "lid",                     "box_back": False, "lid_back": False},
+    {"key": "lid_without_latches",     "render": "lid_only",                "box_back": False, "lid_back": False},
     {"key": "latches_only",            "render": "latches_only",            "box_back": False, "lid_back": False},
     {"key": "latches_in_lid_position", "render": "latches_in_lid_position", "box_back": False, "lid_back": False},
+    {"key": "locking_latch",           "render": "latches_only",            "box_back": False, "lid_back": False},
     {"key": "lip",                     "render": "lip",                     "box_back": False, "lid_back": False},
     {"key": "plated_main",             "render": "plated_main",             "box_back": False, "lid_back": False},
     {"key": "plated_all",              "render": "plated_all",              "box_back": False, "lid_back": False},
-    {"key": "tri_can_preview",         "render": "tri_can_preview",         "box_back": False, "lid_back": False},
-    {"key": "lapping_cartridge",       "render": "lapping_cartridge",       "box_back": False, "lid_back": False},
-    # Legacy aliases
-    {"key": "box_body",                "render": "box",                     "box_back": False, "lid_back": False},
-    {"key": "lid_with_latches",        "render": "lid",                     "box_back": False, "lid_back": False},
-    {"key": "lid_without_latches",     "render": "lid_only",                "box_back": False, "lid_back": False},
-    {"key": "locking_latch",           "render": "latches_only",            "box_back": False, "lid_back": False},
 ]
 
 DEFAULT_PARTS = [
-    "box", "box_backed", "box_labels", "box_backing",
-    "lid", "lid_backed", "lid_only", "lid_labels", "lid_backing", "lip"
+    "box_no_backing", "box_with_backing", "box_labels", "box_backing",
+    "lid_pip", "lid_no_backing", "lid_with_backing", "lid_labels", "lid_backing",
+    "latches_plated", "latches_multimaterial", "stacking_lip", "lapping_cartridge"
 ]
 
 # ANSI colors for terminal output
@@ -75,7 +87,7 @@ def safe_name(text: str) -> str:
 
 
 def scad_literal(val) -> str:
-    """Format Python value as OpenSCAD literal string."""
+    """Format Python / JSON value as OpenSCAD literal string."""
     if val is None:
         return "undef"
     if isinstance(val, bool):
@@ -84,8 +96,40 @@ def scad_literal(val) -> str:
         return str(val)
     if isinstance(val, (list, tuple)):
         return "[" + ",".join(scad_literal(x) for x in val) + "]"
-    s = str(val).replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{s}"'
+
+    s = str(val).strip()
+    if s.lower() == "true":
+        return "true"
+    if s.lower() == "false":
+        return "false"
+    if s.lower() == "undef":
+        return "undef"
+
+    try:
+        int_val = int(s)
+        if str(int_val) == s:
+            return str(int_val)
+    except ValueError:
+        pass
+
+    try:
+        float_val = float(s)
+        if not math.isnan(float_val) and not math.isinf(float_val):
+            if re.match(r"^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$", s):
+                return s
+    except ValueError:
+        pass
+
+    if s.startswith("[") and s.endswith("]"):
+        try:
+            parsed = json.loads(s)
+            if isinstance(parsed, (list, tuple)):
+                return "[" + ",".join(scad_literal(x) for x in parsed) + "]"
+        except Exception:
+            pass
+
+    escaped = s.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
 
 
 def detect_openscad(explicit_bin: str = None) -> list:
@@ -93,11 +137,23 @@ def detect_openscad(explicit_bin: str = None) -> list:
     Detect OpenSCAD command (handles Wine if necessary).
     Returns command list prefix, e.g. ['openscad'] or ['wine', '/opt/.../openscad.com'].
     """
+    def _find_wine():
+        for cand in [
+            shutil.which("wine"),
+            "/opt/wine-stable/bin/wine",
+            "/usr/bin/wine",
+            "/usr/lib/wine/wine64",
+            "/usr/lib/wine/wine",
+            "/bin/wine",
+        ]:
+            if cand and os.path.exists(cand):
+                return cand
+        return "wine"
+
     if explicit_bin:
         p = Path(explicit_bin)
         if sys.platform != "win32" and p.suffix.lower() in [".exe", ".com"]:
-            wine = shutil.which("wine") or "/usr/bin/wine"
-            return [wine, str(p.resolve())]
+            return [_find_wine(), str(p.resolve())]
         return [str(p.resolve()) if p.exists() else explicit_bin]
 
     env_bin = os.environ.get("OPENSCAD_BIN")
@@ -110,9 +166,9 @@ def detect_openscad(explicit_bin: str = None) -> list:
             "/opt/openscad-nightly/openscad.com",
             "/opt/openscad-nightly/openscad.exe",
         ]
-        wine = shutil.which("wine") or "/usr/bin/wine"
+        wine = _find_wine()
         for cand in nightly_candidates:
-            if os.path.isfile(cand) and os.path.exists(wine):
+            if os.path.isfile(cand):
                 return [wine, cand]
 
         # Check native Linux binary
@@ -151,12 +207,15 @@ def detect_backend(scad_cmd: list, mode: str) -> list:
 
     # Auto probe via --help
     try:
+        env = os.environ.copy()
+        env["WINEDEBUG"] = "-all"
         proc = subprocess.run(
             scad_cmd + ["--help"],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             timeout=15,
+            env=env,
         )
         combined = proc.stdout + "\n" + proc.stderr
         if "--backend" in combined:
@@ -194,12 +253,15 @@ def run_job(job: dict) -> dict:
 
     start_t = time.time()
     try:
+        env = os.environ.copy()
+        env["WINEDEBUG"] = "-all"
         proc = subprocess.run(
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             timeout=600,
+            env=env,
         )
         elapsed = time.time() - start_t
         exit_code = proc.returncode
@@ -222,14 +284,29 @@ def run_job(job: dict) -> dict:
             status = "OK"
 
         fit = None
-        m = re.search(r'(PACK\|[^\r\n"]+|FIT\|[^\r\n"]+)', proc.stderr)
-        if m:
-            fit = m.group(1)
+        for stream in (proc.stderr, proc.stdout):
+            m = re.search(r'(PACK\|[^\r\n"]+|FIT\|[^\r\n"]+)', stream)
+            if m:
+                fit = m.group(1)
+                break
 
         tail_err = []
         if status == "FAILED":
-            lines = [ln.strip() for ln in proc.stderr.splitlines() if ln.strip()]
-            tail_err = lines[-6:] if lines else ["Unknown error"]
+            wine_noise_re = re.compile(r"^[0-9a-f]{4,}:(err|fixme|warn):", re.IGNORECASE)
+            combined_lines = []
+            for stream in [proc.stdout, proc.stderr]:
+                for ln in stream.splitlines():
+                    cleaned = ln.strip()
+                    if cleaned and not wine_noise_re.search(cleaned):
+                        combined_lines.append(cleaned)
+
+            err_lines = [ln for ln in combined_lines if re.search(r"(ERROR:|Assertion|syntax error|failed:)", ln, re.IGNORECASE)]
+            if err_lines:
+                tail_err = err_lines[-4:]
+            elif combined_lines:
+                tail_err = combined_lines[-4:]
+            else:
+                tail_err = [ln.strip() for ln in proc.stderr.splitlines() if ln.strip()][-4:] or ["Unknown error"]
 
         return {
             "job": job,

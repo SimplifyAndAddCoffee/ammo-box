@@ -21,16 +21,14 @@
 // - Multi-orientation container packing preview and efficiency calculations
 
 /* 
-TO DO / FIX: 
- 1. latch shoulder needs vertical clearance from lid in latched position to account for tolerances and print in place separability. 
- 2. verify sufficient clearance for print in place of latch horizontally as well. 
- 3. clean up / reorganize customizer params so the most commonly used or important options are ordered intuitively at the top and move the rest to the advanced option groups lower down. 
- 4. document in clear detail all of the parameters in the readme and where to find them. Add a troubleshooting section, more info on all the features and how to use them. Include features added prior to this project session. Make it all easily human readable and beginner friendly, and make it read like it was written by a human with care. Also document thoroghly the CLI options both powershell and python and how to build batch presets to export. 
- 5. make sure the powershell version of the script is up to date with the python one as well. 
- 6. remove unused rail lead parameters and functions/modules
- 7. consolidate redundant and alias modules to single canonical module names. standardize naming conventions in a human intuitive way.
- 8. remove unused _pack_as_built() if not able to be invoked byexisting customizer param selections.
- 9. assess for any other code improvements, best practices, modularity, consistency and clarity of names and comments, and refactor if necessary. 
+
+KNOWN ISSUES / TO FIX
+
+1. fix batch exporter
+
+ // Reminder: never call the openscad linux binary for testing. Only use the nightly build with manifold via WINE, located at /opt/openscad-nightly/openscad.exe . The batch export files should also use ths and contain the relevant process calls and parameters. 
+
+
 */
 
 /*
@@ -74,6 +72,7 @@ PRINT PROFILE & SLICER RECOMMENDATIONS (To minimize stringing, blobs, & fit issu
 include <cartridge_db.scad>
 include <ammocan_db.scad>
 use <qr.scad>
+use <honeycomb.scad>
 
 $fa = $preview ? 12  : 4;
 $fs = $preview ? 1.0 : 0.3;
@@ -85,7 +84,7 @@ $fs = $preview ? 1.0 : 0.3;
 /* [Basic: Part & Cartridge] */
 
 // What to render, already oriented for the build plate
-render_part = "assembly_preview"; // [assembly_preview, box, box_backed, box_labels, box_backing, lid, lid_backed, lid_only, lid_only_backed, lid_labels, lid_backing, latches_only, latches_in_lid_position, lip, plated_main, plated_all, tri_can_preview, lapping_cartridge]
+render_part = "assembly_preview"; // [assembly_preview, tri_can_preview, lid_pip, lid_with_backing, lid_no_backing, lid_labels, lid_backing, latches_multimaterial, latches_plated, box_with_backing, box_no_backing, box_labels, box_backing, stacking_lip, lapping_cartridge, nest_check, detent_check, cartridge_list]
 
 // Chambering; must match name[0] in cartridge_db.scad
 selected_cartridge_name = "9x19mm"; // [".17 HM2", ".17 HMR", ".17 Remington", ".204 Ruger", ".218 Bee", ".22 Hornet", ".22 LR", ".22 Short", ".22 WMR", ".22 WRF", ".22-250 Remington", ".220 Swift", ".222 Remington", ".223 Remington", ".224 Valkyrie", ".243 Winchester", ".25 ACP", ".25-06 Remington", ".25-20 Winchester", ".270 Winchester", ".277 SIG Fury", ".30 Carbine", ".30 Luger", ".30 Super Carry", ".30-06 Springfield", ".30-30 Winchester", ".30-40 Krag", ".300 Blackout", ".300 PRC", ".300 Win Mag", ".303 British", ".308 Winchester", ".32 ACP", ".32 H&R Magnum", ".32 S&W Long", ".32 Winchester Special", ".32-20 Winchester", ".327 Federal Magnum", ".338 Lapua Magnum", ".338 Win Mag", ".348 Winchester", ".35 Remington", ".35 Whelen", ".350 Legend", ".357 Magnum", ".357 Maximum", ".357 SIG", ".375 H&H Magnum", ".38 S&W", ".38 Special", ".38 Super Auto", ".38-40 Winchester", ".38-55 Winchester", ".380 ACP", ".40 S&W", ".400 Legend", ".405 Winchester", ".41 Remington Magnum", ".416 Rigby", ".44 Magnum", ".44 Special", ".44-40 Winchester", ".444 Marlin", ".45 ACP", ".45 Auto Rim", ".45 Colt", ".45 GAP", ".45 Schofield", ".45 Win Mag", ".45-70 Government", ".450 Bushmaster", ".454 Casull", ".458 SOCOM", ".458 Win Mag", ".460 S&W Magnum", ".470 Nitro Express", ".475 Linebaugh", ".480 Ruger", ".50 AE", ".50 Beowulf", ".50-70 Government", ".50-140 Sharps", ".500 Linebaugh", ".500 S&W Magnum", ".577 Nitro Express", "4.6x30mm", "5.56x45mm", "5.7x28mm", "6mm ARC", "6mm Creedmoor", "6.5 Creedmoor", "6.5 Grendel", "6.5 PRC", "6.5x52 Carcano", "6.5x55 Swedish", "6.8 SPC", "7mm Rem Mag", "7mm-08 Remington", "7x57mm Mauser", "7.5x55mm Swiss", "7.62x25 Tokarev", "7.62x39mm", "7.62x54mmR", "7.65x53mm Argentine", "7.92x33mm Kurz", "8mm Lebel", "8x57mm IS", "9x18 Makarov", "9x19mm", "10mm Auto", "12.7x99mm", "10 Gauge 3.5in", "12 Gauge 2.75in", "12 Gauge 3in", "12 Gauge 3.5in", "16 Gauge 2.75in", "20 Gauge 2.75in", "20 Gauge 3in", "28 Gauge 2.75in", ".410 Bore 2.75in", ".410 Bore 3in"]
@@ -94,7 +93,7 @@ selected_cartridge_name = "9x19mm"; // [".17 HM2", ".17 HMR", ".17 Remington", "
 packing_pattern = "hex"; // [hex, square]
 
 // Pockets count along X (columns)
-box_columns = 6; // [1:1:40]
+box_columns = 10; // [1:1:40]
 
 // Pockets count along Y (rows)
 box_rows = 7; // [1:1:40]
@@ -108,7 +107,7 @@ percent_cartridge_exposed = 33; // [5:1:95]
 container_check = true;
 
 // Preset container model from ammocan_db.scad
-container_preset = ".50 Cal (M2A1)"; // [".30 Cal (M19A1)", ".50 Cal (M2A1)", ".50 Cal Tall (M2A2)", "Fat 50 (PA-108)", "40mm (M116A2)", "20mm (M548)", "81mm Mortar (PA-156)", "120mm Mortar (PA-154)", "Plastic 50 Cal", "Sportsman Dry Box", "HF Plastic 30 Cal", "HF Plastic 50 Cal", "Custom"]
+container_preset = "HF Plastic 30 Cal"; // [".30 Cal (M19A1)", ".50 Cal (M2A1)", ".50 Cal Tall (M2A2)", "Fat 50 (PA-108)", "40mm (M116A2)", "20mm (M548)", "81mm Mortar (PA-156)", "120mm Mortar (PA-154)", "Plastic 50 Cal", "Sportsman Dry Box", "HF Plastic 30 Cal", "HF Plastic 50 Cal", "Custom"]
 
 // Spatial orientation of can: 0=Upright, 1=On Side, 2=On End
 container_orientation = 0; // [0: Upright, 1: On Side, 2: On End]
@@ -141,9 +140,6 @@ preview_show_stripper_clip = true;
 // Captive sliding dovetail latch panels on both lid sidewalls
 locking_latch_enable = true;
 
-// Latch slider manufacturing workflow
-locking_latch_mode = "print_in_place"; // [print_in_place, separate, multimaterial]
-
 /* [Basic: Text & Labels] */
 
 // Add a round-count line under the cartridge name
@@ -156,7 +152,7 @@ label_size_lid = 6.0; // [2:0.5:20]
 label_rotation_lid = 90; // [0:90:270]
 
 // Embed an opaque plaque behind the lid lettering
-text_backing_lid = false;
+text_backing_lid = true;
 
 // Embed an opaque plaque behind the side lettering
 text_backing_box = false;
@@ -186,7 +182,7 @@ first_layer_height = 0.2; // [0:0.01:0.5]
 /* [Advanced: Locking Latch Tolerances & Geometry] */
 
 // Width of sliding latch panel along X
-locking_latch_width = 10.0; // [6:1:20]
+locking_latch_width = 15.0; // [6:1:20]
 
 // Vertical sliding travel distance of the latch panel
 locking_latch_travel = 3.0; // [2:0.5:6]
@@ -194,17 +190,23 @@ locking_latch_travel = 3.0; // [2:0.5:6]
 // Dovetail angle from vertical (degrees)
 locking_latch_angle = 30; // [10:1:30]
 
+// Thickness of sliding latch body (mm, 0 = auto-maximize into rail interface)
+locking_latch_thickness = 1.2; // [0:0.1:4.0]
+
+// Minimum remaining web thickness behind latch track in lid sidewall/rail (mm)
+locking_latch_web_thickness = 0.8; // [0.4:0.05:2.0]
+
 // Horizontal sliding clearance on latch dovetail flanks and track
-locking_latch_clearance = 0.20; // [0.05:0.01:0.5]
+locking_latch_clearance = 0.12; // [0.05:0.01:0.5]
 
 // Vertical clearance between latch shoulder and lid stop ledge in locked position
 locking_latch_vert_clearance = 0.25; // [0.1:0.05:0.6]
 
 // Detent bead & dimple diameter on latch shoulders
-locking_latch_detent_diameter = 0.9; // [0.4:0.05:1.6]
+locking_latch_detent_diameter = 1.1; // [0.4:0.05:1.6]
 
 // Plated standalone latches orientation: outer face down or inner face down
-latch_plate_face_down = "outer"; // [outer, inner]
+latch_plate_face_down = "inner"; // [outer, inner]
 
 /* [Advanced: Stripper Clip Custom Dimensions] */
 
@@ -216,8 +218,11 @@ stripper_clip_custom_thickness = 2.8; // [1:0.1:6]
 
 /* [Advanced: Walls & Cavity Clearance] */
 
-// Perimeter outer wall thickness
-box_outer_wall_thickness = 2.8; // [1:0.1:6]
+// Outer side wall thickness along sliding rails and latch dovetails (mm)
+box_outer_side_wall_thickness = 2.4; // [1.0:0.1:6.0]
+
+// Outer end wall thickness along scalloped nesting front and rear walls (mm)
+box_outer_end_wall_thickness = 1.6; // [1.0:0.1:6.0]
 
 // Floor thickness beneath the pockets
 box_bottom_thickness = 2.0; // [0.8:0.1:6]
@@ -310,11 +315,14 @@ lid_rail_height = 3.0; // [0.4:0.1:4]
 // Rail-to-groove sliding fit clearance
 lid_rail_clearance = 0.0; // [0:0.01:0.4]
 
+// Side rail snap detent clearance in lid socket
+lid_detent_clearance = 0.18; // [0:0.01:0.5]
+
 // Thinnest outer wall skin the joint may leave
-lid_rail_skin = 4.2; // [0.2:0.05:5]
+lid_rail_skin = 0.8; // [0.2:0.05:5]
 
 // Snap stud diameter on rails
-lid_detent_diameter = 2.0; // [0.4:0.05:3]
+lid_detent_diameter = 1.8; // [0.4:0.05:3]
 
 // Interference the lid skin splays over to snap home
 lid_detent_engagement = 0.8; // [0:0.05:1]
@@ -326,7 +334,7 @@ lid_detent_count = 2; // [1, 2]
 lid_open_fraction = 0.40; // [0.1:0.05:0.9]
 
 // Inward camber / bow of lid sidewalls creating spring retention
-lid_flex_pretension = 0.25; // [0:0.05:1.0]
+lid_flex_pretension = 0.10; // [0:0.05:1.0]
 
 // Plug far end of lid groove; ties end wall into sides
 lid_end_cap = true;
@@ -354,6 +362,9 @@ rail_end_interlock_diameter = 2.0; // [1:0.1:4]
 // Forward horizontal pin length into lid socket
 rail_end_interlock_length = 2.0; // [0.5:0.1:5]
 
+// Forward rail-end horizontal pin clearance in lid socket
+rail_end_interlock_clearance = 0.22; // [0:0.01:0.5]
+
 // Positive horizontal anti-lift pins on fixed rear wall (-X)
 rear_interlock_enable = true;
 
@@ -363,23 +374,29 @@ rear_interlock_diameter = 2.0; // [1:0.1:4]
 // Rear horizontal pin length
 rear_interlock_length = 1.5; // [0.5:0.1:5]
 
+// Rear horizontal anti-lift pin clearance in lid socket
+rear_interlock_clearance = 0.25; // [0:0.01:0.5]
+
 // Lead-in chamfer on edges that sweep over each other
 closure_chamfer = 0.8; // [0:0.05:2]
 
 // Slices in the taper
 closure_chamfer_steps = 3; // [1:1:12]
 
-// Snap the closed lid down onto fixed end wall
-closure_detent_enable = true;
+// Optional: enable lid-to-top-of-wall closure detents on box back wall (Item 2)
+closure_detent_enable = false;
 
-// Snap stud diameter on closure wall
-closure_detent_diameter = 2.0; // [1:0.1:8]
+// Snap stud diameter on closure wall (automatically capped to wall thickness - 0.38mm)
+closure_detent_diameter = 1.2; // [0.6:0.1:4]
 
 // Interference ceiling panel flexes over
 closure_detent_engagement = 0.8; // [0:0.05:1]
 
 // Stud centre measured in from -X face
 closure_detent_setback = 1.4; // [0.4:0.1:4]
+
+// Rear closure wall snap detent clearance in lid socket
+closure_detent_clearance = 0.18; // [0:0.01:0.5]
 
 // Number of studs across the end wall
 closure_detent_count = 2; // [1:1:2]
@@ -483,7 +500,10 @@ sandpaper_fit_clearance = 0.05; // [0:0.05:1]
 lapping_slot_width = 1.0; // [1:0.25:8]
 
 // Depth of paper holding kerf
-lapping_slot_depth = 4; // [2:0.25:10]
+lapping_slot_depth = 5.0; // [2:0.25:10]
+
+// Depth of sandpaper kerf slot on lapping mandrel (alias)
+lapping_cartridge_kerf_depth = 5.0; // [1:0.25:10]
 
 // Steel shank size across flats (1/4" hex)
 hex_shank_af = 6.35; // [4:0.05:12]
@@ -514,8 +534,28 @@ text_backing_thickness = 0.6; // [0.2:0.05:3]
 // Halo margin of plaque around glyphs
 text_backing_margin = 1.6; // [0:0.1:8]
 
+// Extra horizontal margin / plaque width padding around text (mm)
+text_backing_margin_x = 2.4; // [0:0.2:10]
+
+// Width scaling factor for text backing plaque (widens plaque along text line direction)
+text_backing_width_scale = 1.35; // [1.0:0.02:2.0]
+
 // Glyphs punch through plaque so body colour reads as letters
 text_backing_punch = true;
+
+/* [Advanced: Grip Texture & Aesthetics] */
+
+// Enable debossed hexagonal honeycomb grip texture on latches and lid sidewalls
+grip_pattern_enable = true;
+
+// Across-flats cell diameter of hexagonal honeycomb grip pattern (mm)
+grip_pattern_size = 1.6; // [1.0:0.1:10.0]
+
+// Deboss cut depth of hexagonal honeycomb grip pattern (mm)
+grip_pattern_depth = 0.4; // [0.1:0.05:1.2]
+
+// Kerf / line width of honeycomb cell walls (mm)
+grip_pattern_line_width = 0.45; // [0.2:0.05:1.5]
 
 /* [Advanced: Plating & Print Bed Layout] */
 
@@ -541,8 +581,8 @@ strict_checks = false;
 // Deboss a QR code or logo into bottom of base
 watermark_enable = true;
 
-// Bottom art type
-watermark_art = "qr"; // [qr, svg, none]
+// Bottom art type: logo (built-in Digital Front vector), qr (QR code), svg (file), none
+watermark_art = "logo"; // [logo, qr, svg, none]
 
 // SVG path relative to this file
 watermark_svg_file = "digitalfront.svg";
@@ -682,12 +722,18 @@ _clip_first_row_gap = _clip_active ? max(3.5, stripper_clip_row_clearance + 3.5)
 _clip_overhead = (stripper_clip_mode == "stored_clips") ? (_sc_spec[1] + 1.2) : 0;
 
 // ── 1e. Footprint Base Functions ──
-_halo_r    = _governing_r + cavity_side_clearance + box_outer_wall_thickness;
-_corner_r  = _square ? min(box_corner_radius, box_outer_wall_thickness) : 0;
+_wall_side = box_outer_side_wall_thickness;
+_wall_end  = box_outer_end_wall_thickness;
+_wall      = _wall_side;
+
+_halo_x    = _governing_r + cavity_side_clearance + _wall_end;
+_halo_y    = _governing_r + cavity_side_clearance + _wall_side;
+_halo_r    = _halo_y;
+_corner_r  = _square ? min(box_corner_radius, _wall_end) : 0;
 
 function _stag_of(rows) = (_square || rows < 2) ? 0 : _col_pitch_x / 2;
-function _bw_of(cols, rows) = (cols - 1) * _col_pitch_x + _stag_of(rows) + 2 * _halo_r + 2 * _clip_wall_gap_x;
-function _bd_of(rows) = (rows - 1) * _row_pitch_y + 2 * _halo_r + _clip_first_row_gap;
+function _bw_of(cols, rows) = (cols - 1) * _col_pitch_x + _stag_of(rows) + 2 * _halo_x + 2 * _clip_wall_gap_x;
+function _bd_of(rows) = (rows - 1) * _row_pitch_y + 2 * _halo_y + _clip_first_row_gap;
 
 _base_bw = _bw_of(box_columns, box_rows);
 _base_bd = _bd_of(box_rows);
@@ -697,7 +743,7 @@ function _snap(z) = layer_height <= 0 ? z : first_layer_height + ceil((z - first
 
 _seam_z       = _snap(box_bottom_thickness + _cart_col * (1 - percent_cartridge_exposed / 100));
 _pocket_depth = _seam_z - box_bottom_thickness;
-_rim_z        = box_bottom_thickness + _cart_col + _length_clearance;
+_rim_z        = box_bottom_thickness + _cart_col + _rim_t + _length_clearance;
 _ceiling_z    = _snap(_rim_z + cartridge_headroom + box_cavity_overhead_clearance + _clip_overhead);
 
 _box_total_height = _ceiling_z + lid_panel_thickness;
@@ -747,7 +793,7 @@ function _can_layer_y(k) =
     : _ctr_use_base[1] + (ty - _ctr_use_base[1]) * min(1, (k * _box_total_height) / _ctr_iz) - 2 * container_gap;
 
 // ── 1f. End-to-end nesting helper (hex only) ──
-function _nest_limit(dy) = 2 * _halo_r - sqrt(max(0, 4 * _halo_r * _halo_r - dy * dy));
+function _nest_limit(dy) = 2 * _halo_x - sqrt(max(0, 4 * _halo_x * _halo_x - dy * dy));
 _nest_depth = _square ? 0 : max(0, min(_col_pitch_x / 2, _nest_limit(_row_pitch_y), _nest_limit(2 * _row_pitch_y)) - nest_clearance);
 
 // ── 1p. Packing Engine (Per-Layer & Multi-Orientation) ──
@@ -846,18 +892,22 @@ _box_depth     = _bd_of(_use_rows);
 _nest_pitch    = _box_width - _nest_depth;
 
 // ── 1h. Part split ──
-_seam_x = _square ? box_outer_wall_thickness : max(_halo_r + box_outer_wall_thickness, box_outer_wall_thickness + _row_stagger_x);
+_seam_x = _wall_end + _row_stagger_x;
 _lid_travel   = _box_width * lid_open_fraction;
-_rail_x_limit = _box_width - _seam_x;
-
-_end_cap_len = _seam_x - lid_end_cap_gap;
-_end_cap_on  = lid_end_cap && _end_cap_len >= 1.2;
 
 // ── 1i. Rail and rail detents ──
-_wall = box_outer_wall_thickness;
-
 _skin_lid  = (lid_rail_style == "half") ? _wall - lid_rail_width - lid_rail_flare - lid_rail_clearance : (_wall - lid_rail_width) / 2 - lid_rail_flare - lid_rail_clearance;
 _skin_base = (lid_rail_style == "half") ? lid_rail_width : _skin_lid;
+
+// Item 1: Rails stop a lid minimum skin thickness + anti liftoff interlock length + interlock engagement clearance from the end of the box
+_lid_skin_min = max(_wall_end, _skin_lid);
+_interlock_stop_margin = (rail_end_interlock_enable ? (rail_end_interlock_length + rail_end_interlock_clearance) : 0);
+_rail_end_margin = _lid_skin_min + _interlock_stop_margin;
+_rail_wall_end_x = _box_width - (_square ? 0 : _row_stagger_x);
+_rail_x_limit = _rail_wall_end_x - _rail_end_margin;
+
+_end_cap_len = _rail_end_margin;
+_end_cap_on  = lid_end_cap && (_end_cap_len >= 1.0);
 
 _detent_r  = lid_detent_diameter / 2;
 _flare_len = sqrt(lid_rail_flare * lid_rail_flare + lid_rail_height * lid_rail_height);
@@ -868,17 +918,39 @@ _detent_eng = min(_detent_r * 0.85, max(0.2, lid_detent_engagement));
 _detent_u  = _rail_u_face + (_detent_r - _detent_eng);
 _detent_z  = _seam_z + lid_rail_height / 2;
 
-_detent_x_closed = _seam_x + _wall + lid_detent_diameter;
+// Latch footprint and non-interfering rail detent positioning (Items 5 & 10)
+_detent_x_first = _seam_x + _wall + lid_detent_diameter;
+_latch_x        = _detent_x_first + lid_detent_diameter / 2 + locking_latch_width / 2 + 2.5;
+
+_detent_x_closed = _detent_x_first;
 _detent_x_open   = _rail_x_limit - _wall - lid_detent_diameter;
+
+// Ensure intermediate rail detent never collides with latch slider footprint
+_latch_footprint_max = _latch_x + locking_latch_width / 2 + 1.0 + 1.5;
+_detent_x_mid        = max(_latch_footprint_max + lid_detent_diameter / 2, (_detent_x_closed + _detent_x_open) / 2);
 
 _detent_x_list = (lid_detent_count == 2)
     ? [_detent_x_closed, _detent_x_open]
-    : [_detent_x_closed, (_detent_x_closed + _detent_x_open) / 2, _detent_x_open];
+    : [_detent_x_closed, _detent_x_mid, _detent_x_open];
 
-// ── 1j. Closure detent and rear interlocks ──
-_cd_r = closure_detent_diameter / 2;
-_cd_x = closure_detent_setback;
-_cd_z = _ceiling_z + closure_detent_engagement - _cd_r;
+// ── Captive Sliding Dovetail Latch Dimensions (Items 5, 5.a, 5.b) ──
+_latch_t_auto  = max(1.2, _wall_side - locking_latch_web_thickness);
+_latch_t_req   = (locking_latch_thickness > 0) ? locking_latch_thickness : _latch_t_auto;
+_latch_t       = min(_latch_t_req, _wall_side - 0.2);
+_remaining_web = _wall_side - _latch_t;
+_latch_w       = locking_latch_width;
+_latch_ang     = locking_latch_angle;
+_latch_h       = max(6.0, (_ceiling_z - _seam_z - box_lid_clearance) - 1.2);
+_latch_sh_w    = 1.0; // Captive shoulder tab width on each side
+_latch_sh_h    = min(1.6, max(1.0, _latch_h * 0.15)); // Thin shoulder tab near top edge
+
+// ── 1j. Closure detent and rear interlocks (Item 2) ──
+_min_printable = 0.38;
+_cd_d_max = max(0.5, _wall_end - _min_printable);
+_cd_d     = min(closure_detent_diameter, _cd_d_max);
+_cd_r     = _cd_d / 2;
+_cd_x     = _min_printable + _cd_r; // Perimeter of detent is exactly 0.38mm from outer wall edge (X=0)
+_cd_z     = _ceiling_z + closure_detent_engagement - _cd_r;
 
 function _cd_row(f) = 2 * round(min(max(f * (_use_rows - 1), 0), 2 * floor((_use_rows - 1) / 2)) / 2);
 
@@ -892,12 +964,12 @@ _cd_proud = closure_detent_engagement + box_lid_clearance;
 _el_ys = [_wall / 2 + 0.5, _box_depth - _wall / 2 - 0.5];
 
 // ── 1k. Rail shoring ──
-_shore_r = (rail_shore_radius > 0) ? rail_shore_radius : abs(_halo_r - box_outer_wall_thickness);
+_shore_r = (rail_shore_radius > 0) ? rail_shore_radius : abs(_halo_y - _wall_side);
 
 // ── 1l. Stacking ──
 _lip_lead_in  = stacking_lip_height * tan(stacking_lip_lead_in);
 _lip_lead_out = stacking_lip_height * tan(stacking_lip_lead_in);
-_lip_inset    = max(box_outer_wall_thickness / 2 - stacking_lip_width / 2, stacking_lip_outer_min);
+_lip_inset    = max(min(_wall_end, _wall_side) / 2 - stacking_lip_width / 2, stacking_lip_outer_min);
 
 // ── 1m. Text and watermark ──
 _label_t      = 0.4;
@@ -905,7 +977,7 @@ _wm_on        = (watermark_art != "none" && watermark_enable);
 _wm_svg       = (watermark_art == "svg") && (watermark_svg_file != "");
 _wm_gfx_h     = _wm_svg ? watermark_svg_size : watermark_qr_size;
 _wm_art_h     = _wm_gfx_h + watermark_gap + watermark_text_size;
-_wm_box_min_d = min(_box_width, _box_depth) - 2 * box_outer_wall_thickness;
+_wm_box_min_d = min(_box_width - 2 * _wall_end, _box_depth - 2 * _wall_side);
 _wm_scale     = (_wm_art_h > _wm_box_min_d && _wm_art_h > 0) ? (_wm_box_min_d * 0.9) / _wm_art_h : 1.0;
 
 // ── 1n. Print Bed Sizing ──
@@ -962,22 +1034,23 @@ function _dyn_row_pitch(pat) =
     (pat == "hex") ? (1.5 * (_cell_insc_r / cos(30))) : (2 * _cell_insc_r);
 function _dyn_nest_depth(pat) =
     (pat == "hex") ? _nest_depth : 0;
-function _dyn_halo_r() = _halo_r;
+function _dyn_halo_x() = _halo_x;
+function _dyn_halo_y() = _halo_y;
 
-function _dyn_bw(c, r, pat) = (c - 1) * (2 * _cell_insc_r) + ((pat == "hex" && r >= 2) ? _cell_insc_r : 0) + 2 * _halo_r + 2 * _clip_wall_gap_x;
-function _dyn_bd(r, pat)    = (r - 1) * _dyn_row_pitch(pat) + 2 * _halo_r + _clip_first_row_gap;
+function _dyn_bw(c, r, pat) = (c - 1) * (2 * _cell_insc_r) + ((pat == "hex" && r >= 2) ? _cell_insc_r : 0) + 2 * _halo_x + 2 * _clip_wall_gap_x;
+function _dyn_bd(r, pat)    = (r - 1) * _dyn_row_pitch(pat) + 2 * _halo_y + _clip_first_row_gap;
 
 function _dyn_share_run(L, n, pat)   = (L - (n - 1) * container_gap + (n - 1) * _dyn_nest_depth(pat)) / n;
 function _dyn_share_cross(L, m, pat) = (L - (m - 1) * container_gap) / m;
 
 function _dyn_rows(d, pat) =
     let(max_r = min(container_max_rows, 40))
-    (d < 2 * _halo_r) ? 0 : min(max_r, floor((d - 2 * _halo_r) / _dyn_row_pitch(pat)) + 1);
+    (d < 2 * _halo_y) ? 0 : min(max_r, floor((d - 2 * _halo_y) / _dyn_row_pitch(pat)) + 1);
 
 function _dyn_cols(w, r, pat) =
     let(max_c = min(container_max_columns, 40),
         s = (pat == "hex" && r >= 2) ? _cell_insc_r : 0)
-    (w < 2 * _halo_r + s + 2 * _clip_wall_gap_x) ? 0 : min(max_c, floor((w - s - 2 * _halo_r - 2 * _clip_wall_gap_x) / (2 * _cell_insc_r)) + 1);
+    (w < 2 * _halo_x + s + 2 * _clip_wall_gap_x) ? 0 : min(max_c, floor((w - s - 2 * _halo_x - 2 * _clip_wall_gap_x) / (2 * _cell_insc_r)) + 1);
 
 function _dyn_eval_tuple(orient_idx, orient_name, pat, o, nx, ny) =
     let(base = _ctr_use_base,
@@ -1056,6 +1129,27 @@ _warn(lid_rail_flare > 0, "lid_rail_flare = 0: the lid will lift straight off.")
 _warn(min(_skin_lid, _skin_base) >= lid_rail_skin, str("Joint leaves only ", min(_skin_lid, _skin_base), " mm (want ", lid_rail_skin, "). lid skin=", _skin_lid, " base tongue=", _skin_base, "."));
 _warn(lid_rail_style != "half" || atan(lid_rail_flare / lid_rail_height) <= 45, str("Tongue overhang ", atan(lid_rail_flare / lid_rail_height), " deg from vertical."));
 
+// ── Printability & Feature Size Checks (Items 3 & 4: 0.38mm min, 0.76mm strength min) ──
+_pocket_web_min = box_inner_wall_thickness;
+_warn(_pocket_web_min >= 0.76, str("Inter-pocket web thickness (", round(_pocket_web_min * 100) / 100, " mm) is below 0.76 mm strength recommendation."));
+_warn(_pocket_web_min >= 0.38, str("Inter-pocket web thickness (", round(_pocket_web_min * 100) / 100, " mm) is below 0.38 mm minimum printable size."));
+
+_warn(lid_detent_diameter >= 0.76, str("Lid detent diameter (", lid_detent_diameter, " mm) is below 0.76 mm strength recommendation."));
+_warn(lid_detent_diameter >= 0.38, str("Lid detent diameter (", lid_detent_diameter, " mm) is below 0.38 mm minimum printable size."));
+
+_warn(stacking_lip_width >= 0.76, str("Stacking lip width (", stacking_lip_width, " mm) is below 0.76 mm strength recommendation."));
+_warn(stacking_lip_width >= 0.38, str("Stacking lip width (", stacking_lip_width, " mm) is below 0.38 mm minimum printable size."));
+_warn(_lip_inset >= 0.76, str("Outer wall rim past stacking lip groove (", round(_lip_inset * 100) / 100, " mm) is below 0.76 mm strength recommendation."));
+
+if (locking_latch_enable) {
+    _warn(locking_latch_detent_diameter >= 0.76, str("Latch detent diameter (", locking_latch_detent_diameter, " mm) is below 0.76 mm strength recommendation."));
+    _warn(locking_latch_detent_diameter >= 0.38, str("Latch detent diameter (", locking_latch_detent_diameter, " mm) is below 0.38 mm minimum printable size."));
+    _warn(_remaining_web >= 0.76, str("Remaining rail/web thickness behind latch (", round(_remaining_web * 100) / 100, " mm) is below 0.76 mm printable strength limit. Increase box_outer_side_wall_thickness or decrease locking_latch_thickness."));
+    _warn(_latch_t >= 0.76, str("Latch thickness (", round(_latch_t * 100) / 100, " mm) is below 0.76 mm strength recommendation."));
+    _warn(_latch_t >= 0.38, str("Latch thickness (", round(_latch_t * 100) / 100, " mm) is below 0.38 mm minimum printable size."));
+    _warn(_latch_t >= 1.14, str("Latch thickness (", round(_latch_t * 100) / 100, " mm) is below 1.14 mm recommended for print-in-place reliability. Increase box_outer_side_wall_thickness, set locking_latch_thickness, or select plated printing."));
+}
+
 // ── Summary ──
 echo("════════════════════════════════════════");
 echo("Cartridge:", cart_name(_CART), " Base dia:", cart_base_diameter(_CART), " Rim dia:", _rim_r * 2, " Case:", _case_len, " COL:", _cart_col);
@@ -1112,13 +1206,13 @@ if (container_check) {
 //  SECTION 3: PURE FUNCTIONS
 // ============================================================
 
-function pocket_x(col, row) = _halo_r + _clip_wall_gap_x + col * _col_pitch_x + ((row % 2 == 1) ? _row_stagger_x : 0);
-function pocket_y(row) = _halo_r + _clip_first_row_gap + row * _row_pitch_y;
+function pocket_x(col, row) = _halo_x + _clip_wall_gap_x + col * _col_pitch_x + ((row % 2 == 1) ? _row_stagger_x : 0);
+function pocket_y(row) = _halo_y + _clip_first_row_gap + row * _row_pitch_y;
 function _label_lines(v) = is_string(v) ? [v] : v;
 function _sum(v, i = 0, e = undef) = let (n = is_undef(e) ? len(v) : e) i >= n ? 0 : v[i] + _sum(v, i + 1, n);
 function _cart_label_lines() = concat(_label_lines(cart_name(_CART)), label_show_count ? [str(_num_rnds, label_count_suffix)] : []);
 function _face_size(face) = (face == "lid_top") ? label_size_lid : label_size_side;
-function _face_avail(face) = (face == "lid_top") ? lid_panel_thickness : box_outer_wall_thickness;
+function _face_avail(face) = (face == "lid_top") ? lid_panel_thickness : _wall_end;
 function _tb_t(face) = min(text_backing_thickness, _face_avail(face) - text_backing_inset - 0.4);
 
 
@@ -1319,15 +1413,74 @@ module profile_outer_gen(cols, rows) {
     s = _stag_of(rows);
     if (_square) translate([_corner_r, _corner_r]) offset(r = _corner_r) square([W - 2 * _corner_r, D - 2 * _corner_r]);
     else {
+        // Individual rows
         for (row = [0 : rows - 1]) hull() for (col = [0, cols - 1])
-            translate([_halo_r + col * _col_pitch_x + ((row % 2 == 1) ? s : 0), _halo_r + row * _row_pitch_y]) circle(r = _halo_r);
-        if ((cols - 1) * _col_pitch_x + s > 0) translate([_halo_r, 0]) square([(cols - 1) * _col_pitch_x + s, D]);
+            translate([_halo_x + col * _col_pitch_x + ((row % 2 == 1) ? s : 0), _halo_y + row * _row_pitch_y]) circle(r = _halo_x);
+        // Connect adjacent rows smoothly without flat-edge punchouts
+        if (rows > 1) {
+            for (row = [0 : rows - 2]) {
+                hull() {
+                    for (col = [0, cols - 1])
+                        translate([_halo_x + col * _col_pitch_x + ((row % 2 == 1) ? s : 0), _halo_y + row * _row_pitch_y]) circle(r = _halo_x);
+                    for (col = [0, cols - 1])
+                        translate([_halo_x + col * _col_pitch_x + (((row + 1) % 2 == 1) ? s : 0), _halo_y + (row + 1) * _row_pitch_y]) circle(r = _halo_x);
+                }
+            }
+        }
+        // Smooth tangent radius corner extension at flat sidewall transitions (Item 1.a)
+        // Row 0 transitions smoothly into flat side Y=0 with solid rail support
+        hull() {
+            for (col = [0, cols - 1]) {
+                translate([_halo_x + col * _col_pitch_x, _halo_y]) circle(r = _halo_x);
+                translate([_halo_x + col * _col_pitch_x, _halo_x]) circle(r = _halo_x);
+            }
+        }
+        // Last row transitions smoothly into flat side Y=D with solid rail support
+        s_last = ((rows - 1) % 2 == 1) ? s : 0;
+        hull() {
+            for (col = [0, cols - 1]) {
+                translate([_halo_x + col * _col_pitch_x + s_last, _halo_y + (rows - 1) * _row_pitch_y]) circle(r = _halo_x);
+                translate([_halo_x + col * _col_pitch_x + s_last, D - _halo_x]) circle(r = _halo_x);
+            }
+        }
     }
 }
 
 module profile_outer_2d() { profile_outer_gen(_use_cols, _use_rows); }
 
-module profile_cavity_2d() { offset(r = -box_outer_wall_thickness) profile_outer_2d(); }
+module profile_cavity_2d() {
+    if (_square) {
+        W = _bw_of(_use_cols, _use_rows);
+        D = _bd_of(_use_rows);
+        cr_in = max(0, _corner_r - min(_wall_end, _wall_side));
+        if (cr_in > 0.1) {
+            translate([_wall_end + cr_in, _wall_side + cr_in])
+                offset(r = cr_in)
+                    square([W - 2 * (_wall_end + cr_in), D - 2 * (_wall_side + cr_in)]);
+        } else {
+            translate([_wall_end, _wall_side])
+                square([W - 2 * _wall_end, D - 2 * _wall_side]);
+        }
+    } else {
+        r_c = _governing_r + cavity_side_clearance;
+        s = _stag_of(_use_rows);
+        for (row = [0 : _use_rows - 1]) hull() for (col = [0, _use_cols - 1])
+            translate([_halo_x + col * _col_pitch_x + ((row % 2 == 1) ? s : 0), _halo_y + row * _row_pitch_y])
+                circle(r = r_c);
+        if (_use_rows > 1) {
+            for (row = [0 : _use_rows - 2]) {
+                hull() {
+                    for (col = [0, _use_cols - 1])
+                        translate([_halo_x + col * _col_pitch_x + ((row % 2 == 1) ? s : 0), _halo_y + row * _row_pitch_y])
+                            circle(r = r_c);
+                    for (col = [0, _use_cols - 1])
+                        translate([_halo_x + col * _col_pitch_x + (((row + 1) % 2 == 1) ? s : 0), _halo_y + (row + 1) * _row_pitch_y])
+                            circle(r = r_c);
+                }
+            }
+        }
+    }
+}
 
 module profile_lip_gen(cols, rows, inset, width) {
     difference() {
@@ -1375,9 +1528,29 @@ module _wall_ring_prism() {
 }
 
 module base_closure_chamfer() {
-    c = closure_chamfer;
+    c = max(0.8, closure_chamfer);
     zt = _ceiling_z - box_lid_clearance;
-    if (c > 0) _xz_bar([[_seam_x + 0.01, zt + 0.01], [_seam_x + 0.01, zt - c], [_seam_x - c, zt + 0.01]]);
+    if (closure_chamfer > 0)
+        _xz_bar([[_seam_x + 0.01, zt + 0.01], [_seam_x + 0.01, zt - c], [_seam_x - c, zt + 0.01]]);
+    
+    // Scalloped inner edge chamfer along the back wall contour (Item 7)
+    // Provides a lead-in ramp when lid flexes/bows inward during closure
+    n = 6;
+    dz = c / n;
+    intersection() {
+        translate([-1, -1, zt - c - 0.01])
+            cube([_seam_x + 1.1, _box_depth + 2, c + 0.05]);
+        union() for (i = [0 : n - 1]) {
+            z_curr = zt - c + i * dz;
+            expansion = c * ((i + 1) / n);
+            translate([0, 0, z_curr])
+                linear_extrude(dz + 0.02)
+                    difference() {
+                        offset(delta = expansion) profile_cavity_2d();
+                        profile_cavity_2d();
+                    }
+        }
+    }
 }
 
 module _panel_edge_chamfer() {
@@ -1414,10 +1587,18 @@ module _conical_interlock_pin(L, r_base, r_tip = 0.4) {
         cylinder(r1 = r_base, r2 = max(0.1, r_tip), h = L, $fn = 24);
 }
 
-module closure_detents() {
-    if (closure_detent_enable) intersection() {
-        for (y = _cd_ys) translate([_cd_x, y, _cd_z]) sphere(r = _cd_r, $fn = 24);
-        _wall_ring_prism();
+module closure_detents(grow = 0) {
+    if (closure_detent_enable) {
+        r_eff = _cd_r + grow;
+        for (y = _cd_ys) {
+            translate([_cd_x, y, _cd_z])
+                sphere(r = r_eff, $fn = 24);
+            // Solid reinforcing cylinder below sphere for solid contact with wall surface (Item 2)
+            z_anchor = _ceiling_z - max(0.8, closure_chamfer) - 1.0;
+            h_cyl = max(0.1, _cd_z - z_anchor);
+            translate([_cd_x, y, z_anchor])
+                cylinder(r = r_eff, h = h_cyl, $fn = 24);
+        }
     }
 }
 
@@ -1437,29 +1618,9 @@ module rear_interlocks(grow = 0) {
     }
 }
 
-// ── Captive Sliding Dovetail Latch on Lid Sidewalls ──
-// Placed safely BEHIND first rail detent to prevent any interference
-_detent_x_first = _seam_x + _wall + lid_detent_diameter;
-_latch_x        = _detent_x_first + lid_detent_diameter / 2 + locking_latch_width / 2 + 3.0;
-
-// Safe depth constrained by outer wall skin past the rail groove (never breaches rail)
-_latch_t_max    = max(0.4, _skin_lid - 0.35);
-_latch_t        = min(1.0, _latch_t_max);
-
-_latch_w        = locking_latch_width;
-_latch_ang      = locking_latch_angle;
-_latch_h        = max(5.0, (_ceiling_z - _seam_z - box_lid_clearance) - 1.2);
-_latch_sh_w     = 1.0; // Captive shoulder tab width on each side
-_latch_sh_h     = min(1.6, max(1.0, _latch_h * 0.15)); // Thin shoulder tab near top edge
-
-// Effective clearances accounting for manufacturing mode and tolerances (Items 1 & 2)
-_latch_c_h = (locking_latch_mode == "print_in_place")
-    ? max(locking_latch_clearance, 0.18)
-    : locking_latch_clearance;
-
-_latch_c_v = (locking_latch_mode == "print_in_place")
-    ? max(layer_height, max(0.20, locking_latch_vert_clearance))
-    : locking_latch_vert_clearance;
+// Effective clearances accounting for tolerances
+_latch_c_h = locking_latch_clearance;
+_latch_c_v = locking_latch_vert_clearance;
 
 function _dovetail_poly(w, t, ang, grow = 0) =
     let(w_out = w + 2 * grow,
@@ -1487,6 +1648,12 @@ module locking_latch_track(grow = 0) {
         // Upper dimple at UP/open position, lower dimple at DOWN/locked position
         dz_open = _seam_z + box_lid_clearance + _latch_h * 0.5;
         dz_lock = dz_open - locking_latch_travel;
+
+        // Assembly insertion notch for plated latch installation (Item 5)
+        // Cuts open outer retaining dovetail lips so wide shoulder can be pressed into the track
+        notch_w = _latch_w + 2 * _latch_sh_w + 2 * (_latch_t + c_h) * tan(_latch_ang) + 0.2;
+        notch_h = _latch_sh_h + 2 * c_v + 0.3;
+        z_notch = z_stop + locking_latch_travel * 0.65;
         
         for (side = [0, 1]) {
             y_tr = (side == 0) ? 0 : _box_depth;
@@ -1499,23 +1666,33 @@ module locking_latch_track(grow = 0) {
                 // Upper widened shoulder track (stops at z_stop ledge)
                 translate([0, 0, z_stop])
                     linear_extrude(z_sh_len) polygon(c_sh_poly);
-                // Open and closed position detent dimples on side walls
-                for (dz = [dz_open, dz_lock])
-                    for (sx = [-_latch_w / 2, _latch_w / 2])
-                        translate([sx, (_latch_t + c_h) * 0.5, dz])
-                            sphere(r = locking_latch_detent_diameter / 2 + c_h, $fn = 16);
+                // Assembly insertion notch through outer retaining wall (Item 5)
+                translate([-notch_w / 2, -1.0, z_notch])
+                    cube([notch_w, _latch_t + c_h + 1.2, notch_h]);
+                // Open and closed position detent dimples on side walls (Item 9: intersected with track thickness)
+                intersection() {
+                    union() {
+                        for (dz = [dz_open, dz_lock])
+                            for (sx = [-_latch_w / 2, _latch_w / 2])
+                                translate([sx, (_latch_t + c_h) * 0.5, dz])
+                                    sphere(r = locking_latch_detent_diameter / 2 + c_h, $fn = 16);
+                    }
+                    translate([-(_latch_w + 5), 0, -50])
+                        cube([(_latch_w + 5) * 2, _latch_t + c_h, 200]);
+                }
             }
         }
     }
 }
 
 // Cutout notch in box body sidewalls (engages slider when lowered in closed position)
+// Cuts through side wall and rail tongue so slider dovetail drops cleanly into locked engagement (Item 5.a)
 module locking_latch_recess(grow = 0) {
     if (locking_latch_enable) {
         c_h = _latch_c_h + grow + 0.05;
         c_poly = _dovetail_poly(_latch_w, _latch_t, _latch_ang, c_h);
         z_start = _seam_z - locking_latch_travel - _latch_c_v - 0.2;
-        z_len = locking_latch_travel + _latch_c_v + 0.3;
+        z_len = (lid_rail_height + locking_latch_travel + _latch_c_v + 0.5);
         for (side = [0, 1]) {
             y_tr = (side == 0) ? 0 : _box_depth;
             m_vec = (side == 0) ? [1, 1, 1] : [1, -1, 1];
@@ -1525,7 +1702,29 @@ module locking_latch_recess(grow = 0) {
     }
 }
 
-// Single dovetail slider panel with captive retention shoulders, INSET grip ribs, and detents
+// ── Hexagonal Honeycomb Grip Texture Modules (Item 3 & honeycomb.scad) ──
+module hex_grip_panel(w, h, s = grip_pattern_size, d = grip_pattern_depth, lw = grip_pattern_line_width) {
+    e_len = max(0.8, (s > 0 ? s : grip_pattern_size) / sqrt(3));
+    min_w = 2 * e_len;
+    min_h = e_len * sqrt(3);
+    if (grip_pattern_enable && w >= min_w && h >= min_h && d > 0.05) {
+        // Item 3: Invert pattern so webbing between cells is debossed/cut into sides, leaving cells protruding
+        difference() {
+            translate([0, 0, -0.01])
+                cube([w, h, d + 0.02]);
+            honeycomb_pattern(
+                width = w,
+                depth = h,
+                height = d + 0.04,
+                edge_length = e_len,
+                wall_thickness = lw,
+                tolerance = 0.02
+            );
+        }
+    }
+}
+
+// Single dovetail slider panel with captive retention shoulders, hexagonal grip texture, and detents
 module _single_latch_panel() {
     c_h = _latch_c_h;
     c_v = _latch_c_v;
@@ -1542,15 +1741,32 @@ module _single_latch_panel() {
             // Upper captive shoulder section (catches lid stop ledge)
             translate([0, 0, sh_z0])
                 linear_extrude(sh_h) polygon(poly_sh);
-            // Detent retention beads on side shoulders (engage lid track dimples)
-            for (sx = [-(_latch_w - 2 * c_h) / 2, (_latch_w - 2 * c_h) / 2])
-                translate([sx, (_latch_t - c_h) * 0.5, h * 0.5])
-                    sphere(r = max(0.2, locking_latch_detent_diameter / 2 - 0.08), $fn = 16);
+            // Detent retention beads on side shoulders (Item 9: intersected with latch thickness)
+            intersection() {
+                union() {
+                    for (sx = [-(_latch_w - 2 * c_h) / 2, (_latch_w - 2 * c_h) / 2])
+                        translate([sx, (_latch_t - c_h) * 0.5, h * 0.5])
+                            sphere(r = max(0.2, locking_latch_detent_diameter / 2 - 0.08), $fn = 16);
+                }
+                translate([-(_latch_w + 5), 0, h * 0.5 - locking_latch_detent_diameter])
+                    cube([(_latch_w + 5) * 2, _latch_t - c_h, locking_latch_detent_diameter * 2]);
+            }
         }
-        // Inset flutes / grip grooves cut into outer face (never protrude past box wall)
-        for (rz = [h * 0.25, h * 0.5, h * 0.75])
-            translate([0, 0.1, rz]) rotate([0, 90, 0])
-                cylinder(r = 0.45, h = (_latch_w - 2 * c_h) * 0.75, center = true, $fn = 16);
+        // Item 5.a: In open (UP) position, latch rides on rail along with lid
+        // Subtract rail tongue profile with sliding clearance from inner wall
+        z_off_up = _seam_z + box_lid_clearance + c_v;
+        translate([-_latch_x, -c_h, -z_off_up])
+            _rail_bar(0, max(lid_rail_clearance, locking_latch_clearance), false, _latch_x - _latch_w - 5, _latch_x + _latch_w + 5);
+        
+        // Item 7: Debossed hexagonal honeycomb grip texture on outer face (Z-centered)
+        if (grip_pattern_enable) {
+            gw = (_latch_w - 2 * c_h) - 1.6;
+            gh = h - 2.4;
+            if (gw >= 2.0 && gh >= 2.0) {
+                translate([-gw / 2, -0.01, 1.2]) rotate([90, 0, 0]) mirror([0, 0, 1])
+                    hex_grip_panel(gw, gh);
+            }
+        }
         // Chamfer top and bottom outer edges for smooth entry
         translate([0, 0, -0.01]) rotate([45, 0, 0]) cube([_latch_w * 2 + 4, 1, 1], center = true);
         translate([0, 0, h + 0.01]) rotate([45, 0, 0]) cube([_latch_w * 2 + 4, 1, 1], center = true);
@@ -1607,7 +1823,7 @@ module rail_profile_2d(f = undef) {
     w = lid_rail_width;
     ff = is_undef(f) ? lid_rail_flare : f;
     h = lid_rail_height;
-    t = box_outer_wall_thickness;
+    t = _wall_side;
     if (lid_rail_style == "half") polygon([[t - w, 0], [t, 0], [t, h], [t - w - ff, h]]);
     else polygon([[t / 2 - w / 2, 0], [t / 2 + w / 2, 0], [t / 2 + w / 2 + ff, h], [t / 2 - w / 2 - ff, h]]);
 }
@@ -1618,7 +1834,11 @@ module _rail_bar(y_face, grow, flip, x0, x1, f = undef) {
 
 module lid_rails(grow = 0, cutter = false) {
     x0 = cutter ? _seam_x - 1 : _seam_x;
-    x1 = cutter ? (_end_cap_on ? _rail_x_limit + lid_end_cap_gap : _box_width + 1) : _rail_x_limit;
+    x1 = cutter
+        ? (_end_cap_on
+            ? _rail_x_limit + lid_end_cap_gap
+            : (rail_end_interlock_enable ? _rail_x_limit + rail_end_interlock_clearance : _box_width + 1))
+        : _rail_x_limit;
     dy_pretension = cutter ? lid_flex_pretension : 0;
     if (cutter) {
         _rail_bar(0 + dy_pretension, grow, false, x0, x1);
@@ -1662,7 +1882,7 @@ module rail_end_interlocks(grow = 0) {
 }
 
 module _shore_profile_2d() {
-    t = box_outer_wall_thickness;
+    t = _wall_side;
     R = _shore_r;
     L = rail_shore_land;
     if (R > 0.1) {
@@ -1761,7 +1981,7 @@ function _auto_label_size(lines, base_sz, face) =
         scale_w   = avail_w / max(0.1, est_w),
         scale_h   = avail_h / max(0.1, est_h),
         scale_fit = min(1.0, scale_w, scale_h))
-    label_auto_fit ? max(2.2, base_sz * scale_fit) : base_sz;
+    label_auto_fit ? max(2.8, base_sz * scale_fit) : base_sz;
 
 module _label_stack(lines, sz, last_scale = 1) {
     n   = len(lines);
@@ -1791,15 +2011,44 @@ module side_labels(proud = true) {
 
 module lid_label(proud = true) { label_solid(_cart_label_lines(), "lid_top", proud); }
 
+// Automatic text bounding dimensions for neat plaque backing (Item 1.b)
+function _text_stack_dims(lines, sz, last_scale = 1) =
+    let(n = len(lines),
+        ss = [for (i = [0 : n - 1]) sz * ((i == n - 1 && n > 1) ? last_scale : 1)],
+        line_ws = [for (i = [0 : n - 1]) len(str(lines[i])) * ss[i] * 0.68],
+        tot_w = max(line_ws),
+        tot_h = _sum([for (s = ss) s * 1.4]))
+    [tot_w, tot_h];
+
+// Neat rounded rectangle text backing plaque scaling with text stack (Item 1.b & Item 6)
 module _text_backing_2d(lines, sz) {
-    offset(r = text_backing_margin) hull() _label_stack(lines, sz, label_show_count ? label_count_scale : 1);
+    dims = _text_stack_dims(lines, sz, label_show_count ? label_count_scale : 1);
+    bw = (dims[0] * text_backing_width_scale) + 2 * text_backing_margin_x;
+    bh = dims[1] + 2 * text_backing_margin;
+    cr = min(2.0, min(bw, bh) / 4);
+    if (cr > 0.1) {
+        offset(r = cr) square([max(0.1, bw - 2 * cr), max(0.1, bh - 2 * cr)], center = true);
+    } else {
+        square([bw, bh], center = true);
+    }
 }
+
+module text_backing_pocket(face) {
+    lines = _cart_label_lines();
+    sz = _auto_label_size(lines, _face_size(face), face);
+    t = _tb_t(face);
+    if (t > 0.1) _face_xform(face)
+        translate([0, 0, -(text_backing_inset + t)]) linear_extrude(t) _text_backing_2d(lines, sz);
+}
+
+module box_backing_pockets() { if (text_backing_box) { text_backing_pocket("box_front"); text_backing_pocket("box_back"); } }
+module lid_backing_pockets() { if (text_backing_lid) text_backing_pocket("lid_top"); }
 
 module text_backing_solid(face) {
     lines = _cart_label_lines();
     sz = _auto_label_size(lines, _face_size(face), face);
     t = _tb_t(face);
-    if (t > 0.1) _face_xform(face) difference() {
+    if (t > 0.1) render(convexity = 4) _face_xform(face) difference() {
         translate([0, 0, -(text_backing_inset + t)]) linear_extrude(t) _text_backing_2d(lines, sz);
         if (text_backing_punch) translate([0, 0, -(text_backing_inset + t) - 0.01]) linear_extrude(text_backing_inset + t + 0.02) _label_stack(lines, sz, label_show_count ? label_count_scale : 1);
     }
@@ -1808,9 +2057,42 @@ module text_backing_solid(face) {
 module box_backings() { if (text_backing_box) { text_backing_solid("box_front"); text_backing_solid("box_back"); } }
 module lid_backings() { if (text_backing_lid) text_backing_solid("lid_top"); }
 
+// Built-in Digital Front Vector Logo (Item 8: independent script rendering)
+module digital_front_logo_2d(sz = 30) {
+    r = sz / 2;
+    polys = [
+        [[0.6441, 0.3033], [0.7243, 0.2982], [0.7794, 0.2531], [0.7995, 0.203], [0.7895, 0.1429], [0.7694, 0.1078], [0.7293, 0.0727], [0.6892, 0.0576], [0.609, 0.0526], [0.4887, -0.0677], [-0.183, -0.2331], [-0.3283, -0.3784], [-0.3383, -0.4085], [-0.3083, -0.4386], [-0.3083, -0.4536], [-0.5338, -0.5238], [-0.5388, -0.5038], [-0.4987, -0.3584], [-0.4837, -0.2732], [-0.4336, -0.3183], [-0.4185, -0.3233], [-0.2431, -0.1378], [0.4336, 0.0276], [0.5539, 0.1479], [0.5539, 0.213], [0.5689, 0.2481], [0.604, 0.2832], [0.6391, 0.2982]],
+        [[0.3985, 0.5539], [0.4737, 0.5489], [0.4937, 0.5388], [0.5338, 0.4987], [0.5489, 0.4586], [0.5489, 0.4286], [0.5338, 0.3784], [0.4887, 0.3283], [0.4687, 0.3183], [0.4336, 0.3083], [0.3634, 0.3083], [0.2381, 0.183], [0.1178, 0.1479], [-0.4336, 0.0175], [-0.4586, 0.0025], [-0.589, -0.1328], [-0.594, -0.1579], [-0.5589, -0.193], [-0.5689, -0.208], [-0.7945, -0.2732], [-0.7343, -0.0326], [-0.6742, -0.0727], [-0.5288, 0.0827], [-0.4887, 0.1128], [0.183, 0.2782], [0.3033, 0.3985], [0.3033, 0.4637], [0.3183, 0.4987], [0.3534, 0.5338], [0.3935, 0.5489]],
+        [[0.0326, -0.3835], [0.0827, -0.3885], [0.1028, -0.4085], [0.1028, -0.4486], [0.0927, -0.4687], [-0.0727, -0.6391], [-0.0777, -0.6642], [-0.0426, -0.7043], [-0.0727, -0.7243], [-0.2632, -0.7794], [-0.2732, -0.7794], [-0.2682, -0.7293], [-0.218, -0.5388], [-0.208, -0.5388], [-0.1629, -0.5789], [0.0075, -0.3985], [0.0276, -0.3885]],
+        [[0.1579, 0.8195], [0.213, 0.8095], [0.2682, 0.7644], [0.2832, 0.7343], [0.2832, 0.6742], [0.2632, 0.6291], [0.2231, 0.589], [0.203, 0.5789], [0.1679, 0.5689], [0.1078, 0.5689], [-0.0326, 0.4286], [-0.0827, 0.4236], [-0.1028, 0.4386], [-0.1128, 0.4586], [-0.1028, 0.5088], [0.0426, 0.6541], [0.0426, 0.7293], [0.0677, 0.7744], [0.1178, 0.8095], [0.1529, 0.8145]]
+    ];
+    vias = [[0.1647, 0.6903], [0.4289, 0.4285], [0.679, 0.1781]];
+    scale([r, r]) {
+        difference() {
+            circle(r = 1.0, $fn = 64);
+            circle(r = 0.885, $fn = 64);
+        }
+        difference() {
+            union() {
+                for (p = polys) polygon(p);
+            }
+            for (v = vias) translate(v) circle(r = 0.045, $fn = 20);
+        }
+    }
+}
+
+_wm_qr_scaled_size = watermark_qr_size * _wm_scale;
+_wm_use_logo = (watermark_art == "logo") || (watermark_art == "qr" && _wm_qr_scaled_size < 16.0);
+
 module _wm_graphic_2d() {
-    if (_wm_svg) translate(watermark_svg_offset) mirror([0, watermark_svg_flip_y ? 1 : 0, 0]) resize([0, watermark_svg_size], auto = true) import(file = watermark_svg_file, center = true);
-    else qr(watermark_qr_url, watermark_qr_ecc, width = watermark_qr_size, height = watermark_qr_size, thickness = 0, center = true);
+    if (_wm_svg) {
+        translate(watermark_svg_offset) mirror([0, watermark_svg_flip_y ? 1 : 0, 0])
+            resize([0, watermark_svg_size], auto = true) import(file = watermark_svg_file, center = true);
+    } else if (_wm_use_logo) {
+        digital_front_logo_2d(_wm_gfx_h);
+    } else {
+        qr(watermark_qr_url, watermark_qr_ecc, width = watermark_qr_size, height = watermark_qr_size, thickness = 0, center = true);
+    }
 }
 
 module _watermark_art_2d() {
@@ -1833,55 +2115,83 @@ module lid_labels() { lid_label(false); }
 //  SECTION 11: PART ASSEMBLIES
 // ============================================================
 
-module box_body() {
-    difference() {
-        union() {
-            intersection() {
-                union() { box_shell_monolithic(); pocket_block(); }
-                split_base_keep();
+module box_body(cut_backing = undef) {
+    do_cut = is_undef(cut_backing) ? text_backing_box : cut_backing;
+    union() {
+        difference() {
+            union() {
+                intersection() {
+                    union() { box_shell_monolithic(); pocket_block(); }
+                    split_base_keep();
+                }
+                lid_rails(0);
+                lid_detents(0);
+                rail_end_interlocks(0);
+                rail_shoring();
+                rear_interlocks(0);
             }
-            lid_rails(0);
-            lid_detents(0);
-            rail_end_interlocks(0);
-            rail_shoring();
-            closure_detents();
-            rear_interlocks(0);
+            pocket_array();
+            side_labels(true);
+            watermark_solid(true);
+            stacking_recess_bottom();
+            base_closure_chamfer();
+            if (do_cut) box_backing_pockets();
+            locking_latch_recess(0);
         }
-        pocket_array();
-        side_labels(true);
-        watermark_solid(true);
-        stacking_recess_bottom();
-        base_closure_chamfer();
-        box_backings();
-        locking_latch_recess(0);
+        // Top-of-wall closure detents added AFTER subtractions so chamfer cannot clip them (Item 2)
+        if (closure_detent_enable) closure_detents(0);
+    }
+}
+
+module lid_body(cut_backing = undef) {
+    do_cut = is_undef(cut_backing) ? text_backing_lid : cut_backing;
+    difference() {
+        intersection() { box_shell_monolithic(); split_lid_keep(); }
+        // Ensure sliding hood interior is completely hollow from seam backwards
+        translate([_seam_x - 1, _wall_side - 0.01, _seam_z])
+            cube([_wall_end + 2, _box_depth - 2 * _wall_side + 0.02, _ceiling_z - _seam_z + 0.1]);
+        lid_rails(lid_rail_clearance, true);
+        lid_detents(lid_detent_clearance);
+        rail_end_interlocks(rail_end_interlock_clearance);
+        rear_interlocks(rear_interlock_clearance);
+        lid_label(true);
+        stacking_recess_top();
+        closure_detents(closure_detent_clearance);
+        lid_closure_chamfer();
+        if (do_cut) lid_backing_pockets();
+        locking_latch_track(0);
+        // Debossed hexagonal grip pattern on lid outer sidewalls (Item 7)
+        if (grip_pattern_enable) {
+            gx_min = _seam_x + box_lid_clearance + 3.0;
+            gx = locking_latch_enable ? max(gx_min, _latch_footprint_max + 3.0) : gx_min;
+            gw = max(0, (_box_width - 3.0) - gx);
+            gh = max(0, (_ceiling_z - 0.8) - (_seam_z + box_lid_clearance + 1.2));
+            gz = _seam_z + box_lid_clearance + 1.2;
+            if (gw >= 4.0 && gh >= 3.0) {
+                // Side 0 (Y=0 face)
+                translate([gx, -0.01, gz]) rotate([90, 0, 0]) mirror([0, 0, 1])
+                    hex_grip_panel(gw, gh);
+                // Side 1 (Y=_box_depth face)
+                translate([gx, _box_depth + 0.01, gz]) rotate([90, 0, 0])
+                    hex_grip_panel(gw, gh);
+            }
+        }
     }
 }
 
 module lid_without_latches() {
-    difference() {
-        intersection() { box_shell_monolithic(); split_lid_keep(); }
-        lid_rails(lid_rail_clearance, true);
-        lid_detents(lid_rail_clearance);
-        rail_end_interlocks(lid_rail_clearance);
-        rear_interlocks(lid_rail_clearance);
-        lid_label(true);
-        stacking_recess_top();
-        closure_detents();
-        lid_closure_chamfer();
-        lid_backings();
-        locking_latch_track(0);
-    }
+    lid_body(false);
 }
 
 module lid_with_latches() {
-    lid_without_latches();
+    lid_body(false);
     if (locking_latch_enable) {
         locking_latch("pip");
     }
 }
 
 module lid() {
-    if (locking_latch_enable && locking_latch_mode == "print_in_place" && render_part != "assembly_preview") {
+    if (locking_latch_enable && render_part != "assembly_preview") {
         lid_with_latches();
     } else {
         lid_without_latches();
@@ -1906,15 +2216,51 @@ module _pl_lip() {
     else translate([0, _box_depth + plate_gap, 0]) children();
 }
 
-module plate_box() { box_body(); }
-module plate_box_backed() { box_body(); box_backings(); }
-module plate_lid() { _lid_plate_xform() lid(); }
-module plate_lid_backed() { _lid_plate_xform() { lid(); lid_backings(); } }
-module plate_lid_only() { _lid_plate_xform() lid_without_latches(); }
-module plate_lid_only_backed() { _lid_plate_xform() { lid_without_latches(); lid_backings(); } }
-module plate_latches_only() { plate_latches_flat(); }
-module plate_latches_in_lid_position() { if (locking_latch_enable) _lid_plate_xform() locking_latch("pip"); }
+// Box plate targets (Item 1.a & Item 4)
+module plate_box_with_backing() {
+    assert(text_backing_box, "Render dispatch error: 'box_with_backing' requires text_backing_box=true. Enable text_backing_box in parameters or select 'box_no_backing'.");
+    box_body(true);
+}
+module plate_box_no_backing() {
+    if (text_backing_box) echo("Notice: box_no_backing selected while text_backing_box is true. Cavity is omitted.");
+    box_body(false);
+}
+module plate_box() {
+    if (text_backing_box) plate_box_with_backing();
+    else plate_box_no_backing();
+}
+module plate_box_backed() { plate_box_with_backing(); }
 
+// Lid plate targets (Item 1.a & Item 4)
+module plate_lid_with_backing() {
+    assert(text_backing_lid, "Render dispatch error: 'lid_with_backing' requires text_backing_lid=true. Enable text_backing_lid in parameters or select 'lid_no_backing'.");
+    _lid_plate_xform() lid_body(true);
+}
+module plate_lid_no_backing() {
+    if (text_backing_lid) echo("Notice: lid_no_backing selected while text_backing_lid is true. Cavity is omitted.");
+    _lid_plate_xform() lid_body(false);
+}
+module plate_lid_pip() {
+    assert(locking_latch_enable, "Render dispatch error: 'lid_pip' requires locking_latch_enable=true. To export a latchless lid, select 'lid_no_backing' or 'lid_without_latches'.");
+    _lid_plate_xform() {
+        lid_body(false);
+        locking_latch("pip");
+    }
+}
+module plate_lid() { _lid_plate_xform() lid(); }
+module plate_lid_backed() { plate_lid_with_backing(); }
+module plate_lid_only() { plate_lid_no_backing(); }
+module plate_lid_only_backed() { plate_lid_with_backing(); }
+
+// Latch plate targets (Item 1.a & Item 4)
+module plate_latches_only() {
+    assert(locking_latch_enable, "Render dispatch error: 'latches_only' / 'latches_plated' requires locking_latch_enable=true. Enable locking_latch_enable in parameters.");
+    plate_latches_flat();
+}
+module plate_latches_in_lid_position() {
+    assert(locking_latch_enable, "Render dispatch error: 'latches_in_lid_position' requires locking_latch_enable=true. Enable locking_latch_enable in parameters.");
+    _lid_plate_xform() locking_latch("pip");
+}
 
 module plate_lip() {
     h = stacking_lip_height;
@@ -1924,11 +2270,22 @@ module plate_lip() {
 
 module plate_box_labels() { box_labels(); }
 module plate_lid_labels() { _lid_plate_xform() lid_labels(); }
-module plate_box_backing() { box_backings(); }
-module plate_lid_backing() { _lid_plate_xform() lid_backings(); }
+module plate_box_backing() {
+    assert(text_backing_box, "Render dispatch error: 'box_backing' plaque requires text_backing_box=true. Enable text_backing_box in parameters.");
+    box_backings();
+}
+module plate_lid_backing() {
+    assert(text_backing_lid, "Render dispatch error: 'lid_backing' plaque requires text_backing_lid=true. Enable text_backing_lid in parameters.");
+    _lid_plate_xform() lid_backings();
+}
+
+// Legacy combined plates (deprecated in favor of individual slicer arrangement)
 module plate_main() { box_body(); _pl_lid() lid(); }
 module plate_main_labels() { box_labels(); _pl_lid() lid_labels(); }
-module plate_main_backing() { box_backings(); _pl_lid() lid_backings(); }
+module plate_main_backing() {
+    assert(text_backing_lid || text_backing_box, "Render dispatch error: 'plated_main_backing' requires at least text_backing_lid or text_backing_box to be true.");
+    box_backings(); _pl_lid() lid_backings();
+}
 module plate_all() { plate_main(); _pl_lip() plate_lip(); }
 module plate_all_labels() { plate_main_labels(); }
 
@@ -2133,7 +2490,7 @@ module _end_can_lid_mockup(W_can, L_can, open_angle = 25) {
 module container_mockup() {
     if (container_check && container_preview && _ctr_ix > 0 && _ctr_iy > 0) {
         H = (_ctr_iz > 0) ? _ctr_iz : max(1, _ctr_levels) * _box_total_height;
-        translate([0, _box_depth + container_preview_gap + 30, 0]) {
+        translate([0, _box_depth + container_preview_gap + 30, 0]) render(convexity = 4) {
             _can_shell_upright(_ctr_ix, _ctr_iy, H, _ctr_can_tx, _ctr_can_ty, _ctr_wall);
             translate([0, 0, H]) _can_lid_mockup(_ctr_ix, _ctr_iy, _ctr_hinge, 25);
             _pack_current_boxes_mockup(_ctr_ix, _ctr_iy, H);
@@ -2215,7 +2572,7 @@ module assembly_preview() {
     n_col = min(preview_cartridge_count, box_columns);
     n_row = min(preview_cartridge_count, box_rows);
 
-    color("SaddleBrown", 0.9) box_body();
+    color("SaddleBrown", 0.9) render(convexity = 4) box_body();
     color("RoyalBlue") side_labels(true);
     color("Ivory") box_backings();
     color("DarkSlateGray") watermark_solid(true);
@@ -2247,7 +2604,7 @@ module assembly_preview() {
     }
 
     translate([_lid_travel, 0, 0]) {
-        color("Peru", 0.7) lid();
+        color("Peru", 0.7) render(convexity = 4) lid();
         color("RoyalBlue") lid_label(true);
         color("Ivory") lid_backings();
         if (stacking_lip_side == "top") color("Peru", 0.85) stacking_lip_insert();
@@ -2323,29 +2680,52 @@ module lapping_cartridge() {
 //  SECTION 14: DISPATCH
 // ============================================================
 
+// Previews
 if      (render_part == "assembly_preview")        assembly_preview();
-else if (render_part == "box" || render_part == "box_body") plate_box();
-else if (render_part == "box_backed")              plate_box_backed();
-else if (render_part == "box_labels")              plate_box_labels();
-else if (render_part == "box_backing")             plate_box_backing();
-else if (render_part == "lid" || render_part == "lid_with_latches") plate_lid();
-else if (render_part == "lid_backed")              plate_lid_backed();
-else if (render_part == "lid_only" || render_part == "lid_without_latches") plate_lid_only();
-else if (render_part == "lid_only_backed")         plate_lid_only_backed();
+else if (render_part == "tri_can_preview")         tri_can_preview();
+
+// Lid options (Item 1.a)
+else if (render_part == "lid_pip")                 plate_lid_pip();
+else if (render_part == "lid_with_backing")        plate_lid_with_backing();
+else if (render_part == "lid_no_backing")          plate_lid_no_backing();
 else if (render_part == "lid_labels")              plate_lid_labels();
 else if (render_part == "lid_backing")             plate_lid_backing();
-else if (render_part == "latches_only" || render_part == "locking_latch") plate_latches_only();
-else if (render_part == "latches_in_lid_position") plate_latches_in_lid_position();
-else if (render_part == "lip" || render_part == "stacking_lip_insert") plate_lip();
-else if (render_part == "plated_main")             plate_main();
-else if (render_part == "plated_main_labels")      plate_main_labels();
-else if (render_part == "plated_main_backing")     plate_main_backing();
-else if (render_part == "plated_all")              plate_all();
-else if (render_part == "plated_all_labels")       plate_all_labels();
+
+// Latch options (Item 1.a)
+else if (render_part == "latches_multimaterial")   plate_latches_in_lid_position();
+else if (render_part == "latches_plated")          plate_latches_only();
+
+// Box options (Item 1.a)
+else if (render_part == "box_with_backing")        plate_box_with_backing();
+else if (render_part == "box_no_backing")          plate_box_no_backing();
+else if (render_part == "box_labels")              plate_box_labels();
+else if (render_part == "box_backing")             plate_box_backing();
+
+// Accessories & Tools
+else if (render_part == "stacking_lip")            plate_lip();
+else if (render_part == "lapping_cartridge")       lapping_cartridge();
+
+// Diagnostics & Checks
 else if (render_part == "nest_check")              nest_check();
 else if (render_part == "detent_check")            detent_check();
 else if (render_part == "cartridge_list")          cartridge_list();
 else if (render_part == "test")                    test_bench();
-else if (render_part == "lapping_cartridge")       lapping_cartridge();
-else if (render_part == "tri_can_preview")         tri_can_preview();
+
+// Legacy aliases (fully preserved for CLI & workflow backwards compatibility)
+else if (render_part == "lid")                     plate_lid();
+else if (render_part == "lid_with_latches")        plate_lid_pip();
+else if (render_part == "lid_only")                plate_lid_no_backing();
+else if (render_part == "lid_without_latches")     plate_lid_no_backing();
+else if (render_part == "lid_backed")              plate_lid_with_backing();
+else if (render_part == "lid_only_backed")         plate_lid_with_backing();
+else if (render_part == "box" || render_part == "box_body") plate_box();
+else if (render_part == "box_backed")              plate_box_backed();
+else if (render_part == "latches_only" || render_part == "locking_latch") plate_latches_only();
+else if (render_part == "latches_in_lid_position") plate_latches_in_lid_position();
+else if (render_part == "lip" || render_part == "stacking_lip_insert") plate_lip();
+else if (render_part == "plated_main")             { echo("Warning: plated_main is deprecated; arrange individual parts in your slicer."); plate_main(); }
+else if (render_part == "plated_main_labels")      plate_main_labels();
+else if (render_part == "plated_main_backing")     plate_main_backing();
+else if (render_part == "plated_all")              { echo("Warning: plated_all is deprecated; arrange individual parts in your slicer."); plate_all(); }
+else if (render_part == "plated_all_labels")       plate_all_labels();
 else assert(false, str("Unknown render_part: '", render_part, "'"));
