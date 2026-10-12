@@ -238,6 +238,127 @@ def parse_arrangement(arr_str: str) -> tuple:
     return r, c, f"{r}rx{c}c"
 
 
+def is_ideal_pack(pset: dict, extra_defs: dict) -> bool:
+    """Check if ideal stacking / container fill is enabled."""
+    val = None
+    if extra_defs and "container_ideal_fill_enable" in extra_defs:
+        val = extra_defs["container_ideal_fill_enable"]
+    elif pset and "container_ideal_fill_enable" in pset:
+        val = pset["container_ideal_fill_enable"]
+    if val is None:
+        return False
+    if isinstance(val, bool):
+        return val
+    return str(val).strip().lower() in ("true", "1")
+
+
+def format_layer_str(levels: list) -> str:
+    """Format layer levels into a descriptive label, e.g. layer0, layers1-3."""
+    if not levels:
+        return "layer0"
+    if len(levels) == 1:
+        return f"layer{levels[0]}"
+    if levels == list(range(levels[0], levels[-1] + 1)):
+        return f"layers{levels[0]}-{levels[-1]}"
+    return "layers" + "_".join(str(x) for x in levels)
+
+
+def probe_ideal_tiers(
+    scad_cmd: list,
+    backend_args: list,
+    preset_file,
+    pname: str,
+    extra_defs: dict,
+    scad_path: Path,
+    base_defs: dict = None,
+) -> list:
+    """
+    Query OpenSCAD for ideal trapezoidal tier breakdown.
+    Returns list of unique tier dicts:
+      [{'tier_idx': k, 'cols': c, 'rows': r, 'rounds': rds, 'layers': [0], 'layer_str': 'layer0'}, ...]
+    or None if ideal fill is not active / can is not trapezoidal.
+    """
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=".echo", delete=False) as tf:
+        temp_echo = tf.name
+    try:
+        probe_cmd = list(scad_cmd)
+        probe_cmd.extend(backend_args)
+        if preset_file and pname:
+            probe_cmd.extend(["-p", str(preset_file), "-P", pname])
+        probe_cmd.extend(["-D", 'render_part="none"'])
+        if base_defs:
+            for k, v in base_defs.items():
+                probe_cmd.extend(["-D", f"{k}={scad_literal(v)}"])
+        for k, v in extra_defs.items():
+            probe_cmd.extend(["-D", f"{k}={scad_literal(v)}"])
+        probe_cmd.extend(["-o", temp_echo, str(scad_path)])
+
+        env = os.environ.copy()
+        env["WINEDEBUG"] = "-all"
+        proc = subprocess.run(
+            probe_cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=60,
+            env=env,
+        )
+        content = ""
+        if os.path.isfile(temp_echo):
+            with open(temp_echo, "r", encoding="utf-8", errors="replace") as f:
+                content = f.read()
+        if not content:
+            content = proc.stderr + "\n" + proc.stdout
+
+        tier_pattern = re.compile(
+            r'Tier\s+(\d+)\s*\([^)]*\):\s*(\d+)x(\d+)\s+pockets\s*=\s*(\d+)\s+rds/box'
+        )
+        matches = tier_pattern.findall(content)
+        if not matches:
+            return None
+
+        tier_levels = {}
+        tier_info = {}
+        for k_str, c_str, r_str, rds_str in matches:
+            k = int(k_str)
+            c = int(c_str)
+            r = int(r_str)
+            rds = int(rds_str)
+            key = (c, r)
+            if key not in tier_levels:
+                tier_levels[key] = []
+                tier_info[key] = {
+                    "tier_idx": k,
+                    "cols": c,
+                    "rows": r,
+                    "rounds": rds,
+                }
+            tier_levels[key].append(k)
+
+        unique_tiers = []
+        for key, info in tier_info.items():
+            levels = tier_levels[key]
+            unique_tiers.append({
+                "tier_idx": info["tier_idx"],
+                "cols": info["cols"],
+                "rows": info["rows"],
+                "rounds": info["rounds"],
+                "layers": levels,
+                "layer_str": format_layer_str(levels),
+            })
+        return unique_tiers
+    except Exception as ex:
+        print(f"{C_YELLOW}Warning: Could not probe ideal tiers: {ex}{C_RESET}")
+        return None
+    finally:
+        if os.path.exists(temp_echo):
+            try:
+                os.remove(temp_echo)
+            except OSError:
+                pass
+
+
 # ============================================================
 #  Job Execution
 # ============================================================
@@ -493,6 +614,32 @@ def main():
             pat = pset.get("packing_pattern", "hex")
             r = int(float(pset.get("box_rows", 10)))
             c = int(float(pset.get("box_columns", 10)))
+
+            if is_ideal_pack(pset, extra_defines):
+                unique_tiers = probe_ideal_tiers(
+                    scad_cmd, backend_args, preset_file, pname, extra_defines, scad_path
+                )
+                if unique_tiers:
+                    print(f"{C_CYAN}Preset '{pname}' has ideal fill enabled: discovered {len(unique_tiers)} unique tier(s):{C_RESET}")
+                    for ut in unique_tiers:
+                        print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['cols']}x{ut['rows']} pockets ({ut['rows']}rx{ut['cols']}c, {ut['rounds']} rds/box)")
+                        targets.append({
+                            "cartridge": cart,
+                            "pattern": pat,
+                            "rows": ut["rows"],
+                            "cols": ut["cols"],
+                            "tag": f"{ut['rows']}rx{ut['cols']}c",
+                            "preset_name": pname,
+                            "preset_defs": pset,
+                            "ideal_fill_tier": ut["tier_idx"],
+                            "base_rows": r,
+                            "base_cols": c,
+                            "is_ideal": True,
+                            "layer_str": ut["layer_str"],
+                            "layers": ut["layers"],
+                        })
+                    continue
+
             targets.append({
                 "cartridge": cart,
                 "pattern": pat,
@@ -510,6 +657,37 @@ def main():
         for cart in args.cartridges:
             for pat in patterns:
                 for r, c, tag in layouts:
+                    if is_ideal_pack({}, extra_defines):
+                        base_d = {
+                            "selected_cartridge_name": cart,
+                            "packing_pattern": pat,
+                            "box_rows": r,
+                            "box_columns": c,
+                        }
+                        unique_tiers = probe_ideal_tiers(
+                            scad_cmd, backend_args, None, None, extra_defines, scad_path, base_defs=base_d
+                        )
+                        if unique_tiers:
+                            print(f"{C_CYAN}Ideal fill enabled for {cart} {pat} {tag}: discovered {len(unique_tiers)} unique tier(s):{C_RESET}")
+                            for ut in unique_tiers:
+                                print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['cols']}x{ut['rows']} pockets ({ut['rows']}rx{ut['cols']}c, {ut['rounds']} rds/box)")
+                                targets.append({
+                                    "cartridge": cart,
+                                    "pattern": pat,
+                                    "rows": ut["rows"],
+                                    "cols": ut["cols"],
+                                    "tag": f"{ut['rows']}rx{ut['cols']}c",
+                                    "preset_name": None,
+                                    "preset_defs": {},
+                                    "ideal_fill_tier": ut["tier_idx"],
+                                    "base_rows": r,
+                                    "base_cols": c,
+                                    "is_ideal": True,
+                                    "layer_str": ut["layer_str"],
+                                    "layers": ut["layers"],
+                                })
+                            continue
+
                     targets.append({
                         "cartridge": cart,
                         "pattern": pat,
@@ -531,8 +709,17 @@ def main():
 
     for tgt in targets:
         cart_safe = safe_name(tgt["cartridge"])
-        stem = f"{cart_safe}_{tgt['pattern']}_{tgt['tag']}"
-        sub_dir = out_root / cart_safe / f"{tgt['pattern']}_{tgt['tag']}"
+        is_ideal = tgt.get("is_ideal", False)
+
+        if is_ideal:
+            pack_slug = safe_name(tgt["preset_name"]) if tgt.get("preset_name") else f"{tgt['pattern']}_{tgt['base_rows']}rx{tgt['base_cols']}c"
+            pack_folder = pack_slug if pack_slug.lower().startswith("ideal_") else f"ideal_pack_{pack_slug}"
+            layer_sub = f"{tgt['layer_str']}_{tgt['tag']}"
+            stem = f"{cart_safe}_{tgt['pattern']}_{tgt['layer_str']}_{tgt['tag']}"
+            sub_dir = out_root / cart_safe / pack_folder / layer_sub
+        else:
+            stem = f"{cart_safe}_{tgt['pattern']}_{tgt['tag']}"
+            sub_dir = out_root / cart_safe / f"{tgt['pattern']}_{tgt['tag']}"
 
         for p in part_table:
             out_file = sub_dir / f"{stem}_{p['key']}.{ext}"
@@ -546,12 +733,14 @@ def main():
                 "render_part": p["render"],
                 "selected_cartridge_name": tgt["cartridge"],
                 "packing_pattern": tgt["pattern"],
-                "box_rows": tgt["rows"],
-                "box_columns": tgt["cols"],
+                "box_rows": tgt.get("base_rows", tgt["rows"]),
+                "box_columns": tgt.get("base_cols", tgt["cols"]),
                 "text_backing_box": p["box_back"],
                 "text_backing_lid": p["lid_back"],
                 "strict_checks": args.strict,
             })
+            if "ideal_fill_tier" in tgt:
+                defs["ideal_fill_tier"] = tgt["ideal_fill_tier"]
             defs.update(extra_defines)
 
             # Build command list
@@ -570,7 +759,7 @@ def main():
                 "name": f"{stem}_{p['key']}",
                 "cartridge": tgt["cartridge"],
                 "pattern": tgt["pattern"],
-                "layout": tgt["tag"],
+                "layout": f"{tgt['layer_str']}_{tgt['tag']}" if is_ideal else tgt["tag"],
                 "part": p["key"],
                 "rounds": tgt["rows"] * tgt["cols"],
                 "out": str(out_file),

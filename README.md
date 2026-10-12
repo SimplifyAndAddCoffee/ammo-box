@@ -50,7 +50,7 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
 6. When ready to print:
    - Set `render_part = "box"` -> press **F6** (Render) -> press **F7** (Export as STL).
    - Set `render_part = "lid"` -> press **F6** (Render) -> press **F7** (Export as STL).
-   - etc.
+   - Alternatively, choose `render_part = "plated_all"` to render the entire kit ready for the build plate in a single file.
 
 ---
 
@@ -58,31 +58,31 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
 
 ### Sliding Rail Lid & Flex Pre-Tension
 The lid slides onto the box body using 45° overhang guide rails that print without support material:
-- **Half-Wrap vs. Full Dovetail**: Default `lid_rail_style = "half"` wraps an exterior base tongue along each side wall, preserving maximum internal cavity width and wall strength. Full Dovetail requires thicker side walls but fixes each wall on its own dovetail rail.
-- **Flex Pre-Tension Camber (`lid_flex_pretension`)**: The lid side walls are molded with a deliberate inward camber (default 0.1 mm). When slid onto the box, the lid walls flex slightly outward, applying smooth, continuous friction across the rails to prevent loose rattling without increasing sliding friction beyond human thumb pressure.
+- **Half-Wrap vs. Full Dovetail**: Default `lid_rail_style = "half"` wraps an exterior base tongue along each side wall, preserving maximum internal cavity width and wall strength.
+- **Flex Pre-Tension Camber (`lid_flex_pretension`)**: The lid side walls are molded with a deliberate inward camber (default 0.10 mm). When slid onto the box, the lid walls flex slightly outward, applying smooth, continuous friction across the rails to prevent loose rattling without increasing sliding friction beyond human thumb pressure.
 
 ### Captive Print-In-Place Dovetail Latches
 Active sliding latches on both sides lock the lid to the box body:
-- **Locking Mechanism & Rail Bypass Interlock**: Dovetail sliders are permanently captive within vertical track channels in the lid sidewalls. To achieve a rigid, durable slider thickness ($\ge 1.2\text{ mm}$ default), latch thickness can expand through the lid skin directly into the rail zone:
+- **Locking Mechanism & Rail Bypass Interlock**: Dovetail sliders are permanently captive within vertical track channels in the lid sidewalls. To achieve a rigid, durable slider thickness (default 2.0 mm, $\ge 1.2\text{ mm}$ minimum), latch thickness can expand through the lid skin directly into the rail zone:
   - **Open (UP) Position**: The rail tongue profile (plus clearance) is subtracted from the inside wall of the latch slider. When pulled up, the latch rides smoothly along the rail together with the lid.
   - **Locked (DOWN) Position**: A matching dovetail socket is cut directly through the box body sidewall and rail tongue. When the lid is slid shut and the latch is pushed down, the slider drops into the box socket, rigidly locking the lid against slide-off.
 - **Assembly Insertion Notch (Plated Latches)**: To allow installing separately printed latches (`latches_plated`), a precision notch is cut through the outer retaining dovetail wall near the top of travel. The narrow slider stem enters through the wider section, and pressing the wide shoulder through the notch requires a slight, positive snap-flex that permanently captures the slider within the track.
-- **Edge-Only Detent Engagement**: Detent retention beads on the latch flanks and corresponding track dimples are geometrically bounded to the dovetail thickness. They positively engage the side channel edges without protruding through the flat inner or outer faces of the lid, preventing sliding friction or inner wall binding.
+- **Centered Dovetail Flank Detent Engagement**: Detent retention beads on the latch flanks and corresponding track dimples are precisely centered on their respective angled dovetail faces based on the latch thickness and angle, and are bounded to the slider thickness. They positively engage the side channel flanks without protruding through the flat inner or outer faces of the lid, preventing sliding friction or inner wall binding.
 - **Print-In-Place Separability**: Plated directly in the locked position with built-in air gaps:
-  - **Horizontal Flank Clearance (`locking_latch_clearance = 0.12 mm`)**: Ensures dovetail angles do not weld together during printing.
+  - **Independent X & Y Clearances (`locking_latch_clearance_x = 0.10 mm`, `locking_latch_clearance_y = 0.16 mm`)**: Ensures a tight, wobble-free dovetail fit along the X axis while providing generous clearance across the sidewall thickness (Y axis) to prevent layer fusing during print-in-place bridging.
   - **Vertical Shoulder Air Gap (`locking_latch_vert_clearance = 0.25 mm`)**: Separates horizontal downward-facing latch surfaces from upward-facing lid stop ledges by a full layer height plus clearance, preventing print fusing.
-- **Hexagonal Honeycomb Grip Texture**: Sliders and lid outer sidewalls feature a debossed hexagonal honeycomb grip pattern (`grip_pattern_enable`, `grip_pattern_size = 4.0 mm`, `grip_pattern_depth = 0.45 mm`) providing positive tactile traction for thumb operation.
+- **Hexagonal Honeycomb Grip Texture**: Sliders and lid outer sidewalls feature a debossed hexagonal honeycomb grip pattern (`grip_pattern_enable`, `grip_pattern_size = 1.6 mm`, `grip_pattern_depth = 0.40 mm`, `grip_pattern_line_width = 0.45 mm`) providing positive tactile traction for thumb operation.
 - **Manufacturing Modes**: Supports `print_in_place` (integrated into the lid), `separate` (latches printed flat at $Z = 0$ for high-tolerance tuning), or `multimaterial` (latches aligned to lid coordinates for dual-extruder colors).
 
 ### Conical Anti-Lift Interlocks, Snap Detents & Inner Closure Chamfer
-- **Rear Box Wall Anti-Lift Pins (`rear_interlock_enable`)**: Conical horizontal pins protrude from the rear box wall halfway between the top of the rail and the top of the wall. When the lid is closed, matching conical sockets in the lid slip over these pins, locking the lid against upward peeling or lift-off forces if the box is dropped.
+- **Rear Box Wall Anti-Lift Pins (`rear_interlock_enable`)**: Conical horizontal pins protrude from the rear box wall centered in the lid sidewall footprint (`box_outer_side_wall_thickness / 2`). When the lid is closed, matching conical sockets in the lid slip over these pins, locking the lid against upward peeling or lift-off forces if the box is dropped.
 - **Back Wall Scalloped Inner Chamfer**: A multi-step lead-in ramp chamfer is applied along the entire inner scalloped pocket contour of the rear box wall. When side rail spread forces the lid to bow slightly inward during closure, the lid's leading edge smoothly rides up the ramp instead of catching on the back wall rim.
-- **Forward Rail End Interlocks (`rail_end_interlock_enable`)**: Conical pins at the front of each side rail tongue slip into forward lid guide sockets, ensuring the front lid mouth cannot flare open.
+- **Forward Rail End Interlocks (`rail_end_interlock_enable`)**: Conical pins at the front of each side rail tongue are centered in the lid sidewall footprint (`box_outer_side_wall_thickness / 2`) and slip into forward lid end-wall guide sockets, ensuring the front lid mouth cannot flare open.
 - **Chamfered Snap Detents (`closure_detent_enable`, `lid_detent_enable`)**: Spherical detents engage matching detent dimples along the rails and rear wall, providing an audible, tactile snap when the lid reaches full closure. Intermediate rail detents automatically position themselves outside the latch slider footprint to guarantee zero interference.
 
 ### Independent Side vs. End Wall Thicknesses
-- **`box_outer_side_wall_thickness`**: Governs exterior side walls carrying the sliding rails and dovetail latches. Can be increased (e.g. 2.8–3.2 mm) for extra latch depth and rigid rail engagement.
-- **`box_outer_end_wall_thickness`**: Governs the scalloped front and rear nesting walls. Can be kept thin (e.g. 1.6–2.0 mm) for ultra-compact end-to-end nesting in ammo cans without wasting longitudinal space.
+- **`box_outer_side_wall_thickness`**: Governs exterior side walls carrying the sliding rails and dovetail latches (default 3.2 mm). Provides generous material thickness to fully enclose 2.0 mm sliding latches while preserving a solid structural web behind the dovetail tracks.
+- **`box_outer_end_wall_thickness`**: Governs the scalloped front and rear nesting walls. Can be kept thin (default 1.6 mm, 1.6–2.0 mm recommended) for ultra-compact end-to-end nesting in ammo cans without wasting longitudinal space.
 
 ### Guaranteed Wall Spacing & Rim Handling
 - **Guaranteed Solid Walls for Shotshells & Rimmed Rounds**: Pocket radius math calculates the governing boundary `_governing_r = max(cartridge_base_dia, cartridge_rim_dia) / 2`. The cell spacing equation enforces:
@@ -141,7 +141,7 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | `render_part` | `"assembly_preview"` | Choice | Part to render: `assembly_preview`, `tri_can_preview`, `lid_pip`, `lid_with_backing`, `lid_no_backing`, `lid_labels`, `lid_backing`, `latches_multimaterial`, `latches_plated`, `box_with_backing`, `box_no_backing`, `box_labels`, `box_backing`, `stacking_lip`, `lapping_cartridge`, `nest_check`, `detent_check`, `cartridge_list`. |
 | `selected_cartridge_name` | `"9x19mm"` | Choice | Cartridge chambering name matching `cartridge_db.scad` (110+ calibers available). |
 | `packing_pattern` | `"hex"` | Choice | Pocket array grid pattern: `hex` (staggered rows, highest density) or `square` (aligned grid). |
-| `box_columns` | `6` | Integer [1..40] | Number of cartridge pocket columns along the X axis. |
+| `box_columns` | `10` | Integer [1..40] | Number of cartridge pocket columns along the X axis. |
 | `box_rows` | `7` | Integer [1..40] | Number of cartridge pocket rows along the Y axis. |
 | `percent_cartridge_exposed` | `33` | Integer [5..95]% | Percentage of cartridge overall length exposed above the pocket deck when lid is open. |
 
@@ -149,7 +149,7 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | Parameter | Default | Type / Range | Description |
 | :--- | :--- | :--- | :--- |
 | `container_check` | `true` | Boolean | Enables ammo can envelope calculations and console fitment reports. |
-| `container_preset` | `".50 Cal (M2A1)"` | Choice | Ammo can model: `.30 Cal (M19A1)`, `.50 Cal (M2A1)`, `.50 Cal Tall (M2A2)`, `Fat 50 (PA-108)`, `40mm (M116A2)`, `20mm (M548)`, `81mm Mortar (PA-156)`, `120mm Mortar (PA-154)`, `Plastic 50 Cal`, `Sportsman Dry Box`, `HF Plastic 30 Cal`, `HF Plastic 50 Cal`, `Custom`. |
+| `container_preset` | `"HF Plastic 30 Cal"` | Choice | Ammo can model: `.30 Cal (M19A1)`, `.50 Cal (M2A1)`, `.50 Cal Tall (M2A2)`, `Fat 50 (PA-108)`, `40mm (M116A2)`, `20mm (M548)`, `81mm Mortar (PA-156)`, `120mm Mortar (PA-154)`, `Plastic 50 Cal`, `Sportsman Dry Box`, `HF Plastic 30 Cal`, `HF Plastic 50 Cal`, `Custom`. |
 | `container_orientation` | `0` | Choice | Can orientation: `0` = Upright, `1` = On Side, `2` = On End. |
 | `container_preview` | `true` | Boolean | Renders transparent/wireframe ammo can mockup behind the box in preview. |
 | `container_show_tri_preview`| `true` | Boolean | Displays all 3 can orientations side-by-side in preview mode. |
@@ -174,7 +174,7 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | `label_show_count` | `true` | Boolean | Debosses a second line indicating total round capacity (e.g. "50 RDS"). |
 | `label_size_lid` | `6.0` | Float [2..20] mm | Target cap height for lid lettering. |
 | `label_rotation_lid` | `90` | Choice [0, 90, 180, 270]° | Text orientation angle on lid face. |
-| `text_backing_lid` | `false` | Boolean | Cuts recess on lid top for flush opaque backing plaque (`lid_backing`). |
+| `text_backing_lid` | `true` | Boolean | Cuts recess on lid top for flush opaque backing plaque (`lid_backing`). |
 | `text_backing_box` | `false` | Boolean | Cuts recess on box front for flush opaque backing plaque (`box_backing`). |
 | `label_font` | `"Overpass:style=Bold"` | String | Installed system font for text debossing. |
 | `label_size_side` | `5.0` | Float [2..20] mm | Target cap height for side wall lettering. |
@@ -193,14 +193,15 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 #### `[Advanced: Locking Latch Tolerances & Geometry]`
 | Parameter | Default | Type / Range | Description |
 | :--- | :--- | :--- | :--- |
-| `locking_latch_width` | `10.0` | Float [6..20] mm | Width of the sliding latch panel along the X axis. |
+| `locking_latch_width` | `15.0` | Float [6..20] mm | Width of the sliding latch panel along the X axis. |
 | `locking_latch_travel` | `3.0` | Float [2..6] mm | Vertical sliding travel distance between locked and unlocked positions. |
-| `locking_latch_angle` | `30` | Integer [10..30]° | Dovetail flank angle measured from vertical. |
-| `locking_latch_thickness` | `0` | Float [0..4.0] mm | Slider body thickness (0 = auto-maximize into rail interface up to web limit). |
+| `locking_latch_angle` | `45` | Integer [10..55]° | Dovetail flank angle measured from vertical. |
+| `locking_latch_thickness` | `2.0` | Float [0..4.0] mm | Slider body thickness (0 = auto-maximize into rail interface up to web limit). |
 | `locking_latch_web_thickness`| `0.8` | Float [0.4..2.0] mm | Minimum remaining web thickness behind latch track in lid sidewall/rail (0.76mm strength limit). |
-| `locking_latch_clearance` | `0.12` | Float [0.05..0.5] mm | Horizontal sliding clearance on latch dovetail flanks and track. |
+| `locking_latch_clearance_x` | `0.10` | Float [0.02..0.4] mm | Sliding fit clearance on latch dovetail flanks along X axis. |
+| `locking_latch_clearance_y` | `0.16` | Float [0.05..0.5] mm | Sliding fit clearance across sidewall track thickness along Y axis. |
 | `locking_latch_vert_clearance`| `0.25` | Float [0.1..0.6] mm | Vertical air gap between latch stop shoulder and lid stop ledge in locked position. Prevents print-in-place horizontal fusing. |
-| `locking_latch_detent_diameter`| `1.1` | Float [0.4..1.6] mm | Diameter of latch detent beads and mating dimples. |
+| `locking_latch_detent_diameter`| `1.2` | Float [0.4..1.6] mm | Diameter of latch detent beads and mating dimples (centered on dovetail faces). |
 | `latch_plate_face_down` | `"inner"` | Choice [`outer`, `inner`] | Build plate orientation when exporting standalone latches (`latches_plated`). |
 
 #### `[Advanced: Stripper Clip Custom Dimensions]`
@@ -244,9 +245,9 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | `lid_rail_flare` | `1.4` | Float [0.1..3] mm | Outboard flare width at the top of the rail tongue. |
 | `lid_rail_height` | `3.0` | Float [0.4..4] mm | Height of the rail tongue above the box seam. |
 | `lid_rail_clearance` | `0.0` | Float [0..0.4] mm | Running sliding fit clearance between rail tongue and lid groove. |
-| `lid_detent_clearance` | `0.18` | Float [0..0.5] mm | Snap detent clearance on lid side rail sockets. |
+| `lid_detent_clearance` | `0.22` | Float [0..0.5] mm | Snap detent clearance on lid side rail sockets. |
 | `lid_rail_skin` | `0.8` | Float [0.2..5] mm | Minimum outer wall skin thickness maintained around the joint. |
-| `lid_detent_diameter` | `1.8` | Float [0.4..3] mm | Diameter of snap detent studs along side rails. |
+| `lid_detent_diameter` | `1.6` | Float [0.4..3] mm | Diameter of snap detent studs along side rails. |
 | `lid_detent_engagement` | `0.8` | Float [0..1] mm | Interference depth that lid skin splays over to snap shut. |
 | `lid_detent_count` | `2` | Integer [1, 2] | Number of detent studs along each side rail. |
 | `lid_open_fraction` | `0.40` | Float [0.1..0.9] | Lid open distance as fraction of box length in preview mode. |
@@ -270,8 +271,8 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | `rear_interlock_clearance` | `0.25` | Float [0..0.5] mm | Rear conical anti-lift pin clearance in lid socket. |
 | `closure_chamfer` | `0.8` | Float [0..2] mm | Lead-in chamfer on sliding edges. |
 | `closure_chamfer_steps` | `3` | Integer [1..12] | Number of facet slices in the closure chamfer. |
-| `closure_detent_enable` | `true` | Boolean | Snaps closed lid down onto fixed rear wall. |
-| `closure_detent_diameter` | `2.0` | Float [1..8] mm | Stud diameter on rear closure wall. |
+| `closure_detent_enable` | `false` | Boolean | Snaps closed lid down onto fixed rear wall. |
+| `closure_detent_diameter` | `1.2` | Float [1..8] mm | Stud diameter on rear closure wall. |
 | `closure_detent_engagement`| `0.8` | Float [0..1] mm | Detent interference on rear closure wall. |
 | `closure_detent_setback` | `1.4` | Float [0.4..4] mm | Detent stud center setback from rear face. |
 | `closure_detent_clearance` | `0.18` | Float [0..0.5] mm | Rear wall snap detent clearance in lid socket. |
@@ -281,9 +282,9 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | Parameter | Default | Type / Range | Description |
 | :--- | :--- | :--- | :--- |
 | `grip_pattern_enable` | `true` | Boolean | Debosses an ergonomic hexagonal honeycomb grip pattern into latch faces and lid outer sidewalls. |
-| `grip_pattern_size` | `4.0` | Float [1.5..10] mm | Hexagonal cell point-to-point diameter. |
-| `grip_pattern_depth` | `0.45` | Float [0.1..1.5] mm | Deboss groove depth into plastic face. |
-| `grip_pattern_line_width` | `0.55` | Float [0.2..1.5] mm | Honeycomb wall / trench stroke line width. |
+| `grip_pattern_size` | `1.6` | Float [1.5..10] mm | Hexagonal cell point-to-point diameter. |
+| `grip_pattern_depth` | `0.40` | Float [0.1..1.5] mm | Deboss groove depth into plastic face. |
+| `grip_pattern_line_width` | `0.45` | Float [0.2..1.5] mm | Honeycomb wall / trench stroke line width. |
 
 #### `[Advanced: Stacking Rings]`
 | Parameter | Default | Type / Range | Description |
@@ -343,7 +344,7 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | `text_backing_thickness` | `0.60` | Float [0.2..3] mm | Solid thickness of the opaque backing plaque insert. |
 | `text_backing_margin` | `1.6` | Float [0..8] mm | Surrounding vertical halo margin of plaque around text lettering. |
 | `text_backing_margin_x` | `2.4` | Float [0..10] mm | Extra horizontal margin padding on backing plaque. |
-| `text_backing_width_scale` | `1.12` | Float [1.0..2.0] | Horizontal scaling factor providing generous width coverage for long caliber names. |
+| `text_backing_width_scale` | `1.35` | Float [1.0..2.0] | Horizontal scaling factor providing generous width coverage for long caliber names. |
 | `text_backing_punch` | `true` | Boolean | Punches letter cutouts completely through plaque so box base color forms letters. |
 
 #### `[Advanced: Plating & Print Bed Layout]`
@@ -416,7 +417,7 @@ python3 export_ammoboxes.py -c "9x19mm" -a 5x10 --only box lid lip
 python3 export_ammoboxes.py --preset "9mm Luger 50rd Hex (.50 Cal M2A1)"
 
 # Dry-run mode: prints exact OpenSCAD command lines without rendering
-python3 export_ammoboxes.py --preset "5.56 NATO 100rd Stripper Clip (.30 Cal M19A1)" --dry-run
+python3 export_ammoboxes.py --preset "5.56 NATO 100rd Stripper Clip Single Column (.30 Cal M19A1)" --dry-run
 
 # Override specific OpenSCAD parameters on the command line
 python3 export_ammoboxes.py -c "9x19mm" -a 5x10 -D layer_height=0.16 locking_latch_enable=false
@@ -573,21 +574,21 @@ A specialized, importable profile package is included directly in this repositor
 ### 1. Print-In-Place Latch is Fused or Hard to Free
 - **Symptom**: The sliding latch panel cannot be pushed free from the lid after printing.
 - **Cause & Fix**:
-  - **Horizontal Clearance**: The default horizontal flank clearance is `locking_latch_clearance = 0.20 mm`. If your printer over-extrudes, calibrate your slicer's **Flow Rate / Extrusion Multiplier** or set **X-Y Contour Compensation** to `-0.05 mm`.
+  - **Horizontal Clearances**: Tune `locking_latch_clearance_x = 0.10 mm` (dovetail flank sliding fit) and `locking_latch_clearance_y = 0.16 mm` (depth into sidewall). If your printer over-extrudes, calibrate your slicer's **Flow Rate / Extrusion Multiplier** or set **X-Y Contour Compensation** to `-0.05 mm`.
   - **Vertical Air Gap**: Ensure `locking_latch_vert_clearance = 0.25 mm`. This maintains an open layer air gap between the latch shoulder and the lid stop ledge in the printed locked position.
   - **Initial Break-In**: Insert a small flathead screwdriver or plastic pry tool under the top edge of the latch slider and apply gentle, firm downward pressure along the slider axis. You should hear a clean snap as any microscopic bridging strands separate.
 
 ### 2. Latch Slides Too Freely or Won't Stay in Position
 - **Symptom**: The latch falls down by gravity or won't snap into open/closed positions.
 - **Cause & Fix**:
-  - Check the latch detent bead size: increase `locking_latch_detent_diameter` from `0.9 mm` to `1.0 mm` or `1.1 mm`.
+  - Check the latch detent bead size: increase `locking_latch_detent_diameter` from `1.0 mm` to `1.2 mm` or `1.4 mm`.
   - Ensure the print was sliced with perimeters first so the small spherical beads are fully formed.
 
 ### 3. Lid Binds or Slides Too Stiffly on Rails
 - **Symptom**: Sliding the lid requires excessive force or jams halfway.
 - **Cause & Fix**:
   - **Seam Zits**: Inspect the rails for zits or blobs. Move slicer seam placement to **Rear**.
-  - **Pre-Tension Camber**: Reduce `lid_flex_pretension` from `0.25 mm` to `0.10 mm` or `0.0 mm`.
+  - **Pre-Tension Camber**: Reduce `lid_flex_pretension` from `0.10 mm` to `0.05 mm` or `0.0 mm`.
   - **Rail Clearance**: Increase `lid_rail_clearance` from `0.0 mm` to `0.10 mm` or `0.15 mm`.
   - **Bed-In Lapping**: Rub a paraffin wax candle, dry silicone spray, or PTFE dry lube along the rail tongues. Slide the lid back and forth 10 times to burnish the layer lines into glass-smooth sliding tracks.
 

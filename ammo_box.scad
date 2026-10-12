@@ -21,6 +21,12 @@
 // - Multi-orientation container packing preview and efficiency calculations
 
 /*
+
+        Issues to fix:
+    
+*/
+
+/*
 PRINT PROFILE & SLICER RECOMMENDATIONS (To minimize stringing, blobs, & fit issues):
 
 1. RETRACTION & WIPING:
@@ -205,7 +211,7 @@ text_backing_punch = true;
 /* [Wall & Cavity Dimensions] */
 
 // Outer side wall thickness along sliding rails and latch dovetails (mm)
-box_outer_side_wall_thickness = 2.4; // [1.0:0.1:6.0]
+box_outer_side_wall_thickness = 3.2; // [1.0:0.1:6.0]
 
 // Outer end wall thickness along scalloped front and rear walls (mm)
 box_outer_end_wall_thickness = 1.6; // [1.0:0.1:6.0]
@@ -268,13 +274,13 @@ lid_rail_skin = 0.8; // [0.2:0.05:5]
 lid_detent_count = 2; // [1, 2]
 
 // Side rail snap detent bead diameter (mm)
-lid_detent_diameter = 1.8; // [0.4:0.05:3]
+lid_detent_diameter = 1.6; // [0.4:0.05:3]
 
 // Interference snap engagement on rail detents (mm)
 lid_detent_engagement = 0.8; // [0:0.05:1]
 
 // Side rail snap detent clearance in lid socket (mm)
-lid_detent_clearance = 0.18; // [0:0.01:0.5]
+lid_detent_clearance = 0.22; // [0:0.01:0.5]
 
 // Inward camber / bow of lid sidewalls creating spring retention (mm)
 lid_flex_pretension = 0.10; // [0:0.05:1.0]
@@ -349,22 +355,28 @@ locking_latch_width = 15.0; // [6:1:20]
 locking_latch_travel = 3.0; // [2:0.5:6]
 
 // Latch dovetail angle from vertical (degrees)
-locking_latch_angle = 30; // [10:1:30]
+locking_latch_angle = 45; // [10:1:55]
 
 // Latch body thickness (mm, 0 = auto-maximize into rail interface)
-locking_latch_thickness = 1.2; // [0:0.1:4.0]
+locking_latch_thickness = 2.0; // [0:0.1:4.0]
 
 // Minimum remaining web thickness behind latch track in lid sidewall (mm)
 locking_latch_web_thickness = 0.8; // [0.4:0.05:2.0]
 
-// Sliding fit clearance on latch dovetail flanks and track (mm)
-locking_latch_clearance = 0.12; // [0.05:0.01:0.5]
+// Sliding fit clearance on latch dovetail flanks along X axis (mm)
+locking_latch_clearance_x = 0.1; // [0.02:0.01:0.4]
+
+// Sliding fit clearance across sidewall track thickness along Y axis (mm)
+locking_latch_clearance_y = 0.16; // [0.05:0.01:0.5]
+
+// Legacy clearance fallback for backward compatibility (mm)
+locking_latch_clearance = 0.1; // [0.05:0.01:0.5]
 
 // Vertical clearance between latch shoulder and lid stop ledge in locked position (mm)
 locking_latch_vert_clearance = 0.25; // [0.1:0.05:0.6]
 
 // Detent bead & dimple diameter on latch shoulders (mm)
-locking_latch_detent_diameter = 1.1; // [0.4:0.05:1.6]
+locking_latch_detent_diameter = 1.2; // [0.4:0.05:1.6]
 
 // Plated standalone latches build plate orientation
 latch_plate_face_down = "inner"; // [outer, inner]
@@ -835,14 +847,44 @@ function _ideal_tier_cr(k) =
           best = _find_max_entry(cand))
       is_undef(best) ? [box_columns, box_rows] : [best[1], best[2]];
 
+function _find_prev_diff_tier(j, target) =
+    (j < 0) ? target :
+    let(t = _ideal_tier_cr(j))
+    (t[0] != target[0] || t[1] != target[1]) ? t :
+    _find_prev_diff_tier(j - 1, target);
+
+function _tier_below_cr(k) =
+    (k <= 0) ? _ideal_tier_cr(0) :
+    let(curr = _ideal_tier_cr(k))
+    _find_prev_diff_tier(k - 1, curr);
+
 // Resolve active generation tier
-_tier_sel  = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? ideal_fill_tier : 0;
-_curr_cr   = _ideal_tier_cr(_tier_sel);
-_use_cols  = _curr_cr[0];
-_use_rows  = _curr_cr[1];
-_prev_cr   = (_tier_sel > 0) ? _ideal_tier_cr(_tier_sel - 1) : _curr_cr;
-_prev_cols = _prev_cr[0];
-_prev_rows = _prev_cr[1];
+_tier_sel   = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? ideal_fill_tier : 0;
+_curr_cr    = _ideal_tier_cr(_tier_sel);
+_use_cols   = _curr_cr[0];
+_use_rows   = _curr_cr[1];
+_below_cr   = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? _tier_below_cr(_tier_sel) : _curr_cr;
+_below_cols = _below_cr[0];
+_below_rows = _below_cr[1];
+_prev_cr    = _below_cr;
+_prev_cols  = _below_cols;
+_prev_rows  = _below_rows;
+
+_boxes_along_box_x = (_pk_rot == 0) ? max(1, _pk_main[0]) : max(1, _pk_main[1]);
+_boxes_along_box_y = (_pk_rot == 0) ? max(1, _pk_main[1]) : max(1, _pk_main[0]);
+
+_diff_stack_w = max(0, _bw_of(_use_cols, _use_rows) - _bw_of(_below_cols, _below_rows));
+_diff_stack_d = max(0, _bd_of(_use_rows) - _bd_of(_below_rows));
+
+_stack_x_offsets = (_diff_stack_w <= 0.01) ? [0] :
+    (_boxes_along_box_x >= 3) ? [0, _diff_stack_w / 2, _diff_stack_w] :
+    (_boxes_along_box_x >= 2) ? [0, _diff_stack_w] :
+    [_diff_stack_w / 2];
+
+_stack_y_offsets = (_diff_stack_d <= 0.01) ? [0] :
+    (_boxes_along_box_y >= 3) ? [0, _diff_stack_d / 2, _diff_stack_d] :
+    (_boxes_along_box_y >= 2) ? [0, _diff_stack_d] :
+    [_diff_stack_d / 2];
 
 _row_stagger_x = _stag_of(_use_rows);
 _num_rnds      = _use_rows * _use_cols;
@@ -918,7 +960,7 @@ _cd_ys = _square
     : ((closure_detent_count == 1) ? [pocket_y(_cd_row(0.5))] : [pocket_y(_cd_row(0.25)), pocket_y(_cd_row(0.75))]);
 
 
-_el_ys = [_wall / 2 + 0.5, _box_depth - _wall / 2 - 0.5];
+_el_ys = [_wall_side / 2, _box_depth - _wall_side / 2];
 
 // ── Rail Buttress Shoring ──
 _shore_r = (rail_shore_radius > 0) ? rail_shore_radius : abs(_halo_y - _wall_side);
@@ -966,6 +1008,7 @@ _pk_ideal_tier_counts = _ctr_fits_z ? [
         bx * cr[0] * cr[1]
 ] : [0];
 _pk_ideal_total_rds = _sum_vec(_pk_ideal_tier_counts);
+_pk_ideal_gain = _pk_ideal_total_rds - _pk_base_total_rds;
 _pk_palette = ["#B4694A", "#D9C38B", "#6E8CA0"];
 
 // ── Multi-Orientation Container Fitment Calculations ──
@@ -1078,9 +1121,22 @@ if (locking_latch_enable) {
     _warn(locking_latch_detent_diameter >= 0.76, str("Latch detent diameter (", locking_latch_detent_diameter, " mm) is below 0.76 mm strength recommendation."));
     _warn(locking_latch_detent_diameter >= 0.38, str("Latch detent diameter (", locking_latch_detent_diameter, " mm) is below 0.38 mm minimum printable size."));
     _warn(_remaining_web >= 0.76, str("Remaining rail/web thickness behind latch (", round(_remaining_web * 100) / 100, " mm) is below 0.76 mm printable strength limit. Increase box_outer_side_wall_thickness or decrease locking_latch_thickness."));
-    _warn(_latch_t >= 0.76, str("Latch thickness (", round(_latch_t * 100) / 100, " mm) is below 0.76 mm strength recommendation."));
-    _warn(_latch_t >= 0.38, str("Latch thickness (", round(_latch_t * 100) / 100, " mm) is below 0.38 mm minimum printable size."));
-    _warn(_latch_t >= 1.14, str("Latch thickness (", round(_latch_t * 100) / 100, " mm) is below 1.14 mm recommended for print-in-place reliability. Increase box_outer_side_wall_thickness, set locking_latch_thickness, or select plated printing."));
+
+    // Latch dovetail engagement in lid sidewall
+    _latch_lip = (_latch_t - _latch_c_y) * tan(_latch_ang);
+    _warn(_latch_lip >= 0.60, str("Latch dovetail retaining undercut (", round(_latch_lip * 100) / 100, " mm) is below 0.60 mm strength recommendation for lid wall engagement. Increase locking_latch_thickness or locking_latch_angle."));
+    _warn(_latch_lip >= 0.38, str("Latch dovetail retaining undercut (", round(_latch_lip * 100) / 100, " mm) is below 0.38 mm minimum printable feature size — latch risks pulling free from lid wall."));
+    _warn(_latch_t >= 1.0, str("Latch penetration depth into lid wall (", round(_latch_t * 100) / 100, " mm) is insufficient for secure engagement."));
+
+    // Print-in-place latch thickness checks
+    _latch_eff_t  = _latch_t - _latch_c_y;
+    _latch_core_t = _latch_eff_t - (grip_pattern_enable ? grip_pattern_depth : 0);
+    _warn(_latch_eff_t >= 1.14, str("Effective printed latch thickness (", round(_latch_eff_t * 100) / 100, " mm after Y clearance) is below 1.14 mm recommended for print-in-place reliability. Increase box_outer_side_wall_thickness, increase locking_latch_thickness, or select plated printing."));
+    _warn(_latch_eff_t >= 0.80, str("Effective printed latch thickness (", round(_latch_eff_t * 100) / 100, " mm) is too thin for a print-in-place slider (minimum 0.8 mm required)."));
+    if (grip_pattern_enable) {
+        _warn(_latch_core_t >= 0.76, str("Latch core thickness behind grip texture (", round(_latch_core_t * 100) / 100, " mm) is below 0.76 mm strength recommendation. Decrease grip_pattern_depth or increase locking_latch_thickness."));
+        _warn(_latch_core_t >= 0.38, str("Latch core thickness behind grip texture (", round(_latch_core_t * 100) / 100, " mm) is below 0.38 mm minimum printable size."));
+    }
 }
 
 // ── Summary ──
@@ -1091,7 +1147,7 @@ echo("Packing:", packing_pattern, _use_cols, "x", _use_rows, "=", _num_rnds, " P
 echo("Box WxDxH:", _box_width, "x", _box_depth, "x", _box_total_height, " Halo r:", _halo_r);
 echo("Seam z:", _seam_z, "(", _seam_z / layer_height, "layers)  Ceiling z:", _ceiling_z, " Lid wall h:", _lid_wall_height, " Exposed:", _exposed_height);
 echo("Rail:", lid_rail_style, " lid skin:", _skin_lid, " base tongue:", _skin_base, " detents:", len(_detent_x_list), " pre-tension bow:", lid_flex_pretension, "mm");
-if (locking_latch_enable) echo("Active locking latch: dovetail slider width", locking_latch_width, "travel", locking_latch_travel);
+if (locking_latch_enable) echo("Active locking latch: dovetail slider width", locking_latch_width, "travel", locking_latch_travel, "clearance X:", _latch_c_x, "Y:", _latch_c_y);
 if (rail_end_interlock_enable) echo("Horizontal anti-lift interlock: forward (+X) pin dia", rail_end_interlock_diameter, "len", rail_end_interlock_length);
 if (rear_interlock_enable) echo("Horizontal anti-lift interlock: rear (-X) pin dia", rear_interlock_diameter, "len", rear_interlock_length);
 echo("──────────────── PRINT BED REQUIRED ────────────────");
@@ -1121,6 +1177,9 @@ if (container_check) {
         echo(str("  Ideal Tiered capacity:       ", _pk_ideal_total_rds, " rounds"));
         echo(str("  Capacity gained:             +", _pk_ideal_gain, " rounds (+", (_pk_base_total_rds > 0 ? round(_pk_ideal_gain * 1000 / _pk_base_total_rds) / 10 : 0), "%)"));
         echo(str("  ACTIVE GENERATION: Producing TIER ", _tier_sel, " box (", _use_cols, "x", _use_rows, " pockets = ", _use_cols * _use_rows, " rds/box)"));
+        if (_use_cols != _below_cols || _use_rows != _below_rows) {
+            echo(str("  Stacking base recess: compatible with ", _use_cols, "x", _use_rows, " and lower tier ", _below_cols, "x", _below_rows, " (", len(_stack_x_offsets) * len(_stack_y_offsets), " position(s))"));
+        }
         echo("───────────────────────────────────────────────────");
     }
 
@@ -1376,6 +1435,18 @@ module profile_outer_gen(cols, rows) {
                 translate([_halo_x + col * _col_pitch_x + s_last, D - _halo_x]) circle(r = _halo_x);
             }
         }
+        // Squared and rounded corner at +Y / -X when last row is offset (even row count)
+        // Anchored at pocket center (X_p, Y_p) to ensure consistent end and side wall thicknesses
+        // Flat face at X=s preserves tight end-to-end nesting without protruding into valley
+        if (s_last > 0) {
+            cr = min(box_corner_radius, _wall_end);
+            X_p = _halo_x + s_last;
+            Y_p = _halo_y + (rows - 1) * _row_pitch_y;
+            hull() {
+                translate([s_last + cr, D - cr]) circle(r = cr);
+                polygon([[s_last, Y_p], [X_p, Y_p], [X_p, D], [s_last + cr, D]]);
+            }
+        }
     }
 }
 
@@ -1544,22 +1615,25 @@ module rear_interlocks(grow = 0) {
 }
 
 // Effective clearances accounting for tolerances
-_latch_c_h = locking_latch_clearance;
+_latch_c_x = locking_latch_clearance_x;
+_latch_c_y = locking_latch_clearance_y;
+_latch_c_h = _latch_c_x; // Legacy alias
 _latch_c_v = locking_latch_vert_clearance;
 
-function _dovetail_poly(w, t, ang, grow = 0) =
-    let(w_out = w + 2 * grow,
-        w_in  = w_out + 2 * (t + grow) * tan(ang),
-        tt    = t + grow)
-    [ [-w_out / 2, -grow], [w_out / 2, -grow], [w_in / 2, tt], [-w_in / 2, tt] ];
+function _dovetail_poly(w, t, ang, grow_x = 0, grow_y = 0) =
+    let(w_out = w + 2 * grow_x,
+        tt    = t + grow_y,
+        w_in  = w_out + 2 * tt * tan(ang))
+    [ [-w_out / 2, -grow_y], [w_out / 2, -grow_y], [w_in / 2, tt], [-w_in / 2, tt] ];
 
 // Cutout track in lid sidewalls with internal travel stops (retains captive slider)
 module locking_latch_track(grow = 0) {
     if (locking_latch_enable) {
-        c_h = _latch_c_h + grow;
+        c_x = _latch_c_x + grow;
+        c_y = _latch_c_y + grow;
         c_v = _latch_c_v;
-        c_poly = _dovetail_poly(_latch_w, _latch_t, _latch_ang, c_h);
-        c_sh_poly = _dovetail_poly(_latch_w + 2 * _latch_sh_w, _latch_t, _latch_ang, c_h);
+        c_poly = _dovetail_poly(_latch_w, _latch_t, _latch_ang, c_x, c_y);
+        c_sh_poly = _dovetail_poly(_latch_w + 2 * _latch_sh_w, _latch_t, _latch_ang, c_x, c_y);
         
         z_start = _seam_z + box_lid_clearance - locking_latch_travel - c_v - 0.2;
         z_len = _latch_h + locking_latch_travel + 2 * c_v + 0.4;
@@ -1576,7 +1650,7 @@ module locking_latch_track(grow = 0) {
 
         // Assembly insertion notch for plated latch installation
         // Cuts open outer retaining dovetail lips so wide shoulder can be pressed into the track
-        notch_w = _latch_w + 2 * _latch_sh_w + 2 * (_latch_t + c_h) * tan(_latch_ang) + 0.2;
+        notch_w = _latch_w + 2 * _latch_sh_w + 2 * (_latch_t + c_y) * tan(_latch_ang) + 0.2;
         notch_h = _latch_sh_h + 2 * c_v + 0.3;
         z_notch = z_stop + locking_latch_travel * 0.65;
         
@@ -1593,17 +1667,24 @@ module locking_latch_track(grow = 0) {
                     linear_extrude(z_sh_len) polygon(c_sh_poly);
                 // Assembly insertion notch through outer retaining wall
                 translate([-notch_w / 2, -1.0, z_notch])
-                    cube([notch_w, _latch_t + c_h + 1.2, notch_h]);
+                    cube([notch_w, _latch_t + c_y + 1.2, notch_h]);
                 // Open and closed position detent dimples on side walls bounded to track thickness
+                // Centered on dovetail flank based on latch thickness
+                t_det = _latch_t - _latch_c_y;
+                w_det = _latch_w - 2 * _latch_c_x;
+                y_det = c_y + t_det * 0.5;
+                x_det = w_det / 2 + (t_det * 0.5) * tan(_latch_ang);
+                r_dimple = locking_latch_detent_diameter / 2 + c_x;
+                x_bound = _latch_w + 2 * _latch_sh_w + 2 * (_latch_t + c_y) * tan(_latch_ang) + 5;
                 intersection() {
                     union() {
                         for (dz = [dz_open, dz_lock])
-                            for (sx = [-_latch_w / 2, _latch_w / 2])
-                                translate([sx, (_latch_t + c_h) * 0.5, dz])
-                                    sphere(r = locking_latch_detent_diameter / 2 + c_h, $fn = 16);
+                            for (sx = [-x_det, x_det])
+                                translate([sx, y_det, dz])
+                                    sphere(r = r_dimple, $fn = 16);
                     }
-                    translate([-(_latch_w + 5), 0, -50])
-                        cube([(_latch_w + 5) * 2, _latch_t + c_h, 200]);
+                    translate([-x_bound, 0, -50])
+                        cube([x_bound * 2, _latch_t + c_y, 200]);
                 }
             }
         }
@@ -1614,8 +1695,9 @@ module locking_latch_track(grow = 0) {
 // Cuts through side wall and rail tongue so slider dovetail drops cleanly into locked engagement
 module locking_latch_recess(grow = 0) {
     if (locking_latch_enable) {
-        c_h = _latch_c_h + grow + 0.05;
-        c_poly = _dovetail_poly(_latch_w, _latch_t, _latch_ang, c_h);
+        c_x = _latch_c_x + grow + 0.05;
+        c_y = _latch_c_y + grow + 0.05;
+        c_poly = _dovetail_poly(_latch_w, _latch_t, _latch_ang, c_x, c_y);
         z_start = _seam_z - locking_latch_travel - _latch_c_v - 0.2;
         z_len = (lid_rail_height + locking_latch_travel + _latch_c_v + 0.5);
         for (side = [0, 1]) {
@@ -1651,13 +1733,14 @@ module hex_grip_panel(w, h, s = grip_pattern_size, d = grip_pattern_depth, lw = 
 
 // Single dovetail slider panel with captive retention shoulders, hexagonal grip texture, and detents
 module _single_latch_panel() {
-    c_h = _latch_c_h;
+    c_x = _latch_c_x;
+    c_y = _latch_c_y;
     c_v = _latch_c_v;
     h = _latch_h - 2 * c_v;
     sh_h = _latch_sh_h;
     sh_z0 = h - sh_h;
-    poly_body = _dovetail_poly(_latch_w - 2 * c_h, _latch_t - c_h, _latch_ang, 0);
-    poly_sh   = _dovetail_poly(_latch_w + 2 * _latch_sh_w - 2 * c_h, _latch_t - c_h, _latch_ang, 0);
+    poly_body = _dovetail_poly(_latch_w - 2 * c_x, _latch_t - c_y, _latch_ang, 0, 0);
+    poly_sh   = _dovetail_poly(_latch_w + 2 * _latch_sh_w - 2 * c_x, _latch_t - c_y, _latch_ang, 0, 0);
     
     difference() {
         union() {
@@ -1666,26 +1749,32 @@ module _single_latch_panel() {
             // Upper captive shoulder section (catches lid stop ledge)
             translate([0, 0, sh_z0])
                 linear_extrude(sh_h) polygon(poly_sh);
-            // Detent retention beads on side shoulders bounded to latch thickness
+            // Detent retention beads centered on side dovetail faces based on latch thickness
+            t_det = _latch_t - c_y;
+            w_det = _latch_w - 2 * c_x;
+            y_det = t_det * 0.5;
+            x_det = w_det / 2 + y_det * tan(_latch_ang);
+            r_det = max(0.2, locking_latch_detent_diameter / 2 - 0.08);
+            x_bound = _latch_w + 2 * _latch_sh_w + 2 * _latch_t * tan(_latch_ang) + 5;
             intersection() {
                 union() {
-                    for (sx = [-(_latch_w - 2 * c_h) / 2, (_latch_w - 2 * c_h) / 2])
-                        translate([sx, (_latch_t - c_h) * 0.5, h * 0.5])
-                            sphere(r = max(0.2, locking_latch_detent_diameter / 2 - 0.08), $fn = 16);
+                    for (sx = [-x_det, x_det])
+                        translate([sx, y_det, h * 0.5])
+                            sphere(r = r_det, $fn = 16);
                 }
-                translate([-(_latch_w + 5), 0, h * 0.5 - locking_latch_detent_diameter])
-                    cube([(_latch_w + 5) * 2, _latch_t - c_h, locking_latch_detent_diameter * 2]);
+                translate([-x_bound, 0, h * 0.5 - locking_latch_detent_diameter])
+                    cube([x_bound * 2, t_det, locking_latch_detent_diameter * 2]);
             }
         }
         // In open (UP) position, latch rides on rail along with lid
         // Subtract rail tongue profile with sliding clearance from inner wall
         z_off_up = _seam_z + box_lid_clearance + c_v;
-        translate([-_latch_x, -c_h, -z_off_up])
-            _rail_bar(0, max(lid_rail_clearance, locking_latch_clearance), false, _latch_x - _latch_w - 5, _latch_x + _latch_w + 5);
+        translate([-_latch_x, -c_y, -z_off_up])
+            _rail_bar(0, max(lid_rail_clearance, c_y), false, _latch_x - _latch_w - 5, _latch_x + _latch_w + 5);
         
         // Debossed hexagonal honeycomb grip texture on outer face (Z-centered)
         if (grip_pattern_enable) {
-            gw = (_latch_w - 2 * c_h) - 1.6;
+            gw = (_latch_w - 2 * c_x) - 1.6;
             gh = h - 2.4;
             if (gw >= 2.0 && gh >= 2.0) {
                 translate([-gw / 2, -0.01, 1.2]) rotate([90, 0, 0]) mirror([0, 0, 1])
@@ -1700,7 +1789,7 @@ module _single_latch_panel() {
 
 // Latch sliders in position (assembly preview, PIP, or locked)
 module locking_latch(pos = "preview") {
-    c_h = _latch_c_h;
+    c_y = _latch_c_y;
     c_v = _latch_c_v;
     // When lid is open in preview, render in UP / unlocked position!
     // When pos=="pip" or "locked", render in DOWN / locked position with vertical clearance
@@ -1709,18 +1798,19 @@ module locking_latch(pos = "preview") {
         : (_seam_z + box_lid_clearance + c_v); // UP / unlocked (default for open preview)
     
     color("Crimson") {
-        translate([_latch_x, c_h, z_off])
+        translate([_latch_x, c_y, z_off])
             _single_latch_panel();
-        translate([_latch_x, _box_depth - c_h, z_off])
+        translate([_latch_x, _box_depth - c_y, z_off])
             mirror([0, 1, 0]) _single_latch_panel();
     }
 }
 
 // Plated standalone latches (both panels flat on the build plate at Z=0)
 module plate_latches_flat() {
-    c_h = _latch_c_h;
+    c_x = _latch_c_x;
+    c_y = _latch_c_y;
     c_v = _latch_c_v;
-    t_eff = _latch_t - c_h;
+    t_eff = _latch_t - c_y;
     h_eff = _latch_h - 2 * c_v;
     sep = _latch_w + 2 * _latch_sh_w + 4.0;
     
@@ -1785,8 +1875,8 @@ module lid_detents(grow = 0) {
     }
 }
 
-// Forward horizontal anti-lift conical studs (+X) engaging sockets in lid
-// Profile is intersected with the rail profile so it never exceeds the rail tongue boundary
+// Forward horizontal anti-lift conical studs (+X) engaging sockets in lid end wall
+// Centered in the lid sidewall footprint based on outer side wall thickness
 module rail_end_interlocks(grow = 0) {
     if (rail_end_interlock_enable) {
         rb = min(rail_end_interlock_diameter / 2, lid_rail_height * 0.42) + grow;
@@ -1794,13 +1884,9 @@ module rail_end_interlocks(grow = 0) {
         L  = rail_end_interlock_length;
         zc = _seam_z + lid_rail_height / 2;
         for (edge = [0, 1]) {
-            yf = (edge == 0) ? [0, false] : [_box_depth, true];
-            yc = (edge == 0) ? (_wall - lid_rail_width / 2) : (_box_depth - (_wall - lid_rail_width / 2));
-            intersection() {
-                translate([_rail_x_limit - 0.02, yc, zc]) {
-                    _conical_interlock_pin(L + 0.05, rb, rt);
-                }
-                _rail_bar(yf[0], grow, yf[1], _rail_x_limit - 0.05, _rail_x_limit + L + 0.05);
+            yc = (edge == 0) ? (_wall_side / 2) : (_box_depth - _wall_side / 2);
+            translate([_rail_x_limit - 0.02, yc, zc]) {
+                _conical_interlock_pin(L + 0.05, rb, rt);
             }
         }
     }
@@ -1853,12 +1939,12 @@ module _lip_recess_gen(cols, rows) {
 }
 
 module stacking_recess_bottom() {
-    if (container_ideal_fill_enable && _tier_sel > 0) {
-        dx = (_bw_of(_use_cols, _use_rows) - _bw_of(_prev_cols, _prev_rows)) / 2;
-        dy = (_bd_of(_use_rows) - _bd_of(_prev_rows)) / 2;
-        translate([dx, dy, 0]) _lip_recess_gen(_prev_cols, _prev_rows);
-    } else {
-        _lip_recess_gen(_use_cols, _use_rows);
+    _lip_recess_gen(_use_cols, _use_rows);
+    if (container_ideal_fill_enable && (_use_cols != _below_cols || _use_rows != _below_rows)) {
+        for (dx = _stack_x_offsets, dy = _stack_y_offsets) {
+            translate([dx, dy, 0])
+                _lip_recess_gen(_below_cols, _below_rows);
+        }
     }
 }
 
@@ -2073,8 +2159,18 @@ module lid_body(cut_backing = undef) {
     difference() {
         intersection() { box_shell_monolithic(); split_lid_keep(); }
         // Ensure sliding hood interior is completely hollow from seam backwards
+        // Corner rounding matching square packing to ensure consistent inner wall transition
+        cr_in = min(box_corner_radius, _wall_end);
+        w_cut = _wall_end + 2;
+        d_cut = _box_depth - 2 * _wall_side + 0.02;
+        h_cut = _ceiling_z - _seam_z + 0.1;
         translate([_seam_x - 1, _wall_side - 0.01, _seam_z])
-            cube([_wall_end + 2, _box_depth - 2 * _wall_side + 0.02, _ceiling_z - _seam_z + 0.1]);
+            linear_extrude(h_cut)
+                if (cr_in > 0.1) {
+                    translate([cr_in, cr_in]) offset(r = cr_in) square([w_cut - 2 * cr_in, d_cut - 2 * cr_in]);
+                } else {
+                    square([w_cut, d_cut]);
+                }
         lid_rails(lid_rail_clearance, true);
         lid_detents(lid_detent_clearance);
         rail_end_interlocks(rail_end_interlock_clearance);
@@ -2330,32 +2426,18 @@ function _fit_current_box_in_dims(Lx, Ly, Lz) =
 
 // Render packed grid of CURRENT AS-BUILT BOXES into container dimensions [Lx, Ly, Lz]
 module _pack_current_boxes_mockup(Lx, Ly, Lz) {
-    fit = _fit_current_box_in_dims(Lx, Ly, Lz);
-    tot_boxes = fit[0];
-    if (tot_boxes > 0) {
-        nx = fit[2];
-        ny = fit[3];
-        lvls = fit[4];
-        rot = fit[5];
-        nd = _square ? 0 : _nest_depth;
+    is_ideal = container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can) && (Lx == _ctr_ix || Lx == _ctr_use_base[0]) && (Ly == _ctr_iy || Ly == _ctr_use_base[1]);
+    nd = _square ? 0 : _nest_depth;
+
+    if (is_ideal) {
+        nx = max(1, _pk_main[0]);
+        ny = max(1, _pk_main[1]);
+        lvls = _ctr_levels;
+        rot = _pk_rot;
+        tot_boxes = _pk_main[0] * _pk_main[1] * lvls;
         
-        is_ideal = container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can) && (Lx == _ctr_ix || Lx == _ctr_use_base[0]);
-        
-        bw = _box_width;
-        bd = _box_depth;
-        px = (rot == 0) ? bw - nd + container_gap : bd + container_gap;
-        py = (rot == 0) ? bd + container_gap : bw - nd + container_gap;
-        fx = (rot == 0) ? bw : bd;
-        fy = (rot == 0) ? bd : bw;
-        
-        total_span_x = fx + (nx - 1) * px;
-        total_span_y = fy + (ny - 1) * py;
-        
-        off_x = container_gap + (container_center_pack ? (Lx - 2 * container_gap - total_span_x) / 2 : 0);
-        off_y = container_gap + (container_center_pack ? (Ly - 2 * container_gap - total_span_y) / 2 : 0);
-        
-        for (k = [0 : lvls - 1]) {
-            if (is_ideal) {
+        if (tot_boxes > 0 && lvls > 0) {
+            for (k = [0 : lvls - 1]) {
                 cr = _ideal_tier_cr(k);
                 bw_k = _bw_of(cr[0], cr[1]);
                 bd_k = _bd_of(cr[1]);
@@ -2374,13 +2456,36 @@ module _pack_current_boxes_mockup(Lx, Ly, Lz) {
                         color(_pk_palette[(i + j + k) % 3])
                             _pack_place(i * px_k, j * py_k, k * _box_total_height, rot, bd_k)
                                 linear_extrude(_box_total_height) profile_outer_gen(cr[0], cr[1]);
-            } else {
-                translate([off_x, off_y, 0])
+            }
+        }
+    } else {
+        fit = _fit_current_box_in_dims(Lx, Ly, Lz);
+        tot_boxes = fit[0];
+        if (tot_boxes > 0) {
+            nx = fit[2];
+            ny = fit[3];
+            lvls = fit[4];
+            rot = fit[5];
+            
+            bw = _box_width;
+            bd = _box_depth;
+            px = (rot == 0) ? bw - nd + container_gap : bd + container_gap;
+            py = (rot == 0) ? bd + container_gap : bw - nd + container_gap;
+            fx = (rot == 0) ? bw : bd;
+            fy = (rot == 0) ? bd : bw;
+            
+            total_span_x = fx + (nx - 1) * px;
+            total_span_y = fy + (ny - 1) * py;
+            
+            off_x = container_gap + (container_center_pack ? (Lx - 2 * container_gap - total_span_x) / 2 : 0);
+            off_y = container_gap + (container_center_pack ? (Ly - 2 * container_gap - total_span_y) / 2 : 0);
+            
+            translate([off_x, off_y, 0])
+                for (k = [0 : lvls - 1])
                     for (i = [0 : nx - 1], j = [0 : ny - 1])
                         color(_pk_palette[(i + j + k) % 3])
                             _pack_place(i * px, j * py, k * _box_total_height, rot, bd)
                                 linear_extrude(_box_total_height) profile_outer_2d();
-            }
         }
     }
 }
@@ -2420,39 +2525,52 @@ module container_mockup() {
 }
 
 // Side-by-side preview of all 3 orientations rendered at 1/5 scale (0.2x)
+// When ideal ammo can packing is active, overrides with a single can preview (upright only) showing the overall tiered arrangement across all layers
 module tri_can_preview() {
+    is_ideal = container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can);
     scale([0.2, 0.2, 0.2]) {
         d0 = _ctr_use_base;
         
-        f0 = _fit_current_box_in_dims(d0[0], d0[1], d0[2]);
-        f1 = _fit_current_box_in_dims(d0[0], d0[2], d0[1]);
-        f2 = _fit_current_box_in_dims(d0[1], d0[2], d0[0]);
-        
-        // Can 0: Upright (X=L, Y=W, Z=H)
-        translate([0, 0, 0]) {
-            _can_shell_upright(d0[0], d0[1], d0[2], _ctr_can_tx, _ctr_can_ty, _ctr_wall);
-            translate([0, 0, d0[2]]) _can_lid_mockup(d0[0], d0[1], _ctr_hinge, 25);
-            _pack_current_boxes_mockup(d0[0], d0[1], d0[2]);
-            color("White") translate([0, -35, 0]) linear_extrude(2)
-                text(str("UPRIGHT: ", f0[1], " rds (", f0[2], "x", f0[3], "x", f0[4], " bxs, rot ", f0[5], "°)"), size = 13);
-        }
-        
-        // Can 1: On Side (X=L, Y=H, Z=W) -> lid at Y=0, swings into -Y
-        translate([d0[0] + 60, 0, 0]) {
-            _can_shell_side(d0[0], d0[2], d0[1], _ctr_wall);
-            _side_can_lid_mockup(d0[0], d0[1], 25);
-            _pack_current_boxes_mockup(d0[0], d0[2], d0[1]);
-            color("White") translate([0, -35, 0]) linear_extrude(2)
-                text(str("ON SIDE: ", f1[1], " rds (", f1[2], "x", f1[3], "x", f1[4], " bxs, rot ", f1[5], "°)"), size = 13);
-        }
-        
-        // Can 2: On End (X=W, Y=H, Z=L) -> lid at Y=0, hinge at -Z/-Y corner, swings outward into -Y
-        translate([2 * d0[0] + 120, 0, 0]) {
-            _can_shell_end(d0[1], d0[2], d0[0], _ctr_wall);
-            _end_can_lid_mockup(d0[1], d0[0], 25);
-            _pack_current_boxes_mockup(d0[1], d0[2], d0[0]);
-            color("White") translate([0, -35, 0]) linear_extrude(2)
-                text(str("ON END: ", f2[1], " rds (", f2[2], "x", f2[3], "x", f2[4], " bxs, rot ", f2[5], "°)"), size = 13);
+        if (is_ideal) {
+            // Can 0: Upright only (X=L, Y=W, Z=H)
+            translate([0, 0, 0]) {
+                _can_shell_upright(d0[0], d0[1], d0[2], _ctr_can_tx, _ctr_can_ty, _ctr_wall);
+                translate([0, 0, d0[2]]) _can_lid_mockup(d0[0], d0[1], _ctr_hinge, 25);
+                _pack_current_boxes_mockup(d0[0], d0[1], d0[2]);
+                color("White") translate([0, -35, 0]) linear_extrude(2)
+                    text(str("UPRIGHT: ", _pk_ideal_total_rds, " rds (", _pk_main[0], "x", _pk_main[1], "x", _ctr_levels, " bxs, rot ", _pk_rot, "°)"), size = 13);
+            }
+        } else {
+            f0 = _fit_current_box_in_dims(d0[0], d0[1], d0[2]);
+            f1 = _fit_current_box_in_dims(d0[0], d0[2], d0[1]);
+            f2 = _fit_current_box_in_dims(d0[1], d0[2], d0[0]);
+            
+            // Can 0: Upright (X=L, Y=W, Z=H)
+            translate([0, 0, 0]) {
+                _can_shell_upright(d0[0], d0[1], d0[2], _ctr_can_tx, _ctr_can_ty, _ctr_wall);
+                translate([0, 0, d0[2]]) _can_lid_mockup(d0[0], d0[1], _ctr_hinge, 25);
+                _pack_current_boxes_mockup(d0[0], d0[1], d0[2]);
+                color("White") translate([0, -35, 0]) linear_extrude(2)
+                    text(str("UPRIGHT: ", f0[1], " rds (", f0[2], "x", f0[3], "x", f0[4], " bxs, rot ", f0[5], "°)"), size = 13);
+            }
+            
+            // Can 1: On Side (X=L, Y=H, Z=W) -> lid at Y=0, swings into -Y
+            translate([d0[0] + 60, 0, 0]) {
+                _can_shell_side(d0[0], d0[2], d0[1], _ctr_wall);
+                _side_can_lid_mockup(d0[0], d0[1], 25);
+                _pack_current_boxes_mockup(d0[0], d0[2], d0[1]);
+                color("White") translate([0, -35, 0]) linear_extrude(2)
+                    text(str("ON SIDE: ", f1[1], " rds (", f1[2], "x", f1[3], "x", f1[4], " bxs, rot ", f1[5], "°)"), size = 13);
+            }
+            
+            // Can 2: On End (X=W, Y=H, Z=L) -> lid at Y=0, hinge at -Z/-Y corner, swings outward into -Y
+            translate([2 * d0[0] + 120, 0, 0]) {
+                _can_shell_end(d0[1], d0[2], d0[0], _ctr_wall);
+                _end_can_lid_mockup(d0[1], d0[0], 25);
+                _pack_current_boxes_mockup(d0[1], d0[2], d0[0]);
+                color("White") translate([0, -35, 0]) linear_extrude(2)
+                    text(str("ON END: ", f2[1], " rds (", f2[2], "x", f2[3], "x", f2[4], " bxs, rot ", f2[5], "°)"), size = 13);
+            }
         }
     }
 }

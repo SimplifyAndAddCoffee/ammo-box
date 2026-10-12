@@ -341,6 +341,142 @@ $partTable = if ($Only) {
 #  Resolve targets (Presets or Cartridge x Arrangement)
 # ============================================================
 
+function Test-IdealPack {
+    param($PsetObj, $ExtraDefs)
+    $val = $null
+    if ($ExtraDefs -and $ExtraDefs.ContainsKey('container_ideal_fill_enable')) {
+        $val = $ExtraDefs['container_ideal_fill_enable']
+    } elseif ($PsetObj -and $PsetObj.PSObject.Properties['container_ideal_fill_enable']) {
+        $val = $PsetObj.container_ideal_fill_enable
+    }
+    if ($null -eq $val) { return $false }
+    if ($val -is [bool]) { return $val }
+    return ([string]$val).Trim().ToLower() -in @('true', '1')
+}
+
+function Format-LayerStr {
+    param([int[]] $Levels)
+    if (-not $Levels -or $Levels.Count -eq 0) { return 'layer0' }
+    if ($Levels.Count -eq 1) { return "layer$($Levels[0])" }
+    $first = $Levels[0]
+    $last = $Levels[-1]
+    $isContiguous = $true
+    for ($i = 0; $i -lt $Levels.Count; $i++) {
+        if ($Levels[$i] -ne ($first + $i)) { $isContiguous = $false; break }
+    }
+    if ($isContiguous) {
+        return "layers$first-$last"
+    } else {
+        return "layers" + ($Levels -join '_')
+    }
+}
+
+function Get-IdealTiers {
+    param(
+        [string] $PName,
+        [hashtable] $PDefs,
+        [hashtable] $ExtraDefs,
+        [hashtable] $BaseDefs
+    )
+    $tempEcho = [IO.Path]::GetTempFileName()
+    try {
+        $psi = [System.Diagnostics.ProcessStartInfo]::new()
+        $tokens = New-Object System.Collections.Generic.List[string]
+        foreach ($b in $backendArgs) { $tokens.Add($b) }
+        if ($PName) {
+            $tokens.Add('-p'); $tokens.Add($PresetFile)
+            $tokens.Add('-P'); $tokens.Add($PName)
+        }
+        $tokens.Add('-D'); $tokens.Add('render_part="none"')
+        if ($BaseDefs) {
+            foreach ($k in $BaseDefs.Keys) {
+                $tokens.Add('-D')
+                $tokens.Add(('{0}={1}' -f $k, (ConvertTo-ScadLiteral $BaseDefs[$k])))
+            }
+        }
+        if ($ExtraDefs) {
+            foreach ($k in $ExtraDefs.Keys) {
+                $tokens.Add('-D')
+                $tokens.Add(('{0}={1}' -f $k, (ConvertTo-ScadLiteral $ExtraDefs[$k])))
+            }
+        }
+        $tokens.Add('-o'); $tokens.Add($tempEcho)
+        $tokens.Add($scad)
+
+        $argStr = (($tokens | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
+        if ($UseWine) {
+            $psi.FileName = $WineBin
+            $psi.Arguments = "`"$OpenScadPath`" $argStr"
+            $psi.EnvironmentVariables['WINEDEBUG'] = '-all'
+        } else {
+            $psi.FileName = $OpenScadPath
+            $psi.Arguments = $argStr
+        }
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.RedirectStandardError = $true
+        $psi.RedirectStandardOutput = $true
+
+        $p = [System.Diagnostics.Process]::Start($psi)
+        $errTask = $p.StandardError.ReadToEndAsync()
+        $outTask = $p.StandardOutput.ReadToEndAsync()
+        [void]$p.WaitForExit(60000)
+
+        $content = if (Test-Path -LiteralPath $tempEcho) {
+            Get-Content -LiteralPath $tempEcho -Raw -Encoding UTF8
+        } else {
+            $errTask.Result + "`n" + $outTask.Result
+        }
+
+        $tierPattern = [regex]'Tier\s+(\d+)\s*\([^)]*\):\s*(\d+)x(\d+)\s+pockets\s*=\s*(\d+)\s+rds/box'
+        $matches = $tierPattern.Matches($content)
+        if ($matches.Count -eq 0) { return $null }
+
+        $tierLevels = [ordered]@{}
+        $tierInfo   = [ordered]@{}
+        foreach ($m in $matches) {
+            $k = [int]$m.Groups[1].Value
+            $c = [int]$m.Groups[2].Value
+            $r = [int]$m.Groups[3].Value
+            $rds = [int]$m.Groups[4].Value
+            $key = "{0}_{1}" -f $c, $r
+            if (-not $tierLevels.Contains($key)) {
+                $tierLevels[$key] = New-Object System.Collections.Generic.List[int]
+                $tierInfo[$key] = [pscustomobject]@{
+                    TierIdx = $k
+                    Cols    = $c
+                    Rows    = $r
+                    Rounds  = $rds
+                }
+            }
+            $tierLevels[$key].Add($k)
+        }
+
+        $unique = New-Object System.Collections.Generic.List[object]
+        foreach ($key in $tierInfo.Keys) {
+            $info = $tierInfo[$key]
+            $levels = $tierLevels[$key].ToArray()
+            $layerStr = Format-LayerStr $levels
+            $unique.Add([pscustomobject]@{
+                TierIdx  = $info.TierIdx
+                Cols     = $info.Cols
+                Rows     = $info.Rows
+                Rounds   = $info.Rounds
+                Layers   = $levels
+                LayerStr = $layerStr
+            })
+        }
+        return $unique
+    } catch {
+        Write-Warning "Could not probe ideal tiers: $_"
+        return $null
+    } finally {
+        if (Test-Path -LiteralPath $tempEcho) {
+            Remove-Item -LiteralPath $tempEcho -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
 $targets = New-Object System.Collections.Generic.List[object]
 
 if ($Preset -and $Preset.Count -gt 0) {
@@ -364,6 +500,32 @@ if ($Preset -and $Preset.Count -gt 0) {
         $pDefs = @{}
         foreach ($prop in $psetObj.PSObject.Properties) {
             $pDefs[$prop.Name] = $prop.Value
+        }
+
+        if (Test-IdealPack $psetObj $Define) {
+            $uniqueTiers = Get-IdealTiers -PName $pname -PDefs $pDefs -ExtraDefs $Define
+            if ($uniqueTiers -and $uniqueTiers.Count -gt 0) {
+                Write-Host ("Preset '{0}' has ideal fill enabled: discovered {1} unique tier(s):" -f $pname, $uniqueTiers.Count) -ForegroundColor Cyan
+                foreach ($ut in $uniqueTiers) {
+                    Write-Host ("  -> {0} (Tier {1}): {2}x{3} pockets ({3}rx{2}c, {4} rds/box)" -f $ut.LayerStr, $ut.TierIdx, $ut.Cols, $ut.Rows, $ut.Rounds) -ForegroundColor Cyan
+                    $targets.Add([pscustomobject]@{
+                        Cartridge     = $cart
+                        Pattern       = $pat
+                        Rows          = $ut.Rows
+                        Cols          = $ut.Cols
+                        Tag           = "{0}rx{1}c" -f $ut.Rows, $ut.Cols
+                        PresetName    = $pname
+                        PresetDefs    = $pDefs
+                        IdealFillTier = $ut.TierIdx
+                        BaseRows      = $r
+                        BaseCols      = $c
+                        IsIdeal       = $true
+                        LayerStr      = $ut.LayerStr
+                        Layers        = $ut.Layers
+                    })
+                }
+                continue
+            }
         }
 
         $targets.Add([pscustomobject]@{
@@ -394,6 +556,38 @@ if ($Preset -and $Preset.Count -gt 0) {
     foreach ($cart in $ShellType) {
         foreach ($pat in $patterns) {
             foreach ($lay in $layouts) {
+                if (Test-IdealPack $null $Define) {
+                    $baseD = @{
+                        selected_cartridge_name = $cart
+                        packing_pattern         = $pat
+                        box_rows                = $lay.Rows
+                        box_columns             = $lay.Cols
+                    }
+                    $uniqueTiers = Get-IdealTiers -PName $null -PDefs $null -ExtraDefs $Define -BaseDefs $baseD
+                    if ($uniqueTiers -and $uniqueTiers.Count -gt 0) {
+                        Write-Host ("Ideal fill enabled for {0} {1} {2}: discovered {3} unique tier(s):" -f $cart, $pat, $lay.Tag, $uniqueTiers.Count) -ForegroundColor Cyan
+                        foreach ($ut in $uniqueTiers) {
+                            Write-Host ("  -> {0} (Tier {1}): {2}x{3} pockets ({3}rx{2}c, {4} rds/box)" -f $ut.LayerStr, $ut.TierIdx, $ut.Cols, $ut.Rows, $ut.Rounds) -ForegroundColor Cyan
+                            $targets.Add([pscustomobject]@{
+                                Cartridge     = $cart
+                                Pattern       = $pat
+                                Rows          = $ut.Rows
+                                Cols          = $ut.Cols
+                                Tag           = "{0}rx{1}c" -f $ut.Rows, $ut.Cols
+                                PresetName    = $null
+                                PresetDefs    = @{}
+                                IdealFillTier = $ut.TierIdx
+                                BaseRows      = $lay.Rows
+                                BaseCols      = $lay.Cols
+                                IsIdeal       = $true
+                                LayerStr      = $ut.LayerStr
+                                Layers        = $ut.Layers
+                            })
+                        }
+                        continue
+                    }
+                }
+
                 $targets.Add([pscustomobject]@{
                     Cartridge   = $cart
                     Pattern     = $pat
@@ -425,8 +619,18 @@ $jobList = New-Object System.Collections.Generic.List[object]
 
 foreach ($tgt in $targets) {
     $cartSafe = Get-SafeName $tgt.Cartridge
-    $stem = '{0}_{1}_{2}' -f $cartSafe, $tgt.Pattern, $tgt.Tag
-    $outSub = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path $cartSafe "$($tgt.Pattern)_$($tgt.Tag)"))
+    $isIdeal = [bool]($tgt.PSObject.Properties['IsIdeal'] -and $tgt.IsIdeal)
+
+    if ($isIdeal) {
+        $packSlug = if ($tgt.PresetName) { Get-SafeName $tgt.PresetName } else { "{0}_{1}rx{2}c" -f $tgt.Pattern, $tgt.BaseRows, $tgt.BaseCols }
+        $packFolder = if ($packSlug.ToLower().StartsWith('ideal_')) { $packSlug } else { "ideal_pack_$packSlug" }
+        $layerSub = "{0}_{1}" -f $tgt.LayerStr, $tgt.Tag
+        $stem = '{0}_{1}_{2}_{3}' -f $cartSafe, $tgt.Pattern, $tgt.LayerStr, $tgt.Tag
+        $outSub = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path $cartSafe (Join-Path $packFolder $layerSub)))
+    } else {
+        $stem = '{0}_{1}_{2}' -f $cartSafe, $tgt.Pattern, $tgt.Tag
+        $outSub = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path $cartSafe "$($tgt.Pattern)_$($tgt.Tag)"))
+    }
 
     foreach ($p in $partTable) {
         $outFile = Join-Path $outSub.FullName ('{0}_{1}.{2}' -f $stem, $p.Key, $ext)
@@ -440,11 +644,14 @@ foreach ($tgt in $targets) {
         $defs['render_part']             = $p.Render
         $defs['selected_cartridge_name'] = $tgt.Cartridge
         $defs['packing_pattern']         = $tgt.Pattern
-        $defs['box_rows']                = $tgt.Rows
-        $defs['box_columns']             = $tgt.Cols
+        $defs['box_rows']                = if ($tgt.PSObject.Properties['BaseRows']) { $tgt.BaseRows } else { $tgt.Rows }
+        $defs['box_columns']             = if ($tgt.PSObject.Properties['BaseCols']) { $tgt.BaseCols } else { $tgt.Cols }
         $defs['text_backing_box']        = $p.BoxBack
         $defs['text_backing_lid']        = $p.LidBack
         $defs['strict_checks']           = [bool]$Strict
+        if ($tgt.PSObject.Properties['IdealFillTier']) {
+            $defs['ideal_fill_tier']     = $tgt.IdealFillTier
+        }
 
         foreach ($k in $Define.Keys) {
             $defs[$k] = $Define[$k]
@@ -465,7 +672,7 @@ foreach ($tgt in $targets) {
             Name    = '{0}_{1}' -f $stem, $p.Key
             Cart    = $tgt.Cartridge
             Pattern = $tgt.Pattern
-            Layout  = $tgt.Tag
+            Layout  = if ($isIdeal) { "{0}_{1}" -f $tgt.LayerStr, $tgt.Tag } else { $tgt.Tag }
             Part    = $p.Key
             Rounds  = $tgt.Rows * $tgt.Cols
             Out     = $outFile

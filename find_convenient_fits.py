@@ -18,7 +18,7 @@ from pathlib import Path
 #  Default Box Engineering Parameters (from ammo_box.scad)
 # ============================================================
 DEFAULT_PARAMS = {
-    "box_outer_side_wall_thickness": 2.4,
+    "box_outer_side_wall_thickness": 3.2,
     "box_outer_end_wall_thickness": 1.6,
     "box_bottom_thickness": 2.0,
     "lid_panel_thickness": 1.6,
@@ -438,7 +438,7 @@ def format_preset_dict(res):
         "container_preview": "true",
         "container_orientation": "0" if res["orientation"] == "Upright" else ("1" if res["orientation"] == "On Side" else "2"),
         "render_part": "assembly_preview",
-        "box_outer_side_wall_thickness": "2.4",
+        "box_outer_side_wall_thickness": "3.2",
         "box_outer_end_wall_thickness": "1.6",
     }
     return title, entry
