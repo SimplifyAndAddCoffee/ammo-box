@@ -23,6 +23,45 @@
 /*
 
         Issues to fix:
+        
+        4. is it possible to force the box part export to be manifold, or make the batch export script somehow check for and repair non-manifold exported parts, or add a tool intergration to allow batch repairing them with export or something like that?
+        
+        5. batch exporter: support for multi-combinational text file iterative export parameter lists. Early versions of the powershell script supported a list of cartridges and you pointed the script at the list file. I want to refine this idea in something like the following (or whatever like it is most elegant) way:
+        5.a. create a config file in an easy to read and edit (by humans) format such as:
+        
+        shelltype={
+        9x19mm
+        .357 Magnum
+        }
+        locking_latch_enable={
+        true
+        false
+        }
+        output={
+        box_no_backing
+        lid_pip
+        stacking_lip
+        }
+        arrangement={
+        10x7
+        10x8
+        }
+        preview=true
+        
+        
+        5.b. on script execution point it to the config like 'export-ammoboxes.py -shelltype "9x19mm" -config "myconfigfile.txt"
+        
+        5.c. have it parse the commands in order by priority, with settings specified in the command line call overriding settings specified in the config file overriding default settings in the openscad script. So in the above example it would output only 9x19mm because that's what we specified in the script call, but every other setting in the file and every combination thereof e.g. 10x7 box with latches, 10x7 box without latches, 10x8 box with latches, etc.... maybe include all params in an example config but commented out so you can copy it and uncomment/modify as needed?
+        
+        5.d. output files should feature a concise naming convention, and output each unique config (but not the different output parts) to its own subfolder using a nesting folder structure e.g. 9x19mm > 10x7 hex > latching > 9x19mm_10x7_hex_latching_box_no_backing.stl etc...
+        
+        5.e. I don't know if my above example is the best way to accomplish this but it should illustrate what I'm aiming for. The exact format of the config file, parameter names and aliases, implementation etc.. should follow the most elegant approach and stick to conventions and best practices as much as possible, and should be documented both in the script comments and the readme... we want a robust, elegant, extensible, and easily maintainable solution.
+        
+        6. add preview export (render of the part preview as a png) to the export script as well and include it when preview=true (default)
+        
+        7. can we also add a feature to the export script to package each unique config or set of exports to a zip file? e.g. 9x19mm > 10x7 hex > 9x19mm_10x7_hex_latching.zip
+        
+ 
     
 */
 
@@ -144,10 +183,10 @@ locking_latch_enable = true;
 // Debossed hexagonal honeycomb grip texture on latches and lid sidewalls
 grip_pattern_enable = true;
 
-// Recessed backing plaque cavity in lid for multi-material contrast
+// Enclosed internal contrast plaque in lid (requires multi-material; for transparent shells)
 text_backing_lid = true;
 
-// Recessed backing plaque cavity in box front wall for multi-material contrast
+// Enclosed internal contrast plaque in box front wall (requires multi-material; for transparent shells)
 text_backing_box = false;
 
 // Display round count line below cartridge name
@@ -189,22 +228,22 @@ label_auto_fit = true;
 // Deboss depth for text lettering (mm)
 label_depth = 0.84; // [0.2:0.1:3]
 
-// Plaque top face depth below exterior face (mm)
+// Enclosed plaque top face depth below exterior face (mm)
 text_backing_inset = 0.2; // [0:0.05:3]
 
-// Plaque thickness (mm)
+// Enclosed plaque thickness inside shell wall (mm)
 text_backing_thickness = 0.6; // [0.2:0.05:3]
 
-// Halo margin of plaque around text glyphs (mm)
+// Halo margin of enclosed plaque around text glyphs (mm)
 text_backing_margin = 1.6; // [0:0.1:8]
 
 // Extra horizontal margin / plaque width padding around text (mm)
 text_backing_margin_x = 2.4; // [0:0.2:10]
 
-// Width scaling factor for text backing plaque
+// Width scaling factor for enclosed text backing plaque
 text_backing_width_scale = 1.35; // [1.0:0.02:2.0]
 
-// Glyphs punch through plaque so body colour reads as letters
+// Glyphs punch through plaque so transparent shell material reads as letters
 text_backing_punch = true;
 
 
@@ -364,13 +403,10 @@ locking_latch_thickness = 2.0; // [0:0.1:4.0]
 locking_latch_web_thickness = 0.8; // [0.4:0.05:2.0]
 
 // Sliding fit clearance on latch dovetail flanks along X axis (mm)
-locking_latch_clearance_x = 0.1; // [0.02:0.01:0.4]
+locking_latch_clearance_x = 0.14; // [0.02:0.01:0.4]
 
 // Sliding fit clearance across sidewall track thickness along Y axis (mm)
-locking_latch_clearance_y = 0.16; // [0.05:0.01:0.5]
-
-// Legacy clearance fallback for backward compatibility (mm)
-locking_latch_clearance = 0.1; // [0.05:0.01:0.5]
+locking_latch_clearance_y = 0.2; // [0.05:0.01:0.5]
 
 // Vertical clearance between latch shoulder and lid stop ledge in locked position (mm)
 locking_latch_vert_clearance = 0.25; // [0.1:0.05:0.6]
@@ -472,10 +508,7 @@ sandpaper_fit_clearance = 0.05; // [0:0.05:1]
 lapping_slot_width = 1.0; // [1:0.25:8]
 
 // Depth of sandpaper kerf slot (mm)
-lapping_slot_depth = 5.0; // [2:0.25:10]
-
-// Depth of sandpaper kerf slot on lapping mandrel (alias)
-lapping_cartridge_kerf_depth = 5.0; // [1:0.25:10]
+lapping_slot_depth = 3.0; // [2:0.25:10]
 
 // Steel drive shank size across flats (1/4 in hex) (mm)
 hex_shank_af = 6.35; // [4:0.05:12]
@@ -1617,7 +1650,6 @@ module rear_interlocks(grow = 0) {
 // Effective clearances accounting for tolerances
 _latch_c_x = locking_latch_clearance_x;
 _latch_c_y = locking_latch_clearance_y;
-_latch_c_h = _latch_c_x; // Legacy alias
 _latch_c_v = locking_latch_vert_clearance;
 
 function _dovetail_poly(w, t, ang, grow_x = 0, grow_y = 0) =
@@ -1739,8 +1771,10 @@ module _single_latch_panel() {
     h = _latch_h - 2 * c_v;
     sh_h = _latch_sh_h;
     sh_z0 = h - sh_h;
-    poly_body = _dovetail_poly(_latch_w - 2 * c_x, _latch_t - c_y, _latch_ang, 0, 0);
-    poly_sh   = _dovetail_poly(_latch_w + 2 * _latch_sh_w - 2 * c_x, _latch_t - c_y, _latch_ang, 0, 0);
+    w_det = _latch_w - 2 * c_x;
+    t_det = _latch_t - c_y;
+    poly_body = _dovetail_poly(w_det, t_det, _latch_ang, 0, 0);
+    poly_sh   = _dovetail_poly(_latch_w + 2 * _latch_sh_w - 2 * c_x, t_det, _latch_ang, 0, 0);
     
     difference() {
         union() {
@@ -1750,8 +1784,6 @@ module _single_latch_panel() {
             translate([0, 0, sh_z0])
                 linear_extrude(sh_h) polygon(poly_sh);
             // Detent retention beads centered on side dovetail faces based on latch thickness
-            t_det = _latch_t - c_y;
-            w_det = _latch_w - 2 * c_x;
             y_det = t_det * 0.5;
             x_det = w_det / 2 + y_det * tan(_latch_ang);
             r_det = max(0.2, locking_latch_detent_diameter / 2 - 0.08);
@@ -1784,6 +1816,16 @@ module _single_latch_panel() {
         // Chamfer top and bottom outer edges for smooth entry
         translate([0, 0, -0.01]) rotate([45, 0, 0]) cube([_latch_w * 2 + 4, 1, 1], center = true);
         translate([0, 0, h + 0.01]) rotate([45, 0, 0]) cube([_latch_w * 2 + 4, 1, 1], center = true);
+        
+        // Lead-in chamfers on bottom dovetail flanks to smoothly guide latch into box recess without acting as shear ramp
+        c_ch = 0.55;
+        l_flk = (t_det + 2) / cos(_latch_ang);
+        translate([w_det / 2, 0, 0]) rotate([0, 0, -_latch_ang])
+            translate([0, l_flk / 2 - 0.5, 0]) rotate([0, 45, 0])
+                cube([c_ch, l_flk, c_ch], center = true);
+        translate([-w_det / 2, 0, 0]) rotate([0, 0, _latch_ang])
+            translate([0, l_flk / 2 - 0.5, 0]) rotate([0, -45, 0])
+                cube([c_ch, l_flk, c_ch], center = true);
     }
 }
 
@@ -1876,17 +1918,28 @@ module lid_detents(grow = 0) {
 }
 
 // Forward horizontal anti-lift conical studs (+X) engaging sockets in lid end wall
-// Centered in the lid sidewall footprint based on outer side wall thickness
+// Centered at incenter of rail profile triangle (equidistant from wall, rail top, and sloped dovetail face)
+// Intersected with rail profile bar so interlock pin/socket slides smoothly through rail channel without protruding
 module rail_end_interlocks(grow = 0) {
     if (rail_end_interlock_enable) {
-        rb = min(rail_end_interlock_diameter / 2, lid_rail_height * 0.42) + grow;
+        a = (lid_rail_style == "half") ? (lid_rail_width + lid_rail_flare) : (lid_rail_width / 2 + lid_rail_flare);
+        b = lid_rail_height;
+        c = sqrt(a * a + b * b);
+        r_in = (a + b - c) / 2;
+        u_c = (lid_rail_style == "half") ? (_wall_side - r_in) : (_wall_side / 2);
+        v_c = (lid_rail_style == "half") ? (b - r_in) : (b / 2);
+        
+        rb = min(rail_end_interlock_diameter / 2, max(r_in, lid_rail_height * 0.42)) + grow;
         rt = max(0.15, (rb - grow) * 0.25 + grow);
         L  = rail_end_interlock_length;
-        zc = _seam_z + lid_rail_height / 2;
+        zc = _seam_z + v_c;
         for (edge = [0, 1]) {
-            yc = (edge == 0) ? (_wall_side / 2) : (_box_depth - _wall_side / 2);
-            translate([_rail_x_limit - 0.02, yc, zc]) {
-                _conical_interlock_pin(L + 0.05, rb, rt);
+            yc = (edge == 0) ? u_c : (_box_depth - u_c);
+            intersection() {
+                translate([_rail_x_limit - 0.02, yc, zc]) {
+                    _conical_interlock_pin(L + 0.05, rb, rt);
+                }
+                _rail_bar(edge == 0 ? 0 : _box_depth, grow, edge == 1, _rail_x_limit - 0.1, _rail_x_limit + L + 0.2);
             }
         }
     }
@@ -2676,7 +2729,8 @@ _lc_hex_d    = (hex_shank_af + 2 * hex_shank_clearance) / cos(30);
 _lc_hex_cr   = _lc_hex_d / 2;
 
 _lc_eff_hex_depth = min(hex_socket_depth, max(6, _case_len - 4.0));
-function _lc_slot_d(r) = min(lapping_slot_depth, max(0.4, r - _lc_hex_cr - 0.3));
+//function _lc_slot_d(r) = min(lapping_slot_depth, max(0.4, r - _lc_hex_cr - 0.3));
+function _lc_slot_d(r) = lapping_slot_depth;
 
 module _lc_kerf(z0, z1, r, angles) {
     d = _lc_slot_d(r);

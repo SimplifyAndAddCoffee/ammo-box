@@ -6,11 +6,25 @@ Cross-platform Python replacement for export-ammoboxes.ps1.
 Supports native OpenSCAD as well as Wine + OpenSCAD Nightly (with --backend Manifold)
 for ultra-fast multi-threaded rendering.
 
+Features:
+- Multi-combinational text configuration files (-config / --config) with block syntax.
+- Strict precedence: CLI flags > Config file settings > SCAD defaults.
+- Combinatorial Cartesian-product iteration over cartridges, arrangements, and custom parameters.
+- Nested directory structure organizing exports by cartridge, layout, and latch options.
+- Pure-Python 2-manifold STL validation and topology analysis.
+- 1080p 3D assembly preview rendering (--preview / preview=true) alongside .zip archives.
+- Standalone .zip archive packaging per configuration (--zip / zip=true).
+- Full config detail strings in archive and preview filenames.
+- Automatic tier discovery and multi-level folder routing for ideal ammo can fitment.
+- Unified single-archive packaging for ideal packing form boxes preserving layer folders inside.
+- Optional post-zip cleanup of uncompressed source folders (-delete-after-zip).
+- Smart skip detection checking both filesystem existence and .zip archive membership.
+
 Usage examples:
     ./export_ammoboxes.py -c "9x19mm" -a 10x10
-    ./export_ammoboxes.py -c "9x19mm" ".45 ACP" -a 8x10 10x12 -j 6
-    ./export_ammoboxes.py -c "5.56x45mm" -a 6x10 -p hex -D percent_cartridge_exposed=40 --strict
-    ./export_ammoboxes.py --preset "9mm Luger 100rd Hex (.50 Cal M2A1)"
+    ./export_ammoboxes.py -config export_config.example.txt
+    ./export_ammoboxes.py -config export_config.example.txt -shelltype "9x19mm"
+    ./export_ammoboxes.py --preset "9mm 30 Cal Ideal Pack" --config expconfig_latches.txt -overwrite -delete-after-zip
 """
 
 import os
@@ -20,48 +34,52 @@ import json
 import time
 import math
 import shutil
+import zipfile
+import struct
 import argparse
 import subprocess
 import concurrent.futures
 from pathlib import Path
+from collections import Counter
+from itertools import product
 
 # ============================================================
 #  Part Table Definitions
 # ============================================================
 
 ALL_PARTS = [
-    # Intuitive nomenclature (Item 1.a)
-    {"key": "lid_pip",                 "render": "lid_pip",                 "box_back": False, "lid_back": False},
-    {"key": "lid_with_backing",        "render": "lid_with_backing",        "box_back": False, "lid_back": True},
-    {"key": "lid_no_backing",          "render": "lid_no_backing",          "box_back": False, "lid_back": False},
-    {"key": "lid_labels",              "render": "lid_labels",              "box_back": False, "lid_back": False},
-    {"key": "lid_backing",             "render": "lid_backing",             "box_back": False, "lid_back": True},
-    {"key": "latches_multimaterial",   "render": "latches_multimaterial",   "box_back": False, "lid_back": False},
-    {"key": "latches_plated",          "render": "latches_plated",          "box_back": False, "lid_back": False},
-    {"key": "box_with_backing",        "render": "box_with_backing",        "box_back": True,  "lid_back": False},
-    {"key": "box_no_backing",          "render": "box_no_backing",          "box_back": False, "lid_back": False},
-    {"key": "box_labels",              "render": "box_labels",              "box_back": False, "lid_back": False},
-    {"key": "box_backing",             "render": "box_backing",             "box_back": True,  "lid_back": False},
-    {"key": "stacking_lip",            "render": "stacking_lip",            "box_back": False, "lid_back": False},
-    {"key": "tri_can_preview",         "render": "tri_can_preview",         "box_back": False, "lid_back": False},
-    {"key": "lapping_cartridge",       "render": "lapping_cartridge",       "box_back": False, "lid_back": False},
+    # Intuitive nomenclature
+    {"key": "lid_pip",                 "render": "lid_pip",                 "box_back": False, "lid_back": False, "requires_latch": True},
+    {"key": "lid_with_backing",        "render": "lid_with_backing",        "box_back": False, "lid_back": True,  "requires_latch": False},
+    {"key": "lid_no_backing",          "render": "lid_no_backing",          "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "lid_labels",              "render": "lid_labels",              "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "lid_backing",             "render": "lid_backing",             "box_back": False, "lid_back": True,  "requires_latch": False},
+    {"key": "latches_multimaterial",   "render": "latches_multimaterial",   "box_back": False, "lid_back": False, "requires_latch": True},
+    {"key": "latches_plated",          "render": "latches_plated",          "box_back": False, "lid_back": False, "requires_latch": True},
+    {"key": "box_with_backing",        "render": "box_with_backing",        "box_back": True,  "lid_back": False, "requires_latch": False},
+    {"key": "box_no_backing",          "render": "box_no_backing",          "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "box_labels",              "render": "box_labels",              "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "box_backing",             "render": "box_backing",             "box_back": True,  "lid_back": False, "requires_latch": False},
+    {"key": "stacking_lip",            "render": "stacking_lip",            "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "tri_can_preview",         "render": "tri_can_preview",         "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "lapping_cartridge",       "render": "lapping_cartridge",       "box_back": False, "lid_back": False, "requires_latch": False},
 
     # Legacy aliases (fully preserved for workflow compatibility)
-    {"key": "box",                     "render": "box",                     "box_back": False, "lid_back": False},
-    {"key": "box_backed",              "render": "box_backed",              "box_back": True,  "lid_back": False},
-    {"key": "box_body",                "render": "box",                     "box_back": False, "lid_back": False},
-    {"key": "lid",                     "render": "lid",                     "box_back": False, "lid_back": False},
-    {"key": "lid_backed",              "render": "lid_backed",              "box_back": False, "lid_back": True},
-    {"key": "lid_only",                "render": "lid_only",                "box_back": False, "lid_back": False},
-    {"key": "lid_only_backed",         "render": "lid_only_backed",         "box_back": False, "lid_back": True},
-    {"key": "lid_with_latches",        "render": "lid",                     "box_back": False, "lid_back": False},
-    {"key": "lid_without_latches",     "render": "lid_only",                "box_back": False, "lid_back": False},
-    {"key": "latches_only",            "render": "latches_only",            "box_back": False, "lid_back": False},
-    {"key": "latches_in_lid_position", "render": "latches_in_lid_position", "box_back": False, "lid_back": False},
-    {"key": "locking_latch",           "render": "latches_only",            "box_back": False, "lid_back": False},
-    {"key": "lip",                     "render": "lip",                     "box_back": False, "lid_back": False},
-    {"key": "plated_main",             "render": "plated_main",             "box_back": False, "lid_back": False},
-    {"key": "plated_all",              "render": "plated_all",              "box_back": False, "lid_back": False},
+    {"key": "box",                     "render": "box",                     "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "box_backed",              "render": "box_backed",              "box_back": True,  "lid_back": False, "requires_latch": False},
+    {"key": "box_body",                "render": "box",                     "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "lid",                     "render": "lid",                     "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "lid_backed",              "render": "lid_backed",              "box_back": False, "lid_back": True,  "requires_latch": False},
+    {"key": "lid_only",                "render": "lid_only",                "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "lid_only_backed",         "render": "lid_only_backed",         "box_back": False, "lid_back": True,  "requires_latch": False},
+    {"key": "lid_with_latches",        "render": "lid",                     "box_back": False, "lid_back": False, "requires_latch": True},
+    {"key": "lid_without_latches",     "render": "lid_only",                "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "latches_only",            "render": "latches_only",            "box_back": False, "lid_back": False, "requires_latch": True},
+    {"key": "latches_in_lid_position", "render": "latches_in_lid_position", "box_back": False, "lid_back": False, "requires_latch": True},
+    {"key": "locking_latch",           "render": "latches_only",            "box_back": False, "lid_back": False, "requires_latch": True},
+    {"key": "lip",                     "render": "lip",                     "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "plated_main",             "render": "plated_main",             "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "plated_all",              "render": "plated_all",              "box_back": False, "lid_back": False, "requires_latch": False},
 ]
 
 DEFAULT_PARTS = [
@@ -82,7 +100,7 @@ C_BOLD   = "\033[1m"
 
 def safe_name(text: str) -> str:
     """Sanitize string for file / directory names."""
-    s = re.sub(r"[^\w\.-]+", "_", text)
+    s = re.sub(r"[^\w\.-]+", "_", str(text))
     return re.sub(r"_+", "_", s).strip("_")
 
 
@@ -132,11 +150,254 @@ def scad_literal(val) -> str:
     return f'"{escaped}"'
 
 
+# ============================================================
+#  Config File Parser
+# ============================================================
+
+def parse_config_file(config_path: Path) -> dict:
+    """
+    Parse a human-readable text configuration file with support for blocks:
+        key = {
+            val1
+            val2
+        }
+    and scalars:
+        key = val
+
+    Supports comments (# and //).
+    """
+    config_path = Path(config_path)
+    if not config_path.is_file():
+        raise FileNotFoundError(f"Configuration file not found: {config_path}")
+
+    with open(config_path, "r", encoding="utf-8", errors="replace") as f:
+        text = f.read()
+
+    config = {
+        "cartridges": [],
+        "arrangements": [],
+        "output_parts": [],
+        "patterns": [],
+        "preview": None,
+        "zip": None,
+        "overwrite": None,
+        "delete_after_zip": None,
+        "combinations": {},  # List-valued custom parameters for combinatorial permutation
+        "scalars": {},       # Scalar custom parameters
+    }
+
+    lines = []
+    for raw_line in text.splitlines():
+        line = re.sub(r"(#|//).*$", "", raw_line).strip()
+        lines.append(line)
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not line:
+            i += 1
+            continue
+
+        # Match key = { ... } or key = { on this line
+        m_block_start = re.match(r"^([\w\.-]+)\s*=\s*\{(?:\s*(.*))?$", line)
+        if m_block_start:
+            raw_key = m_block_start.group(1).strip()
+            key = raw_key.lower()
+            rest = m_block_start.group(2) or ""
+            items = []
+
+            if "}" in rest:
+                inside = rest.split("}", 1)[0]
+                for it in re.split(r"[\s,]+", inside):
+                    if it.strip():
+                        items.append(it.strip())
+                i += 1
+            else:
+                if rest.strip():
+                    items.append(rest.strip())
+                i += 1
+                while i < len(lines):
+                    ln = lines[i]
+                    if "}" in ln:
+                        before = ln.split("}", 1)[0]
+                        for it in re.split(r"[\s,]+", before):
+                            if it.strip():
+                                items.append(it.strip())
+                        i += 1
+                        break
+                    else:
+                        if ln:
+                            if "," in ln:
+                                for it in ln.split(","):
+                                    if it.strip():
+                                        items.append(it.strip())
+                            else:
+                                items.append(ln)
+                        i += 1
+
+            # Map known keys
+            if key in ("shelltype", "cartridge", "cartridges", "shell", "selected_cartridge_name"):
+                config["cartridges"] = items
+            elif key in ("arrangement", "arrangements", "layout", "layouts"):
+                config["arrangements"] = items
+            elif key in ("output", "outputs", "parts", "only"):
+                config["output_parts"] = items
+            elif key in ("pattern", "packing", "packing_pattern"):
+                config["patterns"] = items
+            else:
+                # Custom parameter combination (e.g. locking_latch_enable = { true, false })
+                config["combinations"][raw_key] = items
+            continue
+
+        # Match scalar: key = val
+        m_scalar = re.match(r"^([\w\.-]+)\s*=\s*(.*)$", line)
+        if m_scalar:
+            raw_key = m_scalar.group(1).strip()
+            key = raw_key.lower()
+            val = m_scalar.group(2).strip()
+
+            val_parsed = val
+            if val.lower() == "true":
+                val_parsed = True
+            elif val.lower() == "false":
+                val_parsed = False
+
+            if key in ("preview", "preview_enable", "assembly_preview"):
+                config["preview"] = bool(val_parsed)
+            elif key in ("zip", "zip_enable", "create_zip"):
+                config["zip"] = bool(val_parsed)
+            elif key in ("overwrite", "force"):
+                config["overwrite"] = bool(val_parsed)
+            elif key in ("delete_after_zip", "delete_source_after_zip", "cleanup_zip", "delete_files_after_zip"):
+                config["delete_after_zip"] = bool(val_parsed)
+            elif key in ("shelltype", "cartridge", "cartridges", "shell", "selected_cartridge_name"):
+                config["cartridges"] = [val]
+            elif key in ("arrangement", "arrangements", "layout", "layouts"):
+                config["arrangements"] = [val]
+            elif key in ("output", "outputs", "parts", "only"):
+                config["output_parts"] = [val]
+            elif key in ("pattern", "packing", "packing_pattern"):
+                config["patterns"] = [val]
+            else:
+                config["scalars"][raw_key] = val_parsed
+            i += 1
+            continue
+
+        i += 1
+
+    return config
+
+
+# ============================================================
+#  Pure-Python STL Manifold Topology Validator
+# ============================================================
+
+def check_stl_manifold(stl_path: Path) -> dict:
+    """
+    Pure-Python 2-manifold topology validator for binary and ASCII STL files.
+    Calculates face count, boundary edges (open holes), non-manifold edges (>2 faces),
+    inverted winding edges, degenerate zero-area triangles, Euler characteristic, and genus.
+    """
+    stl_path = Path(stl_path)
+    if not stl_path.is_file() or stl_path.stat().st_size < 84:
+        return {"valid": False, "is_watertight": False, "error": "File too small or missing"}
+
+    file_size = stl_path.stat().st_size
+    triangles = []
+
+    try:
+        with open(stl_path, "rb") as f:
+            header = f.read(80)
+            num_tri_bytes = f.read(4)
+            num_triangles = struct.unpack("<I", num_tri_bytes)[0]
+            expected_size = 84 + num_triangles * 50
+            is_binary = (file_size == expected_size and not header.startswith(b"solid "))
+
+        if is_binary:
+            with open(stl_path, "rb") as f:
+                f.seek(84)
+                for _ in range(num_triangles):
+                    data = struct.unpack("<12fH", f.read(50))
+                    v0 = (data[3], data[4], data[5])
+                    v1 = (data[6], data[7], data[8])
+                    v2 = (data[9], data[10], data[11])
+                    triangles.append((v0, v1, v2))
+        else:
+            # ASCII STL
+            curr_tri = []
+            with open(stl_path, "r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    parts = line.strip().split()
+                    if len(parts) >= 4 and parts[0] == "vertex":
+                        curr_tri.append((float(parts[1]), float(parts[2]), float(parts[3])))
+                        if len(curr_tri) == 3:
+                            triangles.append(tuple(curr_tri))
+                            curr_tri = []
+
+        num_faces = len(triangles)
+        if num_faces == 0:
+            return {"valid": False, "is_watertight": False, "error": "No facets found"}
+
+        unique_verts = set()
+        undirected_edges = Counter()
+        directed_edges = Counter()
+        degenerate_count = 0
+
+        for v0, v1, v2 in triangles:
+            if v0 == v1 or v1 == v2 or v2 == v0:
+                degenerate_count += 1
+                continue
+            unique_verts.update([v0, v1, v2])
+            for a, b in [(v0, v1), (v1, v2), (v2, v0)]:
+                directed_edges[(a, b)] += 1
+                canonical = (a, b) if a < b else (b, a)
+                undirected_edges[canonical] += 1
+
+        boundary_edges = sum(1 for c in undirected_edges.values() if c == 1)
+        non_manifold_edges = sum(1 for c in undirected_edges.values() if c > 2)
+        inverted_edges = 0
+        for canonical, count in undirected_edges.items():
+            if count == 2:
+                a, b = canonical
+                if directed_edges[(a, b)] != 1 or directed_edges[(b, a)] != 1:
+                    inverted_edges += 1
+
+        v_count = len(unique_verts)
+        e_count = len(undirected_edges)
+        f_count = num_faces - degenerate_count
+        chi = v_count - e_count + f_count
+        genus = (2 - chi) // 2 if chi % 2 == 0 else (2 - chi) / 2
+
+        is_watertight = (
+            boundary_edges == 0 and
+            non_manifold_edges == 0 and
+            inverted_edges == 0 and
+            degenerate_count == 0
+        )
+
+        return {
+            "valid": True,
+            "is_watertight": is_watertight,
+            "triangles": num_faces,
+            "vertices": v_count,
+            "edges": e_count,
+            "boundary_edges": boundary_edges,
+            "non_manifold_edges": non_manifold_edges,
+            "inverted_edges": inverted_edges,
+            "degenerate_faces": degenerate_count,
+            "euler_chi": chi,
+            "genus": genus,
+        }
+    except Exception as ex:
+        return {"valid": False, "is_watertight": False, "error": str(ex)}
+
+
+# ============================================================
+#  OpenSCAD & Backend Detection
+# ============================================================
+
 def detect_openscad(explicit_bin: str = None) -> list:
-    """
-    Detect OpenSCAD command (handles Wine if necessary).
-    Returns command list prefix, e.g. ['openscad'] or ['wine', '/opt/.../openscad.com'].
-    """
+    """Detect OpenSCAD command (handles Wine if necessary)."""
     def _find_wine():
         for cand in [
             shutil.which("wine"),
@@ -175,7 +436,6 @@ def detect_openscad(explicit_bin: str = None) -> list:
         native = shutil.which("openscad")
         if native:
             return [native]
-
     else:
         # Windows
         win_candidates = [
@@ -205,7 +465,6 @@ def detect_backend(scad_cmd: list, mode: str) -> list:
     if mode == "none":
         return []
 
-    # Auto probe via --help
     try:
         env = os.environ.copy()
         env["WINEDEBUG"] = "-all"
@@ -272,12 +531,7 @@ def probe_ideal_tiers(
     scad_path: Path,
     base_defs: dict = None,
 ) -> list:
-    """
-    Query OpenSCAD for ideal trapezoidal tier breakdown.
-    Returns list of unique tier dicts:
-      [{'tier_idx': k, 'cols': c, 'rows': r, 'rounds': rds, 'layers': [0], 'layer_str': 'layer0'}, ...]
-    or None if ideal fill is not active / can is not trapezoidal.
-    """
+    """Query OpenSCAD for ideal trapezoidal tier breakdown."""
     import tempfile
     with tempfile.NamedTemporaryFile(suffix=".echo", delete=False) as tf:
         temp_echo = tf.name
@@ -364,10 +618,11 @@ def probe_ideal_tiers(
 # ============================================================
 
 def run_job(job: dict) -> dict:
-    """Execute a single OpenSCAD export job."""
+    """Execute a single OpenSCAD export job (STL mesh or PNG preview)."""
     cmd = job["cmd"]
     out_file = job["out"]
     log_file = job["log"]
+    is_preview = job.get("is_preview", False)
 
     os.makedirs(os.path.dirname(out_file), exist_ok=True)
     os.makedirs(os.path.dirname(log_file), exist_ok=True)
@@ -397,9 +652,10 @@ def run_job(job: dict) -> dict:
 
         size = os.path.getsize(out_file) if os.path.isfile(out_file) else 0
 
+        min_thresh = 500 if is_preview else 300
         if exit_code != 0:
             status = "FAILED"
-        elif size < 300:
+        elif size < min_thresh:
             status = "EMPTY"
         else:
             status = "OK"
@@ -429,6 +685,11 @@ def run_job(job: dict) -> dict:
             else:
                 tail_err = [ln.strip() for ln in proc.stderr.splitlines() if ln.strip()][-4:] or ["Unknown error"]
 
+        # Run manifold topology check on successfully exported STLs
+        manifold_res = None
+        if status == "OK" and not is_preview and job.get("check_manifold", True):
+            manifold_res = check_stl_manifold(Path(out_file))
+
         return {
             "job": job,
             "status": status,
@@ -437,6 +698,7 @@ def run_job(job: dict) -> dict:
             "seconds": round(elapsed, 2),
             "fit": fit,
             "tail_err": tail_err,
+            "manifold": manifold_res,
         }
 
     except subprocess.TimeoutExpired:
@@ -449,6 +711,7 @@ def run_job(job: dict) -> dict:
             "seconds": round(elapsed, 2),
             "fit": None,
             "tail_err": ["Process timed out after 600 seconds"],
+            "manifold": None,
         }
     except Exception as ex:
         elapsed = time.time() - start_t
@@ -460,6 +723,7 @@ def run_job(job: dict) -> dict:
             "seconds": round(elapsed, 2),
             "fit": None,
             "tail_err": [str(ex)],
+            "manifold": None,
         }
 
 
@@ -469,22 +733,48 @@ def run_job(job: dict) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Batch-exports printable parts of ammo_box.scad across cartridges, arrangements, and patterns."
+        description="Batch-exports printable parts of ammo_box.scad across cartridges, arrangements, patterns, and custom combinations."
+    )
+    # Config file support
+    parser.add_argument(
+        "-config", "--config", default=None,
+        help="Path to iterative export configuration text file (e.g. export_config.txt)."
     )
     parser.add_argument(
-        "-c", "--cartridge", "--shell-type",
-        nargs="+", dest="cartridges",
-        help="One or more cartridge chambering names matching cartridge_db.scad exactly (e.g. '9x19mm', '.45 ACP')."
+        "-c", "--cartridge", "--cartridges", "--shelltype", "-shelltype",
+        nargs="+", dest="cartridges", default=None,
+        help="One or more cartridge chamberings matching cartridge_db.scad exactly (e.g. '9x19mm', '.45 ACP'). Overrides config file."
     )
     parser.add_argument(
-        "-a", "--arrangement", "--layout",
-        nargs="+", dest="arrangements",
-        help="One or more ROWSxCOLS strings (e.g. 10x10, 8x14)."
+        "-a", "--arrangement", "--arrangements", "-arrangement", "--layout",
+        nargs="+", dest="arrangements", default=None,
+        help="One or more ROWSxCOLS strings (e.g. 10x7, 10x8). Overrides config file."
     )
     parser.add_argument(
         "-p", "--pattern",
-        choices=["hex", "square", "both"], default="both",
+        choices=["hex", "square", "both"], default=None,
         help="Packing pattern to generate (hex, square, or both). Default: both."
+    )
+    parser.add_argument(
+        "--output", "-output", "--only",
+        nargs="+", dest="output_parts", default=None,
+        help=f"Specific parts to export. Valid keys: {[p['key'] for p in ALL_PARTS]}."
+    )
+    parser.add_argument(
+        "--all-parts", action="store_true",
+        help="Export all possible parts including standalone latches, multi-material latches, and test bench."
+    )
+    parser.add_argument(
+        "--preview", "-preview", action="store_true", default=None,
+        help="Render a 1080p 3D assembly preview PNG image into each exported folder."
+    )
+    parser.add_argument(
+        "--no-preview", action="store_false", dest="preview",
+        help="Disable preview image generation."
+    )
+    parser.add_argument(
+        "--zip", "-zip", action="store_true", default=None,
+        help="Bundle each unique configuration folder into a standalone .zip archive."
     )
     parser.add_argument(
         "--preset", nargs="+",
@@ -523,14 +813,6 @@ def main():
         help="Extra OpenSCAD variable definitions in var=val format (e.g. -D layer_height=0.25)."
     )
     parser.add_argument(
-        "--only", nargs="+",
-        help=f"Only export specific parts. Valid keys: {[p['key'] for p in ALL_PARTS]}."
-    )
-    parser.add_argument(
-        "--all-parts", action="store_true",
-        help="Export all possible parts including standalone latches, multi-material latches, and test bench."
-    )
-    parser.add_argument(
         "--strict", action="store_true",
         help="Enable strict_checks=true in OpenSCAD (advisories become hard errors)."
     )
@@ -539,17 +821,29 @@ def main():
         help="Pass --hardwarnings to OpenSCAD so built-in warnings abort the render."
     )
     parser.add_argument(
-        "-f", "--force", action="store_true",
+        "-overwrite", "--overwrite", "-f", "--force", action="store_true", dest="overwrite",
         help="Overwrite files that already exist on disk."
+    )
+    parser.add_argument(
+        "-delete-after-zip", "--delete-after-zip", action="store_true", dest="delete_after_zip",
+        help="In zip mode, delete uncompressed output folder and STL files after verifying archive integrity."
     )
     parser.add_argument(
         "--dry-run", action="store_true",
         help="Print command lines without rendering."
     )
+    parser.add_argument(
+        "--check-manifold", action="store_true", default=True,
+        help="Perform pure-Python 2-manifold verification on exported STL files (default: enabled)."
+    )
+    parser.add_argument(
+        "--no-check-manifold", action="store_false", dest="check_manifold",
+        help="Disable STL manifold topology verification."
+    )
 
     args = parser.parse_args()
 
-    # Locate scad file
+    # Locate SCAD file
     scad_path = Path(args.scad).resolve()
     if not scad_path.is_file():
         print(f"{C_RED}Error: OpenSCAD model not found at {scad_path}{C_RESET}", file=sys.stderr)
@@ -568,11 +862,39 @@ def main():
     print(f"{C_BOLD}OpenSCAD command : {' '.join(scad_cmd)}{C_RESET}")
     print(f"{C_BOLD}Rendering engine : {backend_str}{C_RESET}")
 
-    # Determine parts to export
-    if args.only:
-        selected_part_keys = args.only
+    # Parse config file if provided
+    file_cfg = {}
+    if args.config:
+        try:
+            file_cfg = parse_config_file(Path(args.config))
+            print(f"{C_CYAN}Loaded config file: {args.config}{C_RESET}")
+        except Exception as err:
+            print(f"{C_RED}Error reading config file: {err}{C_RESET}", file=sys.stderr)
+            sys.exit(1)
+
+    # Resolve settings with CLI > Config > Default precedence
+    cartridges = args.cartridges if args.cartridges is not None else file_cfg.get("cartridges", [])
+    arrangements = args.arrangements if args.arrangements is not None else file_cfg.get("arrangements", [])
+
+    if args.pattern is not None:
+        patterns = ["hex", "square"] if args.pattern == "both" else [args.pattern]
+    elif file_cfg.get("patterns"):
+        patterns = []
+        for p in file_cfg["patterns"]:
+            if p == "both":
+                patterns.extend(["hex", "square"])
+            else:
+                patterns.append(p)
+    else:
+        patterns = ["hex", "square"]
+
+    # Output parts resolution
+    if args.output_parts is not None:
+        selected_part_keys = args.output_parts
     elif args.all_parts:
         selected_part_keys = [p["key"] for p in ALL_PARTS]
+    elif file_cfg.get("output_parts"):
+        selected_part_keys = file_cfg["output_parts"]
     else:
         selected_part_keys = DEFAULT_PARTS
 
@@ -584,15 +906,34 @@ def main():
         else:
             print(f"{C_YELLOW}Warning: Unknown part key '{k}', skipping.{C_RESET}")
 
-    # File extension
-    ext = "stl" if args.format in ["binstl", "asciistl", "stl"] else args.format
+    # Preview and Zip flags
+    do_preview = args.preview if args.preview is not None else file_cfg.get("preview", False)
+    do_zip = args.zip if args.zip is not None else file_cfg.get("zip", False)
 
-    # Parse extra defines
+    # Overwrite and Delete-After-Zip flags
+    is_overwrite = bool(args.overwrite or file_cfg.get("overwrite", False))
+    args.force = is_overwrite
+    do_delete_after_zip = bool(args.delete_after_zip or file_cfg.get("delete_after_zip", False))
+    if do_delete_after_zip:
+        do_zip = True
+
+    # Extra OpenSCAD parameter definitions (-D) and scalar config overrides
     extra_defines = {}
+    if file_cfg.get("scalars"):
+        extra_defines.update(file_cfg["scalars"])
     for d in args.define:
         if "=" in d:
             k, v = d.split("=", 1)
             extra_defines[k.strip()] = v.strip()
+
+    # Combinations (multi-valued parameters from config file, e.g. locking_latch_enable = { true, false })
+    custom_combinations = file_cfg.get("combinations", {})
+    combo_keys = list(custom_combinations.keys())
+    combo_values = [custom_combinations[k] for k in combo_keys]
+    combo_products = [dict(zip(combo_keys, v)) for v in product(*combo_values)] if combo_keys else [{}]
+
+    # Mesh file extension
+    ext = "stl" if args.format in ["binstl", "asciistl", "stl"] else args.format
 
     # Build targets
     targets = []
@@ -605,100 +946,123 @@ def main():
         with open(preset_file, "r", encoding="utf-8") as f:
             presets_data = json.load(f).get("parameterSets", {})
 
+        tier_probe_cache = {}
+
         for pname in args.preset:
             if pname not in presets_data:
                 print(f"{C_YELLOW}Warning: Preset '{pname}' not found in {preset_file}, skipping.{C_RESET}")
                 continue
             pset = presets_data[pname]
-            cart = pset.get("selected_cartridge_name", "9x19mm")
-            pat = pset.get("packing_pattern", "hex")
-            r = int(float(pset.get("box_rows", 10)))
-            c = int(float(pset.get("box_columns", 10)))
 
-            if is_ideal_pack(pset, extra_defines):
-                unique_tiers = probe_ideal_tiers(
-                    scad_cmd, backend_args, preset_file, pname, extra_defines, scad_path
-                )
-                if unique_tiers:
-                    print(f"{C_CYAN}Preset '{pname}' has ideal fill enabled: discovered {len(unique_tiers)} unique tier(s):{C_RESET}")
-                    for ut in unique_tiers:
-                        print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['cols']}x{ut['rows']} pockets ({ut['rows']}rx{ut['cols']}c, {ut['rounds']} rds/box)")
+            for combo in combo_products:
+                merged_defs = dict(extra_defines)
+                merged_defs.update(combo)
+
+                cart = merged_defs.get("selected_cartridge_name", pset.get("selected_cartridge_name", "9x19mm"))
+                pat = merged_defs.get("packing_pattern", pset.get("packing_pattern", "hex"))
+                r = int(float(merged_defs.get("box_rows", pset.get("box_rows", 10))))
+                c = int(float(merged_defs.get("box_columns", pset.get("box_columns", 10))))
+
+                if is_ideal_pack(pset, merged_defs):
+                    cache_key = (pname, cart, pat, r, c)
+                    if cache_key in tier_probe_cache:
+                        unique_tiers = tier_probe_cache[cache_key]
+                    else:
+                        unique_tiers = probe_ideal_tiers(
+                            scad_cmd, backend_args, preset_file, pname, merged_defs, scad_path
+                        )
+                        tier_probe_cache[cache_key] = unique_tiers
+                        if unique_tiers:
+                            print(f"{C_CYAN}Preset '{pname}' has ideal fill enabled: discovered {len(unique_tiers)} unique tier(s):{C_RESET}")
+                            for ut in unique_tiers:
+                                print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['cols']}x{ut['rows']} pockets ({ut['rows']}rx{ut['cols']}c, {ut['rounds']} rds/box)")
+
+                    if unique_tiers:
+                        for ut in unique_tiers:
+                            targets.append({
+                                "cartridge": cart,
+                                "pattern": pat,
+                                "rows": ut["rows"],
+                                "cols": ut["cols"],
+                                "tag": f"{ut['rows']}rx{ut['cols']}c",
+                                "preset_name": pname,
+                                "preset_defs": pset,
+                                "ideal_fill_tier": ut["tier_idx"],
+                                "base_rows": r,
+                                "base_cols": c,
+                                "is_ideal": True,
+                                "layer_str": ut["layer_str"],
+                                "layers": ut["layers"],
+                                "combo_defs": combo,
+                            })
+                        continue
+
+                targets.append({
+                    "cartridge": cart,
+                    "pattern": pat,
+                    "rows": r,
+                    "cols": c,
+                    "tag": f"{r}rx{c}c",
+                    "preset_name": pname,
+                    "preset_defs": pset,
+                    "combo_defs": combo,
+                })
+
+    elif cartridges and arrangements:
+        layouts = [parse_arrangement(a) for a in arrangements]
+
+        for cart in cartridges:
+            for pat in patterns:
+                for r, c, tag in layouts:
+                    for combo in combo_products:
+                        merged_defs = dict(extra_defines)
+                        merged_defs.update(combo)
+
+                        if is_ideal_pack({}, merged_defs):
+                            base_d = {
+                                "selected_cartridge_name": cart,
+                                "packing_pattern": pat,
+                                "box_rows": r,
+                                "box_columns": c,
+                            }
+                            base_d.update(merged_defs)
+                            unique_tiers = probe_ideal_tiers(
+                                scad_cmd, backend_args, None, None, merged_defs, scad_path, base_defs=base_d
+                            )
+                            if unique_tiers:
+                                print(f"{C_CYAN}Ideal fill enabled for {cart} {pat} {tag}: discovered {len(unique_tiers)} unique tier(s):{C_RESET}")
+                                for ut in unique_tiers:
+                                    print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['cols']}x{ut['rows']} pockets ({ut['rows']}rx{ut['cols']}c, {ut['rounds']} rds/box)")
+                                    targets.append({
+                                        "cartridge": cart,
+                                        "pattern": pat,
+                                        "rows": ut["rows"],
+                                        "cols": ut["cols"],
+                                        "tag": f"{ut['rows']}rx{ut['cols']}c",
+                                        "preset_name": None,
+                                        "preset_defs": {},
+                                        "ideal_fill_tier": ut["tier_idx"],
+                                        "base_rows": r,
+                                        "base_cols": c,
+                                        "is_ideal": True,
+                                        "layer_str": ut["layer_str"],
+                                        "layers": ut["layers"],
+                                        "combo_defs": combo,
+                                    })
+                                continue
+
                         targets.append({
                             "cartridge": cart,
                             "pattern": pat,
-                            "rows": ut["rows"],
-                            "cols": ut["cols"],
-                            "tag": f"{ut['rows']}rx{ut['cols']}c",
-                            "preset_name": pname,
-                            "preset_defs": pset,
-                            "ideal_fill_tier": ut["tier_idx"],
-                            "base_rows": r,
-                            "base_cols": c,
-                            "is_ideal": True,
-                            "layer_str": ut["layer_str"],
-                            "layers": ut["layers"],
+                            "rows": r,
+                            "cols": c,
+                            "tag": tag,
+                            "preset_name": None,
+                            "preset_defs": {},
+                            "combo_defs": combo,
                         })
-                    continue
-
-            targets.append({
-                "cartridge": cart,
-                "pattern": pat,
-                "rows": r,
-                "cols": c,
-                "tag": f"{r}rx{c}c",
-                "preset_name": pname,
-                "preset_defs": pset,
-            })
-
-    elif args.cartridges and args.arrangements:
-        patterns = ["hex", "square"] if args.pattern == "both" else [args.pattern]
-        layouts = [parse_arrangement(a) for a in args.arrangements]
-
-        for cart in args.cartridges:
-            for pat in patterns:
-                for r, c, tag in layouts:
-                    if is_ideal_pack({}, extra_defines):
-                        base_d = {
-                            "selected_cartridge_name": cart,
-                            "packing_pattern": pat,
-                            "box_rows": r,
-                            "box_columns": c,
-                        }
-                        unique_tiers = probe_ideal_tiers(
-                            scad_cmd, backend_args, None, None, extra_defines, scad_path, base_defs=base_d
-                        )
-                        if unique_tiers:
-                            print(f"{C_CYAN}Ideal fill enabled for {cart} {pat} {tag}: discovered {len(unique_tiers)} unique tier(s):{C_RESET}")
-                            for ut in unique_tiers:
-                                print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['cols']}x{ut['rows']} pockets ({ut['rows']}rx{ut['cols']}c, {ut['rounds']} rds/box)")
-                                targets.append({
-                                    "cartridge": cart,
-                                    "pattern": pat,
-                                    "rows": ut["rows"],
-                                    "cols": ut["cols"],
-                                    "tag": f"{ut['rows']}rx{ut['cols']}c",
-                                    "preset_name": None,
-                                    "preset_defs": {},
-                                    "ideal_fill_tier": ut["tier_idx"],
-                                    "base_rows": r,
-                                    "base_cols": c,
-                                    "is_ideal": True,
-                                    "layer_str": ut["layer_str"],
-                                    "layers": ut["layers"],
-                                })
-                            continue
-
-                    targets.append({
-                        "cartridge": cart,
-                        "pattern": pat,
-                        "rows": r,
-                        "cols": c,
-                        "tag": tag,
-                        "preset_name": None,
-                        "preset_defs": {},
-                    })
     else:
-        print(f"{C_RED}Error: Must provide either --cartridge and --arrangement, or --preset.{C_RESET}", file=sys.stderr)
+        print(f"{C_RED}Error: Must provide cartridges and arrangements (via CLI or config file), or --preset.{C_RESET}", file=sys.stderr)
         parser.print_help()
         sys.exit(1)
 
@@ -706,44 +1070,163 @@ def main():
     out_root = Path(args.output_dir).resolve()
     log_dir = out_root / "_logs"
     job_list = []
+    packages = {}  # Map: pkg_key -> { "type": "ideal"|"standard", "folder": Path, "zip_path": Path, "config_stem": str }
+    unique_folders = set()
 
     for tgt in targets:
         cart_safe = safe_name(tgt["cartridge"])
         is_ideal = tgt.get("is_ideal", False)
+        combo_defs = tgt.get("combo_defs", {})
 
+        # Determine subfolder for custom combinations
+        has_latch = True
+        subfolder_parts = []
+        if "locking_latch_enable" in combo_defs:
+            l_val = combo_defs["locking_latch_enable"]
+            has_latch = str(l_val).strip().lower() in ("true", "1")
+            subfolder_parts.append("with_latches" if has_latch else "no_latches")
+        elif "locking_latch_enable" in extra_defines:
+            l_val = extra_defines["locking_latch_enable"]
+            has_latch = str(l_val).strip().lower() in ("true", "1")
+            subfolder_parts.append("with_latches" if has_latch else "no_latches")
+        elif "locking_latch_enable" in tgt.get("preset_defs", {}):
+            l_val = tgt["preset_defs"]["locking_latch_enable"]
+            has_latch = str(l_val).strip().lower() in ("true", "1")
+
+        for ck, cv in combo_defs.items():
+            if ck != "locking_latch_enable":
+                subfolder_parts.append(f"{safe_name(ck)}_{safe_name(cv)}")
+
+        combo_subfolder = "_".join(subfolder_parts) if subfolder_parts else None
+
+        # Determine directory structure and packaging
         if is_ideal:
             pack_slug = safe_name(tgt["preset_name"]) if tgt.get("preset_name") else f"{tgt['pattern']}_{tgt['base_rows']}rx{tgt['base_cols']}c"
             pack_folder = pack_slug if pack_slug.lower().startswith("ideal_") else f"ideal_pack_{pack_slug}"
             layer_sub = f"{tgt['layer_str']}_{tgt['tag']}"
-            stem = f"{cart_safe}_{tgt['pattern']}_{tgt['layer_str']}_{tgt['tag']}"
-            sub_dir = out_root / cart_safe / pack_folder / layer_sub
+            stem_prefix = f"{cart_safe}_{tgt['pattern']}_{tgt['layer_str']}_{tgt['tag']}"
+
+            # Directory split for latches/combinations is moved outside the ideal pack folder
+            if combo_subfolder:
+                ideal_pack_root = out_root / cart_safe / combo_subfolder / pack_folder
+            else:
+                ideal_pack_root = out_root / cart_safe / pack_folder
+
+            sub_dir = ideal_pack_root / layer_sub
+
+            # Full string of config details for ideal pack archive and previews
+            config_stem = f"{cart_safe}_{tgt['pattern']}_{pack_folder}"
+            if combo_subfolder:
+                config_stem += f"_{combo_subfolder}"
+
+            zip_path = ideal_pack_root.parent / f"{config_stem}.zip"
+            preview_file = ideal_pack_root.parent / f"{config_stem}_{tgt['layer_str']}_{tgt['tag']}.png"
+            preview_job_name = f"{config_stem}_{tgt['layer_str']}_{tgt['tag']}_preview"
+            rel_zip_name = f"{layer_sub}/{stem_prefix}"
+
+            pkg_key = ("ideal", str(ideal_pack_root))
+            if pkg_key not in packages:
+                packages[pkg_key] = {
+                    "type": "ideal",
+                    "folder": ideal_pack_root,
+                    "zip_path": zip_path,
+                    "config_stem": config_stem,
+                }
         else:
-            stem = f"{cart_safe}_{tgt['pattern']}_{tgt['tag']}"
-            sub_dir = out_root / cart_safe / f"{tgt['pattern']}_{tgt['tag']}"
+            stem_prefix = f"{cart_safe}_{tgt['pattern']}_{tgt['tag']}"
+            base_dir = out_root / cart_safe / f"{tgt['pattern']}_{tgt['tag']}"
+            sub_dir = base_dir / combo_subfolder if combo_subfolder else base_dir
 
-        for p in part_table:
-            out_file = sub_dir / f"{stem}_{p['key']}.{ext}"
-            log_file = log_dir / f"{stem}_{p['key']}.log"
+            # Full string of config details for standard box archive and previews
+            config_stem = f"{cart_safe}_{tgt['pattern']}_{tgt['tag']}"
+            if combo_subfolder:
+                config_stem += f"_{combo_subfolder}"
 
-            # Assemble OpenSCAD -D variables
-            defs = {}
-            if tgt["preset_defs"]:
-                defs.update(tgt["preset_defs"])
-            defs.update({
-                "render_part": p["render"],
-                "selected_cartridge_name": tgt["cartridge"],
-                "packing_pattern": tgt["pattern"],
-                "box_rows": tgt.get("base_rows", tgt["rows"]),
-                "box_columns": tgt.get("base_cols", tgt["cols"]),
-                "text_backing_box": p["box_back"],
-                "text_backing_lid": p["lid_back"],
-                "strict_checks": args.strict,
+            zip_path = sub_dir.parent / f"{config_stem}.zip"
+            preview_file = sub_dir.parent / f"{config_stem}.png"
+            preview_job_name = f"{config_stem}_preview"
+            rel_zip_name = stem_prefix
+
+            pkg_key = ("standard", str(sub_dir))
+            if pkg_key not in packages:
+                packages[pkg_key] = {
+                    "type": "standard",
+                    "folder": sub_dir,
+                    "zip_path": zip_path,
+                    "config_stem": config_stem,
+                }
+
+        unique_folders.add(sub_dir)
+
+        # Base SCAD definitions for this target
+        base_defs = {}
+        if tgt["preset_defs"]:
+            base_defs.update(tgt["preset_defs"])
+        base_defs.update({
+            "selected_cartridge_name": tgt["cartridge"],
+            "packing_pattern": tgt["pattern"],
+            "box_rows": tgt.get("base_rows", tgt["rows"]),
+            "box_columns": tgt.get("base_cols", tgt["cols"]),
+            "strict_checks": args.strict,
+        })
+        if "ideal_fill_tier" in tgt:
+            base_defs["ideal_fill_tier"] = tgt["ideal_fill_tier"]
+        base_defs.update(extra_defines)
+        base_defs.update(combo_defs)
+
+        # Queue 3D Preview PNG Render job if requested
+        # Preview PNG is placed in parent directory to sit alongside the .zip archive
+        if do_preview:
+            preview_log = log_dir / f"{preview_job_name}.log"
+            p_cmd = list(scad_cmd)
+            p_cmd.extend(backend_args)
+            p_cmd.extend(["--imgsize=1920,1080", "--colorscheme=Cornfield"])
+            preview_defs = dict(base_defs)
+            preview_defs["render_part"] = "assembly_preview"
+            for k, v in preview_defs.items():
+                p_cmd.extend(["-D", f"{k}={scad_literal(v)}"])
+            p_cmd.extend(["-o", str(preview_file), str(scad_path)])
+
+            job_list.append({
+                "name": preview_job_name,
+                "cartridge": tgt["cartridge"],
+                "pattern": tgt["pattern"],
+                "layout": f"{tgt['layer_str']}_{tgt['tag']}" if is_ideal else tgt["tag"],
+                "part": "preview_png",
+                "rounds": tgt["rows"] * tgt["cols"],
+                "out": str(preview_file),
+                "log": str(preview_log),
+                "cmd": p_cmd,
+                "is_preview": True,
+                "check_manifold": False,
+                "zip_path": None,
             })
-            if "ideal_fill_tier" in tgt:
-                defs["ideal_fill_tier"] = tgt["ideal_fill_tier"]
-            defs.update(extra_defines)
 
-            # Build command list
+        # Queue mesh part export jobs
+        for p in part_table:
+            # If latches are disabled, substitute lid_pip -> lid_no_backing and skip latches
+            eff_part = p
+            if not has_latch:
+                if p.get("requires_latch", False):
+                    if p["key"] == "lid_pip":
+                        if "lid_no_backing" in [x["key"] for x in part_table]:
+                            continue
+                        eff_part = part_map.get("lid_no_backing", p)
+                    else:
+                        continue
+
+            out_file = sub_dir / f"{stem_prefix}_{eff_part['key']}.{ext}"
+            log_file = log_dir / f"{stem_prefix}_{eff_part['key']}.log"
+            if combo_subfolder:
+                log_file = log_dir / f"{stem_prefix}_{safe_name(combo_subfolder)}_{eff_part['key']}.log"
+
+            defs = dict(base_defs)
+            defs.update({
+                "render_part": eff_part["render"],
+                "text_backing_box": eff_part["box_back"],
+                "text_backing_lid": eff_part["lid_back"],
+            })
+
             cmd = list(scad_cmd)
             cmd.extend(backend_args)
             if args.hardwarnings:
@@ -755,20 +1238,27 @@ def main():
 
             cmd.extend(["-o", str(out_file), str(scad_path)])
 
+            part_zip_name = f"{layer_sub}/{out_file.name}" if is_ideal else out_file.name
+
             job_list.append({
-                "name": f"{stem}_{p['key']}",
+                "name": f"{stem_prefix}_{eff_part['key']}",
                 "cartridge": tgt["cartridge"],
                 "pattern": tgt["pattern"],
                 "layout": f"{tgt['layer_str']}_{tgt['tag']}" if is_ideal else tgt["tag"],
-                "part": p["key"],
+                "part": eff_part["key"],
                 "rounds": tgt["rows"] * tgt["cols"],
                 "out": str(out_file),
                 "log": str(log_file),
                 "cmd": cmd,
+                "is_preview": False,
+                "check_manifold": args.check_manifold,
+                "zip_path": zip_path,
+                "arcname_in_zip": part_zip_name,
             })
 
     total_jobs = len(job_list)
-    print(f"\nPlanned : {total_jobs} export(s) across {len(targets)} configuration(s) and {len(part_table)} part(s).")
+    pkg_count = len(packages)
+    print(f"\nPlanned : {total_jobs} job(s) across {len(targets)} target tier(s) and {pkg_count} package(s).")
     print(f"Output  : {out_root}\n")
 
     if args.dry_run:
@@ -781,10 +1271,29 @@ def main():
     pending_jobs = []
 
     for j in job_list:
-        if os.path.isfile(j["out"]) and not args.force:
+        already_done = False
+        skip_reason = "(exists)"
+        size = 0
+
+        if os.path.isfile(j["out"]):
             size = os.path.getsize(j["out"])
+            if not is_overwrite:
+                already_done = True
+        elif not is_overwrite and do_zip and j.get("zip_path") and j["zip_path"].is_file():
+            try:
+                with zipfile.ZipFile(j["zip_path"], "r") as zf:
+                    target_filename = j.get("arcname_in_zip") or Path(j["out"]).name
+                    if target_filename in zf.namelist():
+                        zinfo = zf.getinfo(target_filename)
+                        size = zinfo.file_size
+                        already_done = True
+                        skip_reason = f"(archived in {j['zip_path'].name})"
+            except Exception:
+                pass
+
+        if already_done:
             idx = len(results) + 1
-            print(f"[{idx:4d}/{total_jobs}] {C_CYAN}SKIP   {C_RESET} {size:9,d} B  {j['name']} (exists)")
+            print(f"[{idx:4d}/{total_jobs}] {C_CYAN}SKIP   {C_RESET} {size:9,d} B  {j['name']} {skip_reason}")
             results.append({
                 "name": j["name"],
                 "cartridge": j["cartridge"],
@@ -798,6 +1307,7 @@ def main():
                 "seconds": 0.0,
                 "file": j["out"],
                 "fit": None,
+                "manifold": None,
             })
         else:
             pending_jobs.append(j)
@@ -813,7 +1323,12 @@ def main():
                 idx = len(results) + 1
 
                 color = C_GREEN if res["status"] == "OK" else (C_YELLOW if res["status"] == "EMPTY" else C_RED)
-                print(f"[{idx:4d}/{total_jobs}] {color}{res['status']:<7}{C_RESET} {res['size']:9,d} B  {j['name']} ({res['seconds']}s)")
+                m_info = ""
+                if res.get("manifold") and res["manifold"].get("valid"):
+                    mf = res["manifold"]
+                    m_info = f" {C_GRAY}[2-manifold: {mf['triangles']:,} tris]{C_RESET}" if mf["is_watertight"] else f" {C_YELLOW}[holes:{mf['boundary_edges']}, non-manifold:{mf['non_manifold_edges']}]{C_RESET}"
+
+                print(f"[{idx:4d}/{total_jobs}] {color}{res['status']:<7}{C_RESET} {res['size']:9,d} B  {j['name']} ({res['seconds']}s){m_info}")
 
                 if res["status"] == "EMPTY":
                     print(f"           {C_YELLOW}-> No geometry. Check backing parameters or rail clearance.{C_RESET}")
@@ -834,6 +1349,7 @@ def main():
                     "seconds": res["seconds"],
                     "file": j["out"],
                     "fit": res["fit"],
+                    "manifold": res.get("manifold"),
                 })
 
     total_wall = time.time() - start_wall
@@ -841,22 +1357,80 @@ def main():
     # Write CSV manifest
     manifest_path = out_root / "manifest.csv"
     with open(manifest_path, "w", encoding="utf-8") as f:
-        f.write("Name,Cartridge,Pattern,Layout,Part,Rounds,Status,ExitCode,Bytes,Seconds,File,Fit\n")
+        f.write("Name,Cartridge,Pattern,Layout,Part,Rounds,Status,ExitCode,Bytes,Seconds,File,Fit,Watertight,Triangles\n")
         for r in sorted(results, key=lambda x: (x["cartridge"], x["pattern"], x["layout"], x["part"])):
             fit_str = f'"{r["fit"]}"' if r["fit"] else ""
+            wt_str = ""
+            tri_str = ""
+            if r.get("manifold") and r["manifold"].get("valid"):
+                wt_str = "true" if r["manifold"]["is_watertight"] else "false"
+                tri_str = str(r["manifold"]["triangles"])
             f.write(f'"{r["name"]}","{r["cartridge"]}","{r["pattern"]}","{r["layout"]}","{r["part"]}",{r["rounds"]},'
-                    f'"{r["status"]}",{r["exit_code"]},{r["bytes"]},{r["seconds"]},"{r["file"]}",{fit_str}\n')
+                    f'"{r["status"]}",{r["exit_code"]},{r["bytes"]},{r["seconds"]},"{r["file"]}",{fit_str},{wt_str},{tri_str}\n')
+
+    # Bundle each unique configuration into a .zip archive if requested
+    if do_zip:
+        print(f"\n{C_BOLD}Creating .zip packages for exported configurations...{C_RESET}")
+        for pkg_key, pkg in sorted(packages.items(), key=lambda x: str(x[1]["zip_path"])):
+            folder = pkg["folder"]
+            zip_path = pkg["zip_path"]
+            pkg_type = pkg["type"]
+
+            if not folder.is_dir():
+                continue
+
+            if pkg_type == "ideal":
+                # Ideal pack: recursively archive all layer parts, preserving folder structure
+                items_to_zip = [
+                    p for p in sorted(folder.rglob("*"))
+                    if p.is_file() and p.suffix not in [".zip", ".png"]
+                ]
+                if not items_to_zip:
+                    continue
+                with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for item in items_to_zip:
+                        arcname = str(item.relative_to(folder))
+                        zf.write(item, arcname=arcname)
+            else:
+                # Standard box: archive all parts flat in package
+                items_to_zip = [
+                    item for item in sorted(folder.glob("*"))
+                    if item.is_file() and item.suffix not in [".zip", ".png"]
+                ]
+                if not items_to_zip:
+                    continue
+                with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for item in items_to_zip:
+                        zf.write(item, arcname=item.name)
+
+            zip_size = zip_path.stat().st_size
+            print(f"  {C_GREEN}ZIP{C_RESET} {zip_size:9,d} B  {zip_path.relative_to(out_root)}")
+
+            if do_delete_after_zip:
+                try:
+                    # Verify zip integrity before deleting source files
+                    with zipfile.ZipFile(zip_path, "r") as test_zf:
+                        bad_file = test_zf.testzip()
+                        if bad_file is not None:
+                            print(f"  {C_RED}ERROR{C_RESET} Archive corruption detected in {bad_file}; retaining {folder.name}/", file=sys.stderr)
+                            continue
+
+                    if folder != out_root and folder != folder.parent and folder.is_dir():
+                        shutil.rmtree(folder)
+                        print(f"  {C_CYAN}DEL{C_RESET} Cleaned source folder: {folder.relative_to(out_root)}")
+                except Exception as del_err:
+                    print(f"  {C_YELLOW}Warning: Could not remove source folder {folder}: {del_err}{C_RESET}", file=sys.stderr)
 
     ok_cnt = sum(1 for r in results if r["status"] == "OK")
     empty_cnt = sum(1 for r in results if r["status"] == "EMPTY")
     fail_cnt = sum(1 for r in results if r["status"] in ["FAILED", "TIMEOUT"])
     skip_cnt = sum(1 for r in results if r["status"] == "SKIPPED")
 
-    print("\n" + "═" * 56)
+    print("\n" + "═" * 60)
     print(f"  OK: {ok_cnt}   Empty: {empty_cnt}   Failed: {fail_cnt}   Skipped: {skip_cnt}   in {total_wall:.1f}s")
     print(f"  Manifest : {manifest_path}")
     print(f"  Logs     : {log_dir}")
-    print("═" * 56)
+    print("═" * 60)
 
     if fail_cnt > 0:
         sys.exit(1)

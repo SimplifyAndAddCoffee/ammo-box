@@ -1,78 +1,136 @@
 <#
 .SYNOPSIS
-    Batch-exports every printable part of ammo_box.scad across a set of
-    cartridges, row x column arrangements, and packing patterns.
+    Batch-exports printable parts and 3D preview assemblies for ammo_box.scad
+    across a matrix of cartridges, arrangements, packing patterns, and latch options.
 
 .DESCRIPTION
-    For each (cartridge x arrangement x pattern) combination the script emits
-    thirteen printable STLs by default:
+    PowerShell batch export engine with complete feature parity to export_ammoboxes.py.
+    Supports native Windows OpenSCAD as well as Wine-bridged execution on Linux/macOS.
 
-      box_no_backing        box body without plaque cavity
-      box_with_backing      box body with plaque cavity (text_backing_box = true)
-      box_labels            side text & caliber embossing positives
-      box_backing           side plaque positive insert (text_backing_box = true)
-      lid_pip               lid with captive print-in-place latches
-      lid_no_backing        lid body without plaque cavity
-      lid_with_backing      lid body with plaque cavity (text_backing_lid = true)
-      lid_labels            lid top text positive
-      lid_backing           lid plaque positive insert (text_backing_lid = true)
-      latches_plated        locking latches arranged flat for standalone printing
-      latches_multimaterial locking latches in lid position for multimaterial printing
-      stacking_lip          interlocking rim insert
-      lapping_cartridge     cartridge-shaped sanding / bore honing tool
+    Features:
+    - Multi-combinational text configuration files (-Config) with block syntax.
+    - Strict precedence hierarchy: CLI parameters > Config file settings > SCAD defaults.
+    - Cartesian-product combinatorial iteration across cartridges, arrangements, and custom parameters.
+    - Full configuration strings reflected in .zip archive and .png preview filenames.
+    - Unified single-archive packaging for ideal ammo can fitment packs, preserving layer subfolders.
+    - 1080p 3D assembly preview rendering (-Preview) placed outside archives in the parent directory.
+    - Standalone .zip archive packaging (-Zip) per configuration.
+    - Optional cleanup of uncompressed source folders (-DeleteAfterZip) after archive verification.
+    - Smart skip detection checking both filesystem existence and .zip archive contents.
+    - Throttled background process pooling with asynchronous pipe drainage to prevent deadlocks.
 
 .PARAMETER ShellType
-    One or more cartridge names, matching name[0] in cartridge_db.scad
-    exactly. Quote anything containing spaces or an ampersand.
+    One or more cartridge names, matching name[0] in cartridge_db.scad exactly.
+    Aliases: -Cartridge, -cartridges, -shelltype, -shell-type.
 
 .PARAMETER Arrangement
-    One or more ROWSxCOLS strings, e.g. 10x10, 8x12. ROWS maps to box_rows
-    (pockets along Y), COLS to box_columns (pockets along X). Accepts x, X
-    or * as the separator.
+    One or more ROWSxCOLS strings, e.g. 10x10, 8x12. Accepts x, X or * as separator.
+    Aliases: -Layout, -RowsByCols, -arrangement, -layouts.
 
 .PARAMETER Preset
-    One or more preset names from ammo_box.json to export. When passed,
-    -ShellType and -Arrangement are optional.
+    One or more preset names from ammo_box.json to export.
+    Aliases: -p, -presets.
 
 .PARAMETER PresetFile
     Path to the JSON presets library file. Defaults to .\ammo_box.json.
 
 .PARAMETER Pattern
-    hex, square, or both. Defaults to both.
+    Packing pattern: hex, square, or both. Defaults to both.
+    Alias: -patterns.
+
+.PARAMETER Config
+    Path to multi-combinational batch export configuration text file (e.g. export_config.txt).
+    Aliases: -ConfigFile, -c.
+
+.PARAMETER ScadFile
+    Path to OpenSCAD script. Defaults to .\ammo_box.scad.
+
+.PARAMETER OutputDir
+    Root directory for exported meshes, archives, and logs. Defaults to .\stl.
+    Aliases: -Output, -o.
+
+.PARAMETER OpenScadPath
+    Path to openscad executable (GUI .exe or console .com).
+
+.PARAMETER Format
+    Export mesh format (stl, binstl, asciistl, 3mf, off, amf). Defaults to binstl.
+
+.PARAMETER Backend
+    Rendering backend: auto, backend, enable, none. Defaults to auto (probes for Manifold).
+
+.PARAMETER Jobs
+    Number of concurrent export worker processes (1 to 64). Defaults to 4.
+    Alias: -j.
+
+.PARAMETER Define
+    Hashtable of extra OpenSCAD variable overrides (-D var=val).
+    Alias: -D.
+
+.PARAMETER Only
+    Array of specific part keys to export.
+    Aliases: -output, -parts.
+
+.PARAMETER AllParts
+    Export all 17 distinct part types including diagnostic previews and standalone latches.
+
+.PARAMETER Preview
+    Render 1080p 3D assembly preview image (<config_stem>.png) placed outside the archive.
+
+.PARAMETER Zip
+    Bundle each exported configuration into a standalone .zip archive.
+
+.PARAMETER Strict
+    Enable strict assertion checks in OpenSCAD (strict_checks = true).
+
+.PARAMETER HardWarnings
+    Pass --hardwarnings to OpenSCAD so built-in warnings abort the render.
+
+.PARAMETER Force
+    Overwrite files that already exist on disk instead of skipping them.
+    Aliases: -Overwrite, -f.
+
+.PARAMETER DeleteAfterZip
+    In zip mode, delete uncompressed output folder and STL files after verifying archive integrity.
+    Leaves only <config_stem>.zip and <config_stem>*.png preview files.
+    Alias: -delete_after_zip.
+
+.PARAMETER DryRun
+    Print generated OpenSCAD command lines without running renders.
 
 .EXAMPLE
-    .\export-ammoboxes.ps1 -ShellType "9x19mm" -Arrangement 10x10
+    .\export-ammoboxes.ps1 -ShellType "9x19mm" -Arrangement 10x7 -Pattern hex
 
 .EXAMPLE
-    .\export-ammoboxes.ps1 -ShellType "9x19mm",".45 ACP" -Arrangement 8x10,10x12,12x12 -Jobs 6
+    .\export-ammoboxes.ps1 -Config export_config.example.txt -ShellType "9x19mm"
 
 .EXAMPLE
-    .\export-ammoboxes.ps1 -Preset "9mm Luger 50rd Hex (.50 Cal M2A1)"
-
-.EXAMPLE
-    .\export-ammoboxes.ps1 -ShellType "5.56x45mm" -Arrangement 6x10 -Pattern hex -Define @{ percent_cartridge_exposed = 40 } -Strict
+    .\export-ammoboxes.ps1 -Preset "9mm 30 cal ideal pack" -Config expconfig_latches.txt -Force -DeleteAfterZip
 #>
 
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [Alias('Cartridge')]
+    [Alias('Cartridge', 'cartridges', 'shelltype', 'shell-type')]
     [string[]] $ShellType,
 
     [Parameter(Position = 1)]
-    [Alias('Layout', 'RowsByCols')]
+    [Alias('Layout', 'RowsByCols', 'arrangement', 'layouts')]
     [string[]] $Arrangement,
 
-    [Alias('p')]
+    [Alias('p', 'presets')]
     [string[]] $Preset,
 
     [string] $PresetFile = '.\ammo_box.json',
 
-    [ValidateSet('hex', 'square', 'both')]
-    [string] $Pattern = 'both',
+    [Alias('patterns')]
+    [string] $Pattern,
+
+    [Alias('c', 'ConfigFile')]
+    [string] $Config,
 
     [string] $ScadFile = '.\ammo_box.scad',
 
+    [Alias('o', 'Output')]
     [string] $OutputDir = '.\stl',
 
     [string] $OpenScadPath = 'C:\Program Files\OpenSCAD (Nightly)\openscad.exe',
@@ -80,35 +138,35 @@ param(
     [ValidateSet('stl', 'binstl', 'asciistl', '3mf', 'off', 'amf')]
     [string] $Format = 'binstl',
 
-    # auto probes --help; the others force a choice when the probe misreads
     [ValidateSet('auto', 'backend', 'enable', 'none')]
     [string] $Backend = 'auto',
 
+    [Alias('j')]
     [ValidateRange(1, 64)]
     [int] $Jobs = 4,
 
-    # Extra -D pairs applied to every render, e.g. @{ layer_height = 0.25 }
+    [Alias('D')]
     [hashtable] $Define = @{},
 
-    # Only emit these part keys. Default: standard printable parts
-    [ValidateSet('lid_pip','lid_with_backing','lid_no_backing','lid_labels','lid_backing',
-                 'latches_multimaterial','latches_plated',
-                 'box_with_backing','box_no_backing','box_labels','box_backing',
-                 'stacking_lip','tri_can_preview','lapping_cartridge',
-                 'box','box_backed','lid','lid_backed','lid_only','lid_only_backed',
-                 'latches_only','latches_in_lid_position','lip','plated_main','plated_all')]
+    [Alias('output', 'parts')]
     [string[]] $Only,
 
-    # strict_checks = true: every advisory warning becomes a hard error
+    [switch] $AllParts,
+
+    [switch] $Preview,
+
+    [switch] $Zip,
+
     [switch] $Strict,
 
-    # Also pass --hardwarnings, so OpenSCAD's own warnings abort the render
     [switch] $HardWarnings,
 
-    # Re-export files that already exist
+    [Alias('Overwrite', 'f')]
     [switch] $Force,
 
-    # Print the command lines and exit without rendering
+    [Alias('delete_after_zip')]
+    [switch] $DeleteAfterZip,
+
     [switch] $DryRun
 )
 
@@ -116,14 +174,11 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 # ============================================================
-#  Helpers
+#  Helper Functions
 # ============================================================
 
 # Windows CommandLineToArgvW quoting. Wrap the token, escape embedded
-# quotes as \" , and double any backslash run that butts against a quote.
-# Doing this by hand and handing the launcher ONE pre-escaped string
-# sidesteps the difference between PS 5.1 legacy argument passing and
-# 7.3+ Standard.
+# quotes as \", and double any backslash run that butts against a quote.
 function ConvertTo-WinArg {
     param([string] $Token)
     if ($Token -notmatch '[\s"]') { return $Token }
@@ -143,7 +198,7 @@ function ConvertTo-WinArg {
     return $sb.ToString()
 }
 
-# Render a PowerShell value as an OpenSCAD literal.
+# Render a PowerShell value as an OpenSCAD literal string.
 function ConvertTo-ScadLiteral {
     param($Value)
     if ($null -eq $Value)      { return 'undef' }
@@ -177,18 +232,216 @@ function Get-SafeName {
     return ($s -replace '_+', '_').Trim('_')
 }
 
+function Format-LayerStr {
+    param([int[]] $Levels)
+    if (-not $Levels -or $Levels.Count -eq 0) { return 'layer0' }
+    if ($Levels.Count -eq 1) { return "layer$($Levels[0])" }
+    $first = $Levels[0]
+    $last = $Levels[-1]
+    $isContiguous = $true
+    for ($i = 0; $i -lt $Levels.Count; $i++) {
+        if ($Levels[$i] -ne ($first + $i)) { $isContiguous = $false; break }
+    }
+    if ($isContiguous) {
+        return "layers$first-$last"
+    } else {
+        return "layers" + ($Levels -join '_')
+    }
+}
+
+function Test-IdealPack {
+    param($PsetObj, $ExtraDefs)
+    $val = $null
+    if ($ExtraDefs -and $ExtraDefs.ContainsKey('container_ideal_fill_enable')) {
+        $val = $ExtraDefs['container_ideal_fill_enable']
+    } elseif ($PsetObj -and $PsetObj.PSObject.Properties['container_ideal_fill_enable']) {
+        $val = $PsetObj.container_ideal_fill_enable
+    }
+    if ($null -eq $val) { return $false }
+    if ($val -is [bool]) { return $val }
+    return ([string]$val).Trim().ToLower() -in @('true', '1')
+}
+
 # ============================================================
-#  Validate environment
+#  Config File Parser & Cartesian Product Engine
+# ============================================================
+
+function Parse-ConfigFile {
+    param([string] $FilePath)
+
+    $rawLines = Get-Content -LiteralPath $FilePath -Encoding UTF8 -ErrorAction Stop
+    $lines = @()
+    foreach ($ln in $rawLines) {
+        $clean = $ln.Trim()
+        if ($clean.StartsWith('#') -or $clean.StartsWith('//')) { continue }
+        $inlineHash = $clean.IndexOf('#')
+        if ($inlineHash -ge 0) { $clean = $clean.Substring(0, $inlineHash).Trim() }
+        $inlineSlash = $clean.IndexOf('//')
+        if ($inlineSlash -ge 0) { $clean = $clean.Substring(0, $inlineSlash).Trim() }
+        $lines += $clean
+    }
+
+    $cartridges     = @()
+    $arrangements   = @()
+    $patterns       = @()
+    $outputParts    = @()
+    $preview        = $null
+    $zip            = $null
+    $overwrite      = $null
+    $deleteAfterZip = $null
+    $scalars        = [ordered]@{}
+    $combinations   = [ordered]@{}
+
+    $i = 0
+    while ($i -lt $lines.Count) {
+        $line = $lines[$i]
+        if ([string]::IsNullOrWhiteSpace($line)) { $i++; continue }
+
+        # Match key = { ... } block syntax
+        if ($line -match '^([\w\.-]+)\s*=\s*\{(?:\s*(.*))?$') {
+            $rawKey = $Matches[1].Trim()
+            $key = $rawKey.ToLower()
+            $rest = if ($Matches.Count -gt 2 -and $Matches[2]) { $Matches[2].Trim() } else { '' }
+            $items = @()
+
+            if ($rest.Contains('}')) {
+                $inside = $rest.Substring(0, $rest.IndexOf('}')).Trim()
+                $parts = $inside -split '[\s,]+'
+                foreach ($p in $parts) { if (-not [string]::IsNullOrWhiteSpace($p)) { $items += $p.Trim() } }
+                $i++
+            } else {
+                if (-not [string]::IsNullOrWhiteSpace($rest)) { $items += $rest }
+                $i++
+                while ($i -lt $lines.Count) {
+                    $ln = $lines[$i]
+                    if ($ln.Contains('}')) {
+                        $before = $ln.Substring(0, $ln.IndexOf('}')).Trim()
+                        if (-not [string]::IsNullOrWhiteSpace($before)) {
+                            $parts = $before -split '[\s,]+'
+                            foreach ($p in $parts) { if (-not [string]::IsNullOrWhiteSpace($p)) { $items += $p.Trim() } }
+                        }
+                        $i++
+                        break
+                    } else {
+                        if (-not [string]::IsNullOrWhiteSpace($ln)) {
+                            if ($ln.Contains(',')) {
+                                foreach ($it in ($ln -split ',')) {
+                                    if (-not [string]::IsNullOrWhiteSpace($it)) { $items += $it.Trim() }
+                                }
+                            } else {
+                                $items += $ln.Trim()
+                            }
+                        }
+                        $i++
+                    }
+                }
+            }
+
+            if ($key -in @('shelltype', 'cartridge', 'cartridges', 'shell', 'selected_cartridge_name')) {
+                $cartridges = $items
+            } elseif ($key -in @('arrangement', 'arrangements', 'layout', 'layouts')) {
+                $arrangements = $items
+            } elseif ($key -in @('pattern', 'patterns', 'packing_pattern')) {
+                $patterns = $items
+            } elseif ($key -in @('output', 'parts', 'output_parts')) {
+                $outputParts = $items
+            } else {
+                # Custom multi-combination block, e.g. locking_latch_enable = { true, false }
+                $typedItems = @()
+                foreach ($it in $items) {
+                    if ($it.ToLower() -eq 'true') { $typedItems += $true }
+                    elseif ($it.ToLower() -eq 'false') { $typedItems += $false }
+                    elseif ($it -match '^-?\d+$') { $typedItems += [int]$it }
+                    elseif ($it -match '^-?\d+\.\d+$') { $typedItems += [double]$it }
+                    else { $typedItems += $it }
+                }
+                $combinations[$rawKey] = $typedItems
+            }
+            continue
+        }
+
+        # Match key = value scalar assignment
+        if ($line -match '^([\w\.-]+)\s*=\s*(.+)$') {
+            $rawKey = $Matches[1].Trim()
+            $key = $rawKey.ToLower()
+            $val = $Matches[2].Trim()
+
+            if ($key -in @('shelltype', 'cartridge', 'selected_cartridge_name')) {
+                $cartridges = @($val)
+            } elseif ($key -in @('arrangement', 'layout')) {
+                $arrangements = @($val)
+            } elseif ($key -in @('pattern', 'packing_pattern')) {
+                $patterns = @($val)
+            } elseif ($key -eq 'preview') {
+                $preview = ($val.ToLower() -in @('true', '1'))
+            } elseif ($key -eq 'zip') {
+                $zip = ($val.ToLower() -in @('true', '1'))
+            } elseif ($key -in @('overwrite', 'force')) {
+                $overwrite = ($val.ToLower() -in @('true', '1'))
+            } elseif ($key -in @('delete_after_zip', 'deleteafterzip')) {
+                $deleteAfterZip = ($val.ToLower() -in @('true', '1'))
+            } else {
+                if ($val.ToLower() -eq 'true') { $scalars[$rawKey] = $true }
+                elseif ($val.ToLower() -eq 'false') { $scalars[$rawKey] = $false }
+                elseif ($val -match '^-?\d+$') { $scalars[$rawKey] = [int]$val }
+                elseif ($val -match '^-?\d+\.\d+$') { $scalars[$rawKey] = [double]$val }
+                else { $scalars[$rawKey] = $val }
+            }
+            $i++
+            continue
+        }
+
+        $i++
+    }
+
+    return @{
+        Cartridges     = $cartridges
+        Arrangements   = $arrangements
+        Patterns       = $patterns
+        OutputParts    = $outputParts
+        Preview        = $preview
+        Zip            = $zip
+        Overwrite      = $overwrite
+        DeleteAfterZip = $deleteAfterZip
+        Scalars        = $scalars
+        Combinations   = $combinations
+    }
+}
+
+function Get-CartesianProduct {
+    param([hashtable] $DictOfLists)
+    $keys = @($DictOfLists.Keys)
+    if ($keys.Count -eq 0) { return @(@{}) }
+
+    $result = @(@{})
+    foreach ($k in $keys) {
+        $vals = @($DictOfLists[$k])
+        $newResult = @()
+        foreach ($r in $result) {
+            foreach ($v in $vals) {
+                $copy = [ordered]@{}
+                foreach ($ex in $r.Keys) { $copy[$ex] = $r[$ex] }
+                $copy[$k] = $v
+                $newResult += $copy
+            }
+        }
+        $result = $newResult
+    }
+    return $result
+}
+
+# ============================================================
+#  Validate Environment & OpenSCAD Binary
 # ============================================================
 
 if ([string]::IsNullOrWhiteSpace($OpenScadPath) -or -not (Test-Path -LiteralPath $OpenScadPath)) {
     $candidates = @(
-        'C:\Program Files\OpenSCAD (Nightly)\openscad.exe',
         'C:\Program Files\OpenSCAD (Nightly)\openscad.com',
-        'C:\Program Files\OpenSCAD\openscad.exe',
+        'C:\Program Files\OpenSCAD (Nightly)\openscad.exe',
         'C:\Program Files\OpenSCAD\openscad.com',
-        '/opt/openscad-nightly/openscad.exe',
-        '/opt/openscad-nightly/openscad.com'
+        'C:\Program Files\OpenSCAD\openscad.exe',
+        '/opt/openscad-nightly/openscad.com',
+        '/opt/openscad-nightly/openscad.exe'
     )
     $found = $null
     foreach ($c in $candidates) {
@@ -197,26 +450,26 @@ if ([string]::IsNullOrWhiteSpace($OpenScadPath) -or -not (Test-Path -LiteralPath
     if ($found) {
         $OpenScadPath = $found
     } elseif (-not (Test-Path -LiteralPath $OpenScadPath)) {
-        throw "OpenSCAD not found at '$OpenScadPath'. Pass -OpenScadPath to override."
+        throw "OpenSCAD executable not found at '$OpenScadPath'. Pass -OpenScadPath to override."
     }
 }
 $scad = (Resolve-Path -LiteralPath $ScadFile).Path
 $scadDir = Split-Path -Parent $scad
 
-foreach ($dep in 'cartridge_db.scad', 'qr.scad', 'honeycomb.scad') {
+foreach ($dep in 'cartridge_db.scad', 'qr.scad', 'honeycomb.scad', 'ammocan_db.scad') {
     if (-not (Test-Path -LiteralPath (Join-Path $scadDir $dep))) {
-        Write-Warning "'$dep' is not beside $([IO.Path]::GetFileName($scad)) - OpenSCAD resolves include/use relative to the .scad file and will fail."
+        Write-Warning "'$dep' is not beside $([IO.Path]::GetFileName($scad)) - OpenSCAD resolves include/use relative to the .scad file and may fail."
     }
 }
 
-# Auto-detect Wine if running a Windows .exe / .com on Linux
+# Auto-detect Wine if running Windows binary on Linux/macOS
 $UseWine = $false
 $WineBin = $null
 $isWin = ($PSVersionTable.PSEdition -ne 'Core') -or $IsWindows
 if (-not $isWin -and ($OpenScadPath -match '\.(exe|com)$')) {
     $wineCandidates = @(
-        '/opt/wine-stable/bin/wine',
         '/usr/bin/wine',
+        '/opt/wine-stable/bin/wine',
         '/usr/lib/wine/wine64',
         '/usr/lib/wine/wine',
         '/bin/wine'
@@ -232,12 +485,6 @@ if (-not $isWin -and ($OpenScadPath -match '\.(exe|com)$')) {
     $UseWine = $true
 }
 
-# ── Which manifold switch does this build understand? ────────────
-# OpenSCAD writes its usage banner to STDERR, and PowerShell turns
-# stderr from a native command into ErrorRecords. Under
-# $ErrorActionPreference = 'Stop' the first one is fatal, so the probe
-# must not route stderr through the error stream at all. Start-Process
-# with file redirection bypasses it completely.
 function Get-OpenScadHelp {
     param([string] $Exe)
     $o = [IO.Path]::GetTempFileName()
@@ -274,55 +521,52 @@ switch ($Backend) {
         } elseif ($helpText -match '--enable[^\r\n]*manifold') {
             $backendArgs = @('--enable=manifold')
         } else {
-            Write-Warning ('Could not detect a manifold switch in --help. ' +
-                'Renders will use the default engine. Force it with ' +
-                '-Backend backend  (2023.06 and newer)  or  -Backend enable  (older nightlies).')
+            Write-Warning ('Could not detect Manifold engine switch in --help. ' +
+                'Renders will use the default engine. Force it with -Backend backend or -Backend enable.')
         }
     }
 }
 
-Write-Host "OpenSCAD : $(if ($UseWine) { "$WineBin $OpenScadPath" } else { $OpenScadPath })"
-Write-Host "Backend  : $(if ($backendArgs) { $backendArgs[0] } else { 'default (CGAL)' })"
+Write-Host "OpenSCAD command : $(if ($UseWine) { "$WineBin $OpenScadPath" } else { $OpenScadPath })"
+Write-Host "Rendering engine : $(if ($backendArgs) { $backendArgs[0] } else { 'default (CGAL)' })"
 
-# -o infers the format from the file extension, so binstl/asciistl -- which
-# are --export-format tokens, not extensions -- both have to land on .stl
 $ext = switch ($Format) { 'binstl' { 'stl' } 'asciistl' { 'stl' } default { $Format } }
 
 # ============================================================
-#  Part table
-#  Backing renders MUST enable their text_backing_* flag or
-#  text_backing_solid() is skipped and the STL comes out empty.
+#  Part Table Definitions
 # ============================================================
 
 $allParts = @(
-    # Intuitive nomenclature (Item 1.a)
-    [pscustomobject]@{ Key='lid_pip';                 Render='lid_pip';                 BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lid_with_backing';        Render='lid_with_backing';        BoxBack=$false; LidBack=$true  }
-    [pscustomobject]@{ Key='lid_no_backing';          Render='lid_no_backing';          BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lid_labels';              Render='lid_labels';              BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lid_backing';             Render='lid_backing';             BoxBack=$false; LidBack=$true  }
-    [pscustomobject]@{ Key='latches_multimaterial';   Render='latches_multimaterial';   BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='latches_plated';          Render='latches_plated';          BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='box_with_backing';        Render='box_with_backing';        BoxBack=$true;  LidBack=$false }
-    [pscustomobject]@{ Key='box_no_backing';          Render='box_no_backing';          BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='box_labels';              Render='box_labels';              BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='box_backing';             Render='box_backing';             BoxBack=$true;  LidBack=$false }
-    [pscustomobject]@{ Key='stacking_lip';            Render='stacking_lip';            BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='tri_can_preview';         Render='tri_can_preview';         BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lapping_cartridge';       Render='lapping_cartridge';       BoxBack=$false; LidBack=$false }
+    [pscustomobject]@{ Key='lid_pip';                 Render='lid_pip';                 BoxBack=$false; LidBack=$false; RequiresLatch=$true  }
+    [pscustomobject]@{ Key='lid_with_backing';        Render='lid_with_backing';        BoxBack=$false; LidBack=$true;  RequiresLatch=$false }
+    [pscustomobject]@{ Key='lid_no_backing';          Render='lid_no_backing';          BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='lid_labels';              Render='lid_labels';              BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='lid_backing';             Render='lid_backing';             BoxBack=$false; LidBack=$true;  RequiresLatch=$false }
+    [pscustomobject]@{ Key='latches_multimaterial';   Render='latches_multimaterial';   BoxBack=$false; LidBack=$false; RequiresLatch=$true  }
+    [pscustomobject]@{ Key='latches_plated';          Render='latches_plated';          BoxBack=$false; LidBack=$false; RequiresLatch=$true  }
+    [pscustomobject]@{ Key='box_with_backing';        Render='box_with_backing';        BoxBack=$true;  LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='box_no_backing';          Render='box_no_backing';          BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='box_labels';              Render='box_labels';              BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='box_backing';             Render='box_backing';             BoxBack=$true;  LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='stacking_lip';            Render='stacking_lip';            BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='tri_can_preview';         Render='tri_can_preview';         BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='lapping_cartridge';       Render='lapping_cartridge';       BoxBack=$false; LidBack=$false; RequiresLatch=$false }
 
-    # Legacy aliases (fully preserved for workflow compatibility)
-    [pscustomobject]@{ Key='box';                     Render='box';                     BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='box_backed';              Render='box_backed';              BoxBack=$true;  LidBack=$false }
-    [pscustomobject]@{ Key='lid';                     Render='lid';                     BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lid_backed';              Render='lid_backed';              BoxBack=$false; LidBack=$true  }
-    [pscustomobject]@{ Key='lid_only';                Render='lid_only';                BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lid_only_backed';         Render='lid_only_backed';         BoxBack=$false; LidBack=$true  }
-    [pscustomobject]@{ Key='latches_only';            Render='latches_only';            BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='latches_in_lid_position'; Render='latches_in_lid_position'; BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='lip';                     Render='lip';                     BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='plated_main';             Render='plated_main';             BoxBack=$false; LidBack=$false }
-    [pscustomobject]@{ Key='plated_all';              Render='plated_all';              BoxBack=$false; LidBack=$false }
+    # Legacy aliases (fully preserved for workflow backwards compatibility)
+    [pscustomobject]@{ Key='box';                     Render='box';                     BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='box_backed';              Render='box_backed';              BoxBack=$true;  LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='lid';                     Render='lid';                     BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='lid_backed';              Render='lid_backed';              BoxBack=$false; LidBack=$true;  RequiresLatch=$false }
+    [pscustomobject]@{ Key='lid_only';                Render='lid_only';                BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='lid_only_backed';         Render='lid_only_backed';         BoxBack=$false; LidBack=$true;  RequiresLatch=$false }
+    [pscustomobject]@{ Key='lid_with_latches';        Render='lid';                     BoxBack=$false; LidBack=$false; RequiresLatch=$true  }
+    [pscustomobject]@{ Key='lid_without_latches';     Render='lid_only';                BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='latches_only';            Render='latches_only';            BoxBack=$false; LidBack=$false; RequiresLatch=$true  }
+    [pscustomobject]@{ Key='latches_in_lid_position'; Render='latches_in_lid_position'; BoxBack=$false; LidBack=$false; RequiresLatch=$true  }
+    [pscustomobject]@{ Key='locking_latch';           Render='latches_only';            BoxBack=$false; LidBack=$false; RequiresLatch=$true  }
+    [pscustomobject]@{ Key='lip';                     Render='lip';                     BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='plated_main';             Render='plated_main';             BoxBack=$false; LidBack=$false; RequiresLatch=$false }
+    [pscustomobject]@{ Key='plated_all';              Render='plated_all';              BoxBack=$false; LidBack=$false; RequiresLatch=$false }
 )
 
 $defaultPartKeys = @(
@@ -331,45 +575,113 @@ $defaultPartKeys = @(
     'latches_plated', 'latches_multimaterial', 'stacking_lip', 'lapping_cartridge'
 )
 
-$partTable = if ($Only) {
-    @($allParts | Where-Object { $Only -contains $_.Key })
+# ============================================================
+#  Config File Parsing & Precedence Resolution
+# ============================================================
+
+$fileCfg = $null
+if ($Config) {
+    if (-not (Test-Path -LiteralPath $Config)) {
+        throw "Config file '$Config' not found."
+    }
+    $fileCfg = Parse-ConfigFile -FilePath (Resolve-Path -LiteralPath $Config).Path
+    Write-Host "Loaded config file: $Config" -ForegroundColor Cyan
+}
+
+$effectiveCartridges = if ($PSBoundParameters.ContainsKey('ShellType') -and $ShellType) {
+    $ShellType
+} elseif ($fileCfg -and $fileCfg.Cartridges -and $fileCfg.Cartridges.Count -gt 0) {
+    $fileCfg.Cartridges
 } else {
-    @($allParts | Where-Object { $defaultPartKeys -contains $_.Key })
+    $null
+}
+
+$effectiveArrangements = if ($PSBoundParameters.ContainsKey('Arrangement') -and $Arrangement) {
+    $Arrangement
+} elseif ($fileCfg -and $fileCfg.Arrangements -and $fileCfg.Arrangements.Count -gt 0) {
+    $fileCfg.Arrangements
+} else {
+    $null
+}
+
+$effectivePatterns = if ($PSBoundParameters.ContainsKey('Pattern') -and $Pattern) {
+    if ($Pattern -eq 'both') { @('hex', 'square') } else { @($Pattern) }
+} elseif ($fileCfg -and $fileCfg.Patterns -and $fileCfg.Patterns.Count -gt 0) {
+    $pats = @()
+    foreach ($p in $fileCfg.Patterns) {
+        if ($p -eq 'both') { $pats += @('hex', 'square') } else { $pats += $p }
+    }
+    $pats
+} else {
+    @('hex', 'square')
+}
+
+$effectivePartKeys = if ($PSBoundParameters.ContainsKey('Only') -and $Only) {
+    $Only
+} elseif ($AllParts) {
+    @($allParts | ForEach-Object { $_.Key })
+} elseif ($fileCfg -and $fileCfg.OutputParts -and $fileCfg.OutputParts.Count -gt 0) {
+    $fileCfg.OutputParts
+} else {
+    $defaultPartKeys
+}
+
+$partTable = @($allParts | Where-Object { $effectivePartKeys -contains $_.Key })
+
+$doPreview = if ($PSBoundParameters.ContainsKey('Preview')) {
+    [bool]$Preview
+} elseif ($fileCfg -and ($null -ne $fileCfg.Preview)) {
+    [bool]$fileCfg.Preview
+} else {
+    $false
+}
+
+$doZip = if ($PSBoundParameters.ContainsKey('Zip')) {
+    [bool]$Zip
+} elseif ($fileCfg -and ($null -ne $fileCfg.Zip)) {
+    [bool]$fileCfg.Zip
+} else {
+    $false
+}
+
+$isOverwrite = if ($PSBoundParameters.ContainsKey('Force')) {
+    [bool]$Force
+} elseif ($fileCfg -and ($null -ne $fileCfg.Overwrite)) {
+    [bool]$fileCfg.Overwrite
+} else {
+    $false
+}
+
+$doDeleteAfterZip = if ($PSBoundParameters.ContainsKey('DeleteAfterZip')) {
+    [bool]$DeleteAfterZip
+} elseif ($fileCfg -and ($null -ne $fileCfg.DeleteAfterZip)) {
+    [bool]$fileCfg.DeleteAfterZip
+} else {
+    $false
+}
+if ($doDeleteAfterZip) { $doZip = $true }
+
+$extraDefines = [ordered]@{}
+if ($fileCfg -and $fileCfg.Scalars) {
+    foreach ($k in $fileCfg.Scalars.Keys) {
+        $extraDefines[$k] = $fileCfg.Scalars[$k]
+    }
+}
+if ($Define) {
+    foreach ($k in $Define.Keys) {
+        $extraDefines[$k] = $Define[$k]
+    }
+}
+
+$comboProduct = if ($fileCfg -and $fileCfg.Combinations -and $fileCfg.Combinations.Count -gt 0) {
+    Get-CartesianProduct -DictOfLists $fileCfg.Combinations
+} else {
+    @(@{})
 }
 
 # ============================================================
-#  Resolve targets (Presets or Cartridge x Arrangement)
+#  Ideal Tiers Probing
 # ============================================================
-
-function Test-IdealPack {
-    param($PsetObj, $ExtraDefs)
-    $val = $null
-    if ($ExtraDefs -and $ExtraDefs.ContainsKey('container_ideal_fill_enable')) {
-        $val = $ExtraDefs['container_ideal_fill_enable']
-    } elseif ($PsetObj -and $PsetObj.PSObject.Properties['container_ideal_fill_enable']) {
-        $val = $PsetObj.container_ideal_fill_enable
-    }
-    if ($null -eq $val) { return $false }
-    if ($val -is [bool]) { return $val }
-    return ([string]$val).Trim().ToLower() -in @('true', '1')
-}
-
-function Format-LayerStr {
-    param([int[]] $Levels)
-    if (-not $Levels -or $Levels.Count -eq 0) { return 'layer0' }
-    if ($Levels.Count -eq 1) { return "layer$($Levels[0])" }
-    $first = $Levels[0]
-    $last = $Levels[-1]
-    $isContiguous = $true
-    for ($i = 0; $i -lt $Levels.Count; $i++) {
-        if ($Levels[$i] -ne ($first + $i)) { $isContiguous = $false; break }
-    }
-    if ($isContiguous) {
-        return "layers$first-$last"
-    } else {
-        return "layers" + ($Levels -join '_')
-    }
-}
 
 function Get-IdealTiers {
     param(
@@ -477,6 +789,10 @@ function Get-IdealTiers {
     }
 }
 
+# ============================================================
+#  Resolve Targets
+# ============================================================
+
 $targets = New-Object System.Collections.Generic.List[object]
 
 if ($Preset -and $Preset.Count -gt 0) {
@@ -486,61 +802,92 @@ if ($Preset -and $Preset.Count -gt 0) {
     $presetRaw = Get-Content -LiteralPath $PresetFile -Raw -Encoding UTF8 | ConvertFrom-Json
     $presetMap = $presetRaw.parameterSets
 
+    $tierCache = @{}
+
     foreach ($pname in $Preset) {
         if (-not $presetMap.PSObject.Properties[$pname]) {
             Write-Warning "Preset '$pname' not found in $PresetFile, skipping."
             continue
         }
         $psetObj = $presetMap.$pname
-        $cart = if ($psetObj.selected_cartridge_name) { [string]$psetObj.selected_cartridge_name } else { '9x19mm' }
-        $pat  = if ($psetObj.packing_pattern) { [string]$psetObj.packing_pattern } else { 'hex' }
-        $r    = if ($psetObj.box_rows) { [int]$psetObj.box_rows } else { 10 }
-        $c    = if ($psetObj.box_columns) { [int]$psetObj.box_columns } else { 10 }
 
-        $pDefs = @{}
+        $pDefs = [ordered]@{}
         foreach ($prop in $psetObj.PSObject.Properties) {
             $pDefs[$prop.Name] = $prop.Value
         }
 
-        if (Test-IdealPack $psetObj $Define) {
-            $uniqueTiers = Get-IdealTiers -PName $pname -PDefs $pDefs -ExtraDefs $Define
-            if ($uniqueTiers -and $uniqueTiers.Count -gt 0) {
-                Write-Host ("Preset '{0}' has ideal fill enabled: discovered {1} unique tier(s):" -f $pname, $uniqueTiers.Count) -ForegroundColor Cyan
-                foreach ($ut in $uniqueTiers) {
-                    Write-Host ("  -> {0} (Tier {1}): {2}x{3} pockets ({3}rx{2}c, {4} rds/box)" -f $ut.LayerStr, $ut.TierIdx, $ut.Cols, $ut.Rows, $ut.Rounds) -ForegroundColor Cyan
-                    $targets.Add([pscustomobject]@{
-                        Cartridge     = $cart
-                        Pattern       = $pat
-                        Rows          = $ut.Rows
-                        Cols          = $ut.Cols
-                        Tag           = "{0}rx{1}c" -f $ut.Rows, $ut.Cols
-                        PresetName    = $pname
-                        PresetDefs    = $pDefs
-                        IdealFillTier = $ut.TierIdx
-                        BaseRows      = $r
-                        BaseCols      = $c
-                        IsIdeal       = $true
-                        LayerStr      = $ut.LayerStr
-                        Layers        = $ut.Layers
-                    })
-                }
-                continue
-            }
-        }
+        foreach ($combo in $comboProduct) {
+            $mergedDefs = [ordered]@{}
+            foreach ($k in $extraDefines.Keys) { $mergedDefs[$k] = $extraDefines[$k] }
+            foreach ($k in $combo.Keys) { $mergedDefs[$k] = $combo[$k] }
 
-        $targets.Add([pscustomobject]@{
-            Cartridge   = $cart
-            Pattern     = $pat
-            Rows        = $r
-            Cols        = $c
-            Tag         = "{0}rx{1}c" -f $r, $c
-            PresetName  = $pname
-            PresetDefs  = $pDefs
-        })
+            $cart = if ($mergedDefs.Contains('selected_cartridge_name')) { [string]$mergedDefs['selected_cartridge_name'] }
+                    elseif ($psetObj.selected_cartridge_name) { [string]$psetObj.selected_cartridge_name }
+                    else { '9x19mm' }
+            $pat  = if ($mergedDefs.Contains('packing_pattern')) { [string]$mergedDefs['packing_pattern'] }
+                    elseif ($psetObj.packing_pattern) { [string]$psetObj.packing_pattern }
+                    else { 'hex' }
+            $r    = if ($mergedDefs.Contains('box_rows')) { [int]$mergedDefs['box_rows'] }
+                    elseif ($psetObj.box_rows) { [int]$psetObj.box_rows }
+                    else { 10 }
+            $c    = if ($mergedDefs.Contains('box_columns')) { [int]$mergedDefs['box_columns'] }
+                    elseif ($psetObj.box_columns) { [int]$psetObj.box_columns }
+                    else { 10 }
+
+            if (Test-IdealPack $psetObj $mergedDefs) {
+                $cacheKey = "{0}_{1}_{2}_{3}_{4}" -f $pname, $cart, $pat, $r, $c
+                $uniqueTiers = if ($tierCache.ContainsKey($cacheKey)) {
+                    $tierCache[$cacheKey]
+                } else {
+                    $ut = Get-IdealTiers -PName $pname -PDefs $pDefs -ExtraDefs $mergedDefs
+                    $tierCache[$cacheKey] = $ut
+                    if ($ut -and $ut.Count -gt 0) {
+                        Write-Host ("Preset '{0}' has ideal fill enabled: discovered {1} unique tier(s):" -f $pname, $ut.Count) -ForegroundColor Cyan
+                        foreach ($t in $ut) {
+                            Write-Host ("  -> {0} (Tier {1}): {2}x{3} pockets ({3}rx{2}c, {4} rds/box)" -f $t.LayerStr, $t.TierIdx, $t.Cols, $t.Rows, $t.Rounds) -ForegroundColor Cyan
+                        }
+                    }
+                    $ut
+                }
+
+                if ($uniqueTiers -and $uniqueTiers.Count -gt 0) {
+                    foreach ($ut in $uniqueTiers) {
+                        $targets.Add([pscustomobject]@{
+                            Cartridge     = $cart
+                            Pattern       = $pat
+                            Rows          = $ut.Rows
+                            Cols          = $ut.Cols
+                            Tag           = "{0}rx{1}c" -f $ut.Rows, $ut.Cols
+                            PresetName    = $pname
+                            PresetDefs    = $pDefs
+                            IdealFillTier = $ut.TierIdx
+                            BaseRows      = $r
+                            BaseCols      = $c
+                            IsIdeal       = $true
+                            LayerStr      = $ut.LayerStr
+                            Layers        = $ut.Layers
+                            ComboDefs     = $combo
+                        })
+                    }
+                    continue
+                }
+            }
+
+            $targets.Add([pscustomobject]@{
+                Cartridge   = $cart
+                Pattern     = $pat
+                Rows        = $r
+                Cols        = $c
+                Tag         = "{0}rx{1}c" -f $r, $c
+                PresetName  = $pname
+                PresetDefs  = $pDefs
+                ComboDefs   = $combo
+            })
+        }
     }
-} elseif ($ShellType -and $Arrangement) {
+} elseif ($effectiveCartridges -and $effectiveArrangements) {
     $layouts = @(
-        foreach ($a in $Arrangement) {
+        foreach ($a in $effectiveArrangements) {
             if ($a -notmatch '^\s*(\d+)\s*[xX*]\s*(\d+)\s*$') {
                 throw "Arrangement '$a' is not ROWSxCOLS, e.g. 10x12."
             }
@@ -551,57 +898,65 @@ if ($Preset -and $Preset.Count -gt 0) {
             [pscustomobject]@{ Rows = $r; Cols = $c; Tag = "{0}rx{1}c" -f $r, $c }
         }
     )
-    $patterns = if ($Pattern -eq 'both') { @('hex', 'square') } else { @($Pattern) }
 
-    foreach ($cart in $ShellType) {
-        foreach ($pat in $patterns) {
+    foreach ($cart in $effectiveCartridges) {
+        foreach ($pat in $effectivePatterns) {
             foreach ($lay in $layouts) {
-                if (Test-IdealPack $null $Define) {
-                    $baseD = @{
-                        selected_cartridge_name = $cart
-                        packing_pattern         = $pat
-                        box_rows                = $lay.Rows
-                        box_columns             = $lay.Cols
-                    }
-                    $uniqueTiers = Get-IdealTiers -PName $null -PDefs $null -ExtraDefs $Define -BaseDefs $baseD
-                    if ($uniqueTiers -and $uniqueTiers.Count -gt 0) {
-                        Write-Host ("Ideal fill enabled for {0} {1} {2}: discovered {3} unique tier(s):" -f $cart, $pat, $lay.Tag, $uniqueTiers.Count) -ForegroundColor Cyan
-                        foreach ($ut in $uniqueTiers) {
-                            Write-Host ("  -> {0} (Tier {1}): {2}x{3} pockets ({3}rx{2}c, {4} rds/box)" -f $ut.LayerStr, $ut.TierIdx, $ut.Cols, $ut.Rows, $ut.Rounds) -ForegroundColor Cyan
-                            $targets.Add([pscustomobject]@{
-                                Cartridge     = $cart
-                                Pattern       = $pat
-                                Rows          = $ut.Rows
-                                Cols          = $ut.Cols
-                                Tag           = "{0}rx{1}c" -f $ut.Rows, $ut.Cols
-                                PresetName    = $null
-                                PresetDefs    = @{}
-                                IdealFillTier = $ut.TierIdx
-                                BaseRows      = $lay.Rows
-                                BaseCols      = $lay.Cols
-                                IsIdeal       = $true
-                                LayerStr      = $ut.LayerStr
-                                Layers        = $ut.Layers
-                            })
-                        }
-                        continue
-                    }
-                }
+                foreach ($combo in $comboProduct) {
+                    $mergedDefs = [ordered]@{}
+                    foreach ($k in $extraDefines.Keys) { $mergedDefs[$k] = $extraDefines[$k] }
+                    foreach ($k in $combo.Keys) { $mergedDefs[$k] = $combo[$k] }
 
-                $targets.Add([pscustomobject]@{
-                    Cartridge   = $cart
-                    Pattern     = $pat
-                    Rows        = $lay.Rows
-                    Cols        = $lay.Cols
-                    Tag         = $lay.Tag
-                    PresetName  = $null
-                    PresetDefs  = @{}
-                })
+                    if (Test-IdealPack $null $mergedDefs) {
+                        $baseD = [ordered]@{
+                            selected_cartridge_name = $cart
+                            packing_pattern         = $pat
+                            box_rows                = $lay.Rows
+                            box_columns             = $lay.Cols
+                        }
+                        foreach ($k in $mergedDefs.Keys) { $baseD[$k] = $mergedDefs[$k] }
+                        $uniqueTiers = Get-IdealTiers -PName $null -PDefs $null -ExtraDefs $mergedDefs -BaseDefs $baseD
+                        if ($uniqueTiers -and $uniqueTiers.Count -gt 0) {
+                            Write-Host ("Ideal fill enabled for {0} {1} {2}: discovered {3} unique tier(s):" -f $cart, $pat, $lay.Tag, $uniqueTiers.Count) -ForegroundColor Cyan
+                            foreach ($ut in $uniqueTiers) {
+                                Write-Host ("  -> {0} (Tier {1}): {2}x{3} pockets ({3}rx{2}c, {4} rds/box)" -f $ut.LayerStr, $ut.TierIdx, $ut.Cols, $ut.Rows, $ut.Rounds) -ForegroundColor Cyan
+                                $targets.Add([pscustomobject]@{
+                                    Cartridge     = $cart
+                                    Pattern       = $pat
+                                    Rows          = $ut.Rows
+                                    Cols          = $ut.Cols
+                                    Tag           = "{0}rx{1}c" -f $ut.Rows, $ut.Cols
+                                    PresetName    = $null
+                                    PresetDefs    = @{}
+                                    IdealFillTier = $ut.TierIdx
+                                    BaseRows      = $lay.Rows
+                                    BaseCols      = $lay.Cols
+                                    IsIdeal       = $true
+                                    LayerStr      = $ut.LayerStr
+                                    Layers        = $ut.Layers
+                                    ComboDefs     = $combo
+                                })
+                            }
+                            continue
+                        }
+                    }
+
+                    $targets.Add([pscustomobject]@{
+                        Cartridge   = $cart
+                        Pattern     = $pat
+                        Rows        = $lay.Rows
+                        Cols        = $lay.Cols
+                        Tag         = $lay.Tag
+                        PresetName  = $null
+                        PresetDefs  = @{}
+                        ComboDefs   = $combo
+                    })
+                }
             }
         }
     }
 } else {
-    throw "Must provide either -ShellType and -Arrangement, or -Preset."
+    throw "Must provide either -ShellType and -Arrangement (via CLI or -Config), or -Preset."
 }
 
 if ($targets.Count -eq 0) {
@@ -609,53 +964,181 @@ if ($targets.Count -eq 0) {
 }
 
 # ============================================================
-#  Build the job list
+#  Build Job List & Packaging Groups
 # ============================================================
 
 $root = (New-Item -ItemType Directory -Force -Path $OutputDir).FullName
 $logDir = (New-Item -ItemType Directory -Force -Path (Join-Path $root '_logs')).FullName
 
-$jobList = New-Object System.Collections.Generic.List[object]
+$jobList  = New-Object System.Collections.Generic.List[object]
+$packages = [ordered]@{}
 
 foreach ($tgt in $targets) {
     $cartSafe = Get-SafeName $tgt.Cartridge
     $isIdeal = [bool]($tgt.PSObject.Properties['IsIdeal'] -and $tgt.IsIdeal)
+    $comboDefs = if ($tgt.PSObject.Properties['ComboDefs']) { $tgt.ComboDefs } else { @{} }
+
+    $hasLatch = $true
+    $subfolderParts = @()
+    if ($comboDefs -and $comboDefs.Contains('locking_latch_enable')) {
+        $lVal = [string]$comboDefs['locking_latch_enable']
+        $hasLatch = ($lVal.Trim().ToLower() -in @('true', '1'))
+        $subfolderParts += if ($hasLatch) { 'with_latches' } else { 'no_latches' }
+    } elseif ($extraDefines.Contains('locking_latch_enable')) {
+        $lVal = [string]$extraDefines['locking_latch_enable']
+        $hasLatch = ($lVal.Trim().ToLower() -in @('true', '1'))
+        $subfolderParts += if ($hasLatch) { 'with_latches' } else { 'no_latches' }
+    } elseif ($tgt.PresetDefs -and $tgt.PresetDefs.Contains('locking_latch_enable')) {
+        $lVal = [string]$tgt.PresetDefs['locking_latch_enable']
+        $hasLatch = ($lVal.Trim().ToLower() -in @('true', '1'))
+    }
+
+    if ($comboDefs) {
+        foreach ($ck in $comboDefs.Keys) {
+            if ($ck -ne 'locking_latch_enable') {
+                $subfolderParts += "{0}_{1}" -f (Get-SafeName $ck), (Get-SafeName $comboDefs[$ck])
+            }
+        }
+    }
+    $comboSubfolder = if ($subfolderParts.Count -gt 0) { $subfolderParts -join '_' } else { $null }
 
     if ($isIdeal) {
         $packSlug = if ($tgt.PresetName) { Get-SafeName $tgt.PresetName } else { "{0}_{1}rx{2}c" -f $tgt.Pattern, $tgt.BaseRows, $tgt.BaseCols }
         $packFolder = if ($packSlug.ToLower().StartsWith('ideal_')) { $packSlug } else { "ideal_pack_$packSlug" }
         $layerSub = "{0}_{1}" -f $tgt.LayerStr, $tgt.Tag
-        $stem = '{0}_{1}_{2}_{3}' -f $cartSafe, $tgt.Pattern, $tgt.LayerStr, $tgt.Tag
-        $outSub = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path $cartSafe (Join-Path $packFolder $layerSub)))
-    } else {
-        $stem = '{0}_{1}_{2}' -f $cartSafe, $tgt.Pattern, $tgt.Tag
-        $outSub = New-Item -ItemType Directory -Force -Path (Join-Path $root (Join-Path $cartSafe "$($tgt.Pattern)_$($tgt.Tag)"))
-    }
+        $stemPrefix = '{0}_{1}_{2}_{3}' -f $cartSafe, $tgt.Pattern, $tgt.LayerStr, $tgt.Tag
 
-    foreach ($p in $partTable) {
-        $outFile = Join-Path $outSub.FullName ('{0}_{1}.{2}' -f $stem, $p.Key, $ext)
+        # Directory split for combinations is moved outside the ideal pack folder
+        $idealPackRoot = if ($comboSubfolder) {
+            Join-Path (Join-Path (Join-Path $root $cartSafe) $comboSubfolder) $packFolder
+        } else {
+            Join-Path (Join-Path $root $cartSafe) $packFolder
+        }
 
-        $defs = [ordered]@{}
-        if ($tgt.PresetDefs) {
-            foreach ($k in $tgt.PresetDefs.Keys) {
-                $defs[$k] = $tgt.PresetDefs[$k]
+        $subDir = Join-Path $idealPackRoot $layerSub
+        [void](New-Item -ItemType Directory -Force -Path $subDir)
+
+        $configStem = "{0}_{1}_{2}" -f $cartSafe, $tgt.Pattern, $packFolder
+        if ($comboSubfolder) { $configStem += "_$comboSubfolder" }
+
+        $parentDir = Split-Path -Parent $idealPackRoot
+        $zipPath = Join-Path $parentDir "$configStem.zip"
+        $previewFile = Join-Path $parentDir ("{0}_{1}_{2}.png" -f $configStem, $tgt.LayerStr, $tgt.Tag)
+        $previewJobName = "{0}_{1}_{2}_preview" -f $configStem, $tgt.LayerStr, $tgt.Tag
+
+        $pkgKey = "ideal:$idealPackRoot"
+        if (-not $packages.Contains($pkgKey)) {
+            $packages[$pkgKey] = [pscustomobject]@{
+                Type       = 'ideal'
+                Folder     = $idealPackRoot
+                ZipPath    = $zipPath
+                ConfigStem = $configStem
             }
         }
-        $defs['render_part']             = $p.Render
-        $defs['selected_cartridge_name'] = $tgt.Cartridge
-        $defs['packing_pattern']         = $tgt.Pattern
-        $defs['box_rows']                = if ($tgt.PSObject.Properties['BaseRows']) { $tgt.BaseRows } else { $tgt.Rows }
-        $defs['box_columns']             = if ($tgt.PSObject.Properties['BaseCols']) { $tgt.BaseCols } else { $tgt.Cols }
-        $defs['text_backing_box']        = $p.BoxBack
-        $defs['text_backing_lid']        = $p.LidBack
-        $defs['strict_checks']           = [bool]$Strict
-        if ($tgt.PSObject.Properties['IdealFillTier']) {
-            $defs['ideal_fill_tier']     = $tgt.IdealFillTier
+    } else {
+        $stemPrefix = '{0}_{1}_{2}' -f $cartSafe, $tgt.Pattern, $tgt.Tag
+        $baseDir = Join-Path (Join-Path $root $cartSafe) "$($tgt.Pattern)_$($tgt.Tag)"
+        $subDir = if ($comboSubfolder) { Join-Path $baseDir $comboSubfolder } else { $baseDir }
+        [void](New-Item -ItemType Directory -Force -Path $subDir)
+
+        $configStem = "{0}_{1}_{2}" -f $cartSafe, $tgt.Pattern, $tgt.Tag
+        if ($comboSubfolder) { $configStem += "_$comboSubfolder" }
+
+        $parentDir = Split-Path -Parent $subDir
+        $zipPath = Join-Path $parentDir "$configStem.zip"
+        $previewFile = Join-Path $parentDir "$configStem.png"
+        $previewJobName = "$($configStem)_preview"
+
+        $pkgKey = "standard:$subDir"
+        if (-not $packages.Contains($pkgKey)) {
+            $packages[$pkgKey] = [pscustomobject]@{
+                Type       = 'standard'
+                Folder     = $subDir
+                ZipPath    = $zipPath
+                ConfigStem = $configStem
+            }
+        }
+    }
+
+    $baseDefs = [ordered]@{}
+    if ($tgt.PresetDefs) {
+        foreach ($k in $tgt.PresetDefs.Keys) { $baseDefs[$k] = $tgt.PresetDefs[$k] }
+    }
+    $baseDefs['selected_cartridge_name'] = $tgt.Cartridge
+    $baseDefs['packing_pattern']         = $tgt.Pattern
+    $baseDefs['box_rows']                = if ($tgt.PSObject.Properties['BaseRows']) { $tgt.BaseRows } else { $tgt.Rows }
+    $baseDefs['box_columns']             = if ($tgt.PSObject.Properties['BaseCols']) { $tgt.BaseCols } else { $tgt.Cols }
+    $baseDefs['strict_checks']           = [bool]$Strict
+    if ($tgt.PSObject.Properties['IdealFillTier']) {
+        $baseDefs['ideal_fill_tier']     = $tgt.IdealFillTier
+    }
+    foreach ($k in $extraDefines.Keys) { $baseDefs[$k] = $extraDefines[$k] }
+    if ($comboDefs) {
+        foreach ($k in $comboDefs.Keys) { $baseDefs[$k] = $comboDefs[$k] }
+    }
+
+    # Queue 1080p 3D Assembly Preview PNG render job if requested
+    if ($doPreview) {
+        $previewLog = Join-Path $logDir "$previewJobName.log"
+        $pTokens = New-Object System.Collections.Generic.List[string]
+        foreach ($b in $backendArgs) { $pTokens.Add($b) }
+        $pTokens.Add('--imgsize=1920,1080')
+        $pTokens.Add('--colorscheme=Cornfield')
+
+        $pDefs = [ordered]@{}
+        foreach ($k in $baseDefs.Keys) { $pDefs[$k] = $baseDefs[$k] }
+        $pDefs['render_part'] = 'assembly_preview'
+        foreach ($k in $pDefs.Keys) {
+            $pTokens.Add('-D')
+            $pTokens.Add(('{0}={1}' -f $k, (ConvertTo-ScadLiteral $pDefs[$k])))
+        }
+        $pTokens.Add('-o'); $pTokens.Add($previewFile)
+        $pTokens.Add($scad)
+
+        $jobList.Add([pscustomobject]@{
+            Name          = $previewJobName
+            Cart          = $tgt.Cartridge
+            Pattern       = $tgt.Pattern
+            Layout        = if ($isIdeal) { "{0}_{1}" -f $tgt.LayerStr, $tgt.Tag } else { $tgt.Tag }
+            Part          = 'preview_png'
+            Rounds        = $tgt.Rows * $tgt.Cols
+            Out           = $previewFile
+            Log           = $previewLog
+            Cmd           = (($pTokens | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
+            IsPreview     = $true
+            ZipPath       = $null
+            ArcnameInZip  = $null
+        })
+    }
+
+    # Queue mesh part exports
+    foreach ($p in $partTable) {
+        $effPart = $p
+        if (-not $hasLatch) {
+            if ($p.RequiresLatch) {
+                if ($p.Key -eq 'lid_pip' -or $p.Key -eq 'lid_with_latches') {
+                    if ($partTable | Where-Object { $_.Key -eq 'lid_no_backing' }) {
+                        continue
+                    }
+                    $effPart = $allParts | Where-Object { $_.Key -eq 'lid_no_backing' } | Select-Object -First 1
+                } else {
+                    continue
+                }
+            }
         }
 
-        foreach ($k in $Define.Keys) {
-            $defs[$k] = $Define[$k]
+        $outFile = Join-Path $subDir ('{0}_{1}.{2}' -f $stemPrefix, $effPart.Key, $ext)
+        $logFile = if ($comboSubfolder) {
+            Join-Path $logDir ('{0}_{1}_{2}.log' -f $stemPrefix, (Get-SafeName $comboSubfolder), $effPart.Key)
+        } else {
+            Join-Path $logDir ('{0}_{1}.log' -f $stemPrefix, $effPart.Key)
         }
+
+        $defs = [ordered]@{}
+        foreach ($k in $baseDefs.Keys) { $defs[$k] = $baseDefs[$k] }
+        $defs['render_part']      = $effPart.Render
+        $defs['text_backing_box'] = $effPart.BoxBack
+        $defs['text_backing_lid'] = $effPart.LidBack
 
         $tokens = New-Object System.Collections.Generic.List[string]
         foreach ($b in $backendArgs) { $tokens.Add($b) }
@@ -668,24 +1151,32 @@ foreach ($tgt in $targets) {
         $tokens.Add('-o'); $tokens.Add($outFile)
         $tokens.Add($scad)
 
-        $entry = [pscustomobject]@{
-            Name    = '{0}_{1}' -f $stem, $p.Key
-            Cart    = $tgt.Cartridge
-            Pattern = $tgt.Pattern
-            Layout  = if ($isIdeal) { "{0}_{1}" -f $tgt.LayerStr, $tgt.Tag } else { $tgt.Tag }
-            Part    = $p.Key
-            Rounds  = $tgt.Rows * $tgt.Cols
-            Out     = $outFile
-            Log     = Join-Path $logDir ('{0}_{1}.log' -f $stem, $p.Key)
-            Cmd     = (($tokens | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
+        $partZipName = if ($isIdeal) {
+            "{0}/{1}" -f $layerSub, [IO.Path]::GetFileName($outFile)
+        } else {
+            [IO.Path]::GetFileName($outFile)
         }
-        $jobList.Add($entry)
+
+        $jobList.Add([pscustomobject]@{
+            Name          = '{0}_{1}' -f $stemPrefix, $effPart.Key
+            Cart          = $tgt.Cartridge
+            Pattern       = $tgt.Pattern
+            Layout        = if ($isIdeal) { "{0}_{1}" -f $tgt.LayerStr, $tgt.Tag } else { $tgt.Tag }
+            Part          = $effPart.Key
+            Rounds        = $tgt.Rows * $tgt.Cols
+            Out           = $outFile
+            Log           = $logFile
+            Cmd           = (($tokens | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
+            IsPreview     = $false
+            ZipPath       = $zipPath
+            ArcnameInZip  = $partZipName
+        })
     }
 }
 
 $total = $jobList.Count
-Write-Host ("Planned  : {0} exports across {1} target configuration(s) and {2} part(s)" -f `
-    $total, $targets.Count, $partTable.Count)
+Write-Host ("`nPlanned  : {0} job(s) across {1} target tier(s) and {2} package(s)." -f `
+    $total, $targets.Count, $packages.Count)
 Write-Host "Output   : $root`n"
 
 if ($DryRun) {
@@ -700,30 +1191,20 @@ if ($DryRun) {
 }
 
 # ============================================================
-#  Run, with a simple throttled process pool
+#  Process Execution Pool & Skip Detection
 # ============================================================
 
 $results = New-Object System.Collections.Generic.List[object]
 $running = New-Object System.Collections.ArrayList
 $queue   = [System.Collections.Queue]::Synchronized((New-Object System.Collections.Queue))
+
 foreach ($j in $jobList) { [void]$queue.Enqueue($j) }
 
 $done = 0
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 
-# Launch one OpenSCAD render as a raw System.Diagnostics.Process.
-# Start-Process -NoNewWindow -PassThru drops the process handle, which
-# makes ExitCode come back $null on every job (PowerShell issue #5421),
-# so the pool could never tell success from failure -- every render was
-# reported FAILED even though the STL was written. A raw Process keeps
-# the handle and ExitCode works.
-#
-# stderr/stdout are drained with async reads into Tasks; OpenSCAD's
-# echo() output is large and would otherwise deadlock the child once
-# the OS pipe buffer fills.
 function Start-ScadJob {
     param($Job)
-
     $psi = [System.Diagnostics.ProcessStartInfo]::new()
     if ($UseWine) {
         $psi.FileName                = $WineBin
@@ -754,16 +1235,10 @@ function Start-ScadJob {
 function Complete-ScadJob {
     param($Entry)
     $j = $Entry.Job
-
-    # Belt and braces: if a future PowerShell build ever hands back a null
-    # ExitCode again, treat it as success and let the file size decide.
     $code = $Entry.Proc.ExitCode
     if ($null -eq $code) { $code = 0 }
 
     $size = if (Test-Path -LiteralPath $j.Out) { (Get-Item -LiteralPath $j.Out).Length } else { 0 }
-
-    # OpenSCAD happily writes a valid-but-empty mesh. Anything under a few
-    # hundred bytes has no triangles worth printing.
     $status =
         if ($code -ne 0) { 'FAILED' }
         elseif ($size -lt 300) { 'EMPTY' }
@@ -775,13 +1250,12 @@ function Complete-ScadJob {
                ForEach-Object { $_.Matches.Value } | Select-Object -First 1
     }
 
-    $colour = switch ($status) { 'OK' { 'DarkGray' } 'EMPTY' { 'Yellow' } default { 'Red' } }
-    Write-Host ("[{0,4}/{1}] {2,-7} {3,9:N0} B  {4}" -f `
-        $script:done, $script:total, $status, $size, $j.Name) -ForegroundColor $colour
+    $colour = switch ($status) { 'OK' { 'Green' } 'EMPTY' { 'Yellow' } default { 'Red' } }
+    Write-Host ("[{0,4}/{1}] {2,-7} {3,9:N0} B  {4} ({5:N1}s)" -f `
+        $script:done, $script:total, $status, $size, $j.Name, $Entry.Watch.Elapsed.TotalSeconds) -ForegroundColor $colour
 
     if ($status -eq 'EMPTY') {
-        Write-Host ("           -> no geometry. If this is a *_backing part, check that the plaque " +
-                    "fits: _tb_t() clamps to (wall - text_backing_inset - 0.4).") -ForegroundColor Yellow
+        Write-Host ("           -> No geometry. If this is a *_backing part, check that backing plaque parameters fit.") -ForegroundColor Yellow
     }
     if ($status -eq 'FAILED') {
         $wineNoise = '^[0-9a-f]{4,}:(err|fixme|warn):'
@@ -806,17 +1280,44 @@ function Complete-ScadJob {
 }
 
 while ($queue.Count -gt 0 -or $running.Count -gt 0) {
-
     while ($running.Count -lt $Jobs -and $queue.Count -gt 0) {
         $j = $queue.Dequeue()
 
-        if ((Test-Path -LiteralPath $j.Out) -and -not $Force) {
+        $alreadyDone = $false
+        $skipReason = '(exists)'
+        $size = 0
+
+        if (Test-Path -LiteralPath $j.Out) {
+            $size = (Get-Item -LiteralPath $j.Out).Length
+            if (-not $isOverwrite) {
+                $alreadyDone = $true
+            }
+        } elseif ((-not $isOverwrite) -and $doZip -and $j.ZipPath -and (Test-Path -LiteralPath $j.ZipPath)) {
+            try {
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $zf = [System.IO.Compression.ZipFile]::OpenRead($j.ZipPath)
+                try {
+                    $targetEntry = if ($j.ArcnameInZip) { $j.ArcnameInZip.Replace('\', '/') } else { [IO.Path]::GetFileName($j.Out) }
+                    $entry = $zf.GetEntry($targetEntry)
+                    if ($null -ne $entry) {
+                        $size = $entry.Length
+                        $alreadyDone = $true
+                        $skipReason = "(archived in $([IO.Path]::GetFileName($j.ZipPath)))"
+                    }
+                } finally {
+                    $zf.Dispose()
+                }
+            } catch {}
+        }
+
+        if ($alreadyDone) {
             $done++
-            Write-Host ("[{0,4}/{1}] SKIP    (exists)   {2}" -f $done, $total, $j.Name) -ForegroundColor DarkCyan
+            Write-Host ("[{0,4}/{1}] SKIP    {2,9:N0} B  {3} {4}" -f `
+                $done, $total, $size, $j.Name, $skipReason) -ForegroundColor DarkCyan
             $results.Add([pscustomobject]@{
                 Name = $j.Name; Cartridge = $j.Cart; Pattern = $j.Pattern; Layout = $j.Layout
                 Part = $j.Part; Rounds = $j.Rounds; Status = 'SKIPPED'; ExitCode = 0
-                Bytes = (Get-Item -LiteralPath $j.Out).Length; Seconds = 0
+                Bytes = $size; Seconds = 0
                 File = $j.Out; Fit = $null
             })
             continue
@@ -830,12 +1331,9 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
     for ($i = $running.Count - 1; $i -ge 0; $i--) {
         $entry = $running[$i]
         if ($entry.Proc.HasExited) {
-            # WaitForExit() reaps the child, guarantees ExitCode is final, and
-            # waits for the async pipe readers to finish so .Result can't block.
             $entry.Proc.WaitForExit()
             $entry.Watch.Stop()
             $done++
-            # Flush drained streams to the log file combining stdout and stderr
             $logContent = @(
                 "COMMAND: $(if ($UseWine) { "$WineBin $OpenScadPath" } else { $OpenScadPath }) $($entry.Job.Cmd)",
                 "EXIT CODE: $($entry.Proc.ExitCode)",
@@ -864,7 +1362,77 @@ $sw.Stop()
 Write-Progress -Activity 'Exporting ammo box parts' -Completed
 
 # ============================================================
-#  Summary
+#  Post-Export .Zip Packaging & Source Folder Cleanup
+# ============================================================
+
+if ($doZip) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    Write-Host "`nCreating .zip packages for exported configurations..." -ForegroundColor Cyan
+
+    foreach ($pkgKey in $packages.Keys) {
+        $pkg = $packages[$pkgKey]
+        $folderPath = $pkg.Folder
+        $zipPath = $pkg.ZipPath
+
+        if (-not (Test-Path -LiteralPath $folderPath)) { continue }
+
+        $filesToZip = Get-ChildItem -LiteralPath $folderPath -Recurse -File |
+            Where-Object { $_.Extension -notin @('.zip', '.png') }
+
+        if (-not $filesToZip -or $filesToZip.Count -eq 0) { continue }
+
+        $zipParent = Split-Path -Parent $zipPath
+        if (-not (Test-Path -LiteralPath $zipParent)) {
+            [void](New-Item -ItemType Directory -Force -Path $zipParent)
+        }
+
+        if (Test-Path -LiteralPath $zipPath) {
+            Remove-Item -LiteralPath $zipPath -Force
+        }
+
+        $zf = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($file in $filesToZip) {
+                $arcName = if ($pkg.Type -eq 'ideal') {
+                    $file.FullName.Substring($folderPath.Length).TrimStart('\', '/').Replace('\', '/')
+                } else {
+                    $file.Name
+                }
+                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                    $zf,
+                    $file.FullName,
+                    $arcName,
+                    [System.IO.Compression.CompressionLevel]::Optimal
+                ) | Out-Null
+            }
+        } finally {
+            $zf.Dispose()
+        }
+
+        $zipSize = (Get-Item -LiteralPath $zipPath).Length
+        $relZip = $zipPath.Substring($root.Length).TrimStart('\', '/')
+        Write-Host ("  ZIP {0,9:N0} B  {1}" -f $zipSize, $relZip) -ForegroundColor Green
+
+        if ($doDeleteAfterZip) {
+            try {
+                $verifyZf = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+                $isValid = ($verifyZf.Entries.Count -gt 0)
+                $verifyZf.Dispose()
+
+                if ($isValid -and (Test-Path -LiteralPath $folderPath) -and ($folderPath -ne $root)) {
+                    Remove-Item -LiteralPath $folderPath -Recurse -Force
+                    $relFolder = $folderPath.Substring($root.Length).TrimStart('\', '/')
+                    Write-Host ("  DEL Cleaned source folder: {0}" -f $relFolder) -ForegroundColor Cyan
+                }
+            } catch {
+                Write-Warning "Could not verify or delete source folder '$folderPath': $_"
+            }
+        }
+    }
+}
+
+# ============================================================
+#  Summary & Manifest Generation
 # ============================================================
 
 $manifest = Join-Path $root 'manifest.csv'
@@ -878,7 +1446,7 @@ $skipped = @($results | Where-Object Status -eq 'SKIPPED').Count
 
 Write-Host ''
 Write-Host '════════════════════════════════════════════════════'
-Write-Host ("  OK {0}   empty {1}   failed {2}   skipped {3}   in {4:mm\:ss}" -f `
+Write-Host ("  OK: {0}   Empty: {1}   Failed: {2}   Skipped: {3}   in {4:mm\:ss}" -f `
     $ok, $empty.Count, $failed.Count, $skipped, $sw.Elapsed)
 Write-Host "  Manifest : $manifest"
 Write-Host "  Logs     : $logDir"

@@ -7,14 +7,14 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
 ## Table of Contents
 
 1. [Quick Start Guide](#quick-start-guide)
-2. [Key Features & Engineering Architecture](#key-features--engineering-architecture)
+2. [Core Design & Mechanical Details](#core-design--mechanical-details)
    - [Sliding Rail Lid & Flex Pre-Tension](#sliding-rail-lid--flex-pre-tension)
    - [Captive Print-In-Place Dovetail Latches](#captive-print-in-place-dovetail-latches)
    - [Conical Anti-Lift Interlocks & Snap Detents](#conical-anti-lift-interlocks--snap-detents)
    - [Guaranteed Wall Spacing & Rim Handling](#guaranteed-wall-spacing--rim-handling)
    - [Bottleneck Cartridge Profiling & Bullet Relief](#bottleneck-cartridge-profiling--bullet-relief)
    - [Stripper Clip Modes & Presets](#stripper-clip-modes--presets)
-   - [Dual-Color Lettering & Flush Backing Plaques](#dual-color-lettering--flush-backing-plaques)
+   - [Dual-Color Lettering & Enclosed Backing Plaques](#dual-color-lettering--enclosed-backing-plaques)
    - [Modular Stacking Rings](#modular-stacking-rings)
    - [Bore Lapping Tool](#bore-lapping-tool)
    - [Ammo Can Fitment Engine & Tri-Can Preview](#ammo-can-fitment-engine--tri-can-preview)
@@ -54,7 +54,7 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
 
 ---
 
-## Key Features & Engineering Architecture
+## Core Design & Mechanical Details
 
 ### Sliding Rail Lid & Flex Pre-Tension
 The lid slides onto the box body using 45° overhang guide rails that print without support material:
@@ -63,21 +63,22 @@ The lid slides onto the box body using 45° overhang guide rails that print with
 
 ### Captive Print-In-Place Dovetail Latches
 Active sliding latches on both sides lock the lid to the box body:
-- **Locking Mechanism & Rail Bypass Interlock**: Dovetail sliders are permanently captive within vertical track channels in the lid sidewalls. To achieve a rigid, durable slider thickness (default 2.0 mm, $\ge 1.2\text{ mm}$ minimum), latch thickness can expand through the lid skin directly into the rail zone:
+- **Locking Mechanism & Rail Bypass Interlock**: Dovetail sliders are permanently captive within vertical track channels in the lid sidewalls. To achieve a rigid, durable slider thickness (default 2.0 mm, ≥ 1.2 mm minimum), latch thickness can expand through the lid skin directly into the rail zone:
   - **Open (UP) Position**: The rail tongue profile (plus clearance) is subtracted from the inside wall of the latch slider. When pulled up, the latch rides smoothly along the rail together with the lid.
   - **Locked (DOWN) Position**: A matching dovetail socket is cut directly through the box body sidewall and rail tongue. When the lid is slid shut and the latch is pushed down, the slider drops into the box socket, rigidly locking the lid against slide-off.
+- **Lead-In Guide Chamfer**: A subtle lead-in chamfer is added to the bottom corners of the sliding latches to guide them cleanly into the box channel when closing, sized conservatively so it never acts as a ramp that could push the latches back out under shear pressure.
 - **Assembly Insertion Notch (Plated Latches)**: To allow installing separately printed latches (`latches_plated`), a precision notch is cut through the outer retaining dovetail wall near the top of travel. The narrow slider stem enters through the wider section, and pressing the wide shoulder through the notch requires a slight, positive snap-flex that permanently captures the slider within the track.
-- **Centered Dovetail Flank Detent Engagement**: Detent retention beads on the latch flanks and corresponding track dimples are precisely centered on their respective angled dovetail faces based on the latch thickness and angle, and are bounded to the slider thickness. They positively engage the side channel flanks without protruding through the flat inner or outer faces of the lid, preventing sliding friction or inner wall binding.
+- **Centered Dovetail Flank Detent Engagement**: Detent retention beads on the latch flanks and corresponding track dimples are precisely centered on their respective angled dovetail faces based on the latch thickness and angle, bounded strictly within the slider thickness. They positively engage the side channel flanks without protruding through the flat inner or outer faces of the lid, preventing sliding friction or inner wall binding.
 - **Print-In-Place Separability**: Plated directly in the locked position with built-in air gaps:
   - **Independent X & Y Clearances (`locking_latch_clearance_x = 0.10 mm`, `locking_latch_clearance_y = 0.16 mm`)**: Ensures a tight, wobble-free dovetail fit along the X axis while providing generous clearance across the sidewall thickness (Y axis) to prevent layer fusing during print-in-place bridging.
   - **Vertical Shoulder Air Gap (`locking_latch_vert_clearance = 0.25 mm`)**: Separates horizontal downward-facing latch surfaces from upward-facing lid stop ledges by a full layer height plus clearance, preventing print fusing.
 - **Hexagonal Honeycomb Grip Texture**: Sliders and lid outer sidewalls feature a debossed hexagonal honeycomb grip pattern (`grip_pattern_enable`, `grip_pattern_size = 1.6 mm`, `grip_pattern_depth = 0.40 mm`, `grip_pattern_line_width = 0.45 mm`) providing positive tactile traction for thumb operation.
-- **Manufacturing Modes**: Supports `print_in_place` (integrated into the lid), `separate` (latches printed flat at $Z = 0$ for high-tolerance tuning), or `multimaterial` (latches aligned to lid coordinates for dual-extruder colors).
+- **Manufacturing Modes**: Supports `print_in_place` (integrated into the lid), `separate` (latches printed flat at Z = 0 for high-tolerance tuning), or `multimaterial` (latches aligned to lid coordinates for dual-extruder colors).
 
 ### Conical Anti-Lift Interlocks, Snap Detents & Inner Closure Chamfer
 - **Rear Box Wall Anti-Lift Pins (`rear_interlock_enable`)**: Conical horizontal pins protrude from the rear box wall centered in the lid sidewall footprint (`box_outer_side_wall_thickness / 2`). When the lid is closed, matching conical sockets in the lid slip over these pins, locking the lid against upward peeling or lift-off forces if the box is dropped.
 - **Back Wall Scalloped Inner Chamfer**: A multi-step lead-in ramp chamfer is applied along the entire inner scalloped pocket contour of the rear box wall. When side rail spread forces the lid to bow slightly inward during closure, the lid's leading edge smoothly rides up the ramp instead of catching on the back wall rim.
-- **Forward Rail End Interlocks (`rail_end_interlock_enable`)**: Conical pins at the front of each side rail tongue are centered in the lid sidewall footprint (`box_outer_side_wall_thickness / 2`) and slip into forward lid end-wall guide sockets, ensuring the front lid mouth cannot flare open.
+- **Forward Rail End Interlocks (`rail_end_interlock_enable`)**: Conical pins at the front of each side rail tongue are centered directly on the incenter of the triangular rail tongue profile (equidistant from all three sides). The pin geometry is formed by intersecting the cone with the rail profile so the entire interlock slides cleanly through the rail channel during closure before seating into forward lid guide sockets.
 - **Chamfered Snap Detents (`closure_detent_enable`, `lid_detent_enable`)**: Spherical detents engage matching detent dimples along the rails and rear wall, providing an audible, tactile snap when the lid reaches full closure. Intermediate rail detents automatically position themselves outside the latch slider footprint to guarantee zero interference.
 
 ### Independent Side vs. End Wall Thicknesses
@@ -86,7 +87,10 @@ Active sliding latches on both sides lock the lid to the box body:
 
 ### Guaranteed Wall Spacing & Rim Handling
 - **Guaranteed Solid Walls for Shotshells & Rimmed Rounds**: Pocket radius math calculates the governing boundary `_governing_r = max(cartridge_base_dia, cartridge_rim_dia) / 2`. The cell spacing equation enforces:
-  $$\text{cell\_pitch} = 2 \cdot \text{governing\_r} + \text{box\_inner\_wall\_thickness}$$
+  ```text
+  cell_pitch = 2 * _governing_r + box_inner_wall_thickness
+  ```
+  $$\text{pitch}_{\text{cell}} = 2 \cdot r_{\text{governing}} + t_{\text{inner wall}}$$
   This guarantees that even large-rim cartridges (such as 12 Gauge shotshell rims at 22.73 mm, or .45-70 Government rims at 15.37 mm) always maintain a solid, printable plastic wall between adjacent pockets.
 - **Rim Counterbores**: Rimmed rounds sit recessed into counterbored pockets so cartridge rims rest flush with the pocket deck, keeping overall box height compact and headspace uniform.
 
@@ -106,10 +110,10 @@ For rapid range loading, the box can be configured to hold cartridges organized 
   - `7.62x54mmR (5-rd)`: Mosin-Nagant 5-round clips (17.5 x 3.5 mm).
   - `Custom`: User-defined clip width and thickness.
 
-### Dual-Color Lettering, Neat Backing Plaques & Digital Front Vector Watermark
+### Dual-Color Lettering, Enclosed Backing Plaques & Digital Front Vector Watermark
 - **Automatic Text Scaling (`label_auto_fit`)**: Cartridge name and round count lines automatically scale their font size to fit within the box face geometry without clipping or overflow, with an enforced minimum readable size (2.8 mm).
 - **Multi-Color Inlay Solids (`box_labels`, `lid_labels`)**: Standalone glyph meshes that can be imported into slicers (Bambu Studio, PrusaSlicer, OrcaSlicer) as multi-material parts for crisp multi-color printing.
-- **Neat Rounded Rectangle Backing Plaques (`box_backing`, `lid_backing`)**: Separate printable rectangular plaques with rounded corners automatically scaled to match the text stack bounding box plus margin. They fit inside cavity recesses (`box_with_backing`, `lid_with_backing`) for high-contrast two-tone labeling on transparent or translucent boxes.
+- **Enclosed High-Contrast Backing Plaques (`box_backing`, `lid_backing`)**: Fully internal contrast plaques molded completely encased beneath the outer shell wall. These are not snap-in or surface-recessed; they are designed for multi-material printing (Bambu AMS, Prusa MMU, IDEX) when printing the outer shell in natural or translucent filament. Encasing an opaque backing plaque inside transparent shell material gives sharp, readable contrast behind debossed caliber and round count lettering.
 - **Built-in Digital Front Vector Watermark**: Pure OpenSCAD vector rendering of the Digital Front PCB logo (`watermark_art = "logo"`), featuring high-detail traces and via pads. Automatically activates as fallback when QR code module scaling drops below reliable 3D-printing resolution (< 16 mm).
 
 ### Modular Stacking Rings
@@ -120,9 +124,9 @@ For rapid range loading, the box can be configured to hold cartridges organized 
 
 ### Ammo Can Fitment Engine & Tri-Can Preview
 - **Multi-Orientation Evaluation**: Calculates exact box fitments across all 3 spatial orientations:
-  1. **Upright**: Can resting on its base ($L \times W \times H$).
-  2. **On Side**: Can on its side ($L \times H \times W$).
-  3. **On End**: Can standing on its end ($W \times H \times L$).
+  1. **Upright**: Can resting on its base (L × W × H).
+  2. **On Side**: Can on its side (L × H × W).
+  3. **On End**: Can standing on its end (W × H × L).
 - **Console Leaderboard**: Evaluates box dimensions against can interior envelopes and outputs a ranked leaderboard of up to 20 top packing configurations sorted from highest round capacity to lowest.
 - **Tri-Can Preview (`render_part = "tri_can_preview"`)**: Renders realistic 3D mockups of military ammo cans in all 3 orientations simultaneously, complete with open lids and packed box arrays.
 - **Ideal Ammo Can Fill (`container_ideal_fill_enable`)**: In tapered/trapezoidal cans (such as plastic dry boxes with draft angles), the fitment engine scales upper tier box capacities outward to exploit widening top envelopes while preserving stacking alignment.
@@ -174,8 +178,8 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | `label_show_count` | `true` | Boolean | Debosses a second line indicating total round capacity (e.g. "50 RDS"). |
 | `label_size_lid` | `6.0` | Float [2..20] mm | Target cap height for lid lettering. |
 | `label_rotation_lid` | `90` | Choice [0, 90, 180, 270]° | Text orientation angle on lid face. |
-| `text_backing_lid` | `true` | Boolean | Cuts recess on lid top for flush opaque backing plaque (`lid_backing`). |
-| `text_backing_box` | `false` | Boolean | Cuts recess on box front for flush opaque backing plaque (`box_backing`). |
+| `text_backing_lid` | `true` | Boolean | Encloses internal contrast plaque in lid (requires multi-material; for transparent shells). |
+| `text_backing_box` | `false` | Boolean | Encloses internal contrast plaque in box front wall (requires multi-material; for transparent shells). |
 | `label_font` | `"Overpass:style=Bold"` | String | Installed system font for text debossing. |
 | `label_size_side` | `5.0` | Float [2..20] mm | Target cap height for side wall lettering. |
 | `label_auto_fit` | `true` | Boolean | Automatically scales font size down if text exceeds available face area. |
@@ -371,14 +375,14 @@ Both CLI tools export 13 printable parts by default, supporting single-material,
 
 #### Default Printable Part Suite (13 Parts)
 - `box_no_backing`: Base shell without backing cavity (single-filament or plain prints).
-- `box_with_backing`: Base shell with recessed text backing cavity (requires `text_backing_box = true`).
+- `box_with_backing`: Base shell with internal cavity for enclosed contrast plaque in transparent prints (requires `text_backing_box = true`).
 - `box_labels`: Front/rear embossed text glyph solids and watermark for multi-material color assignment.
-- `box_backing`: Opaque text backing plaque inserts for front/rear walls (requires `text_backing_box = true`).
+- `box_backing`: Enclosed opaque text backing plaques for transparent shell prints (requires `text_backing_box = true`).
 - `lid_pip`: Sliding rail lid with integrated print-in-place captive sliding latches.
 - `lid_no_backing`: Sliding rail lid without text backing cavity (for separate latch assembly).
-- `lid_with_backing`: Sliding rail lid with recessed text backing cavity (requires `text_backing_lid = true`).
+- `lid_with_backing`: Sliding rail lid with internal cavity for enclosed contrast plaque in transparent prints (requires `text_backing_lid = true`).
 - `lid_labels`: Lid top embossed text glyph solids for multi-material color assignment.
-- `lid_backing`: Opaque text backing plaque insert for lid (requires `text_backing_lid = true`).
+- `lid_backing`: Enclosed opaque text backing plaque for transparent shell prints (requires `text_backing_lid = true`).
 - `latches_plated`: Dual locking latch sliders arranged flat on the build plate for standalone printing.
 - `latches_multimaterial`: Dual locking latch sliders positioned in 3D lid location for multi-material slicer grouping.
 - `stacking_lip`: Modular glue-in stacking rim insert.
@@ -424,13 +428,18 @@ python3 export_ammoboxes.py -c "9x19mm" -a 5x10 -D layer_height=0.16 locking_lat
 ```
 
 #### Python CLI Flags Reference
+- `-config`: Path to iterative export configuration text file (e.g. `export_config.txt`). Supports multi-valued combination blocks, scalar overrides, and strict precedence.
 - `-c`, `--cartridge`, `--shell-type`: One or more cartridge names matching `cartridge_db.scad`.
 - `-a`, `--arrangement`, `--layout`: One or more `ROWSxCOLS` strings (e.g. `5x10`, `8x12`).
 - `-p`, `--pattern`: Packing pattern (`hex`, `square`, or `both`). Default: `both`.
-- `--preset`: One or more preset names from `ammo_box.json`.
+- `--preset`: One or more preset names from `ammo_box.json`. Permutes across combinations defined in `-config`.
 - `--preset-file`: Path to presets JSON file (default: `./ammo_box.json`).
 - `--only`: Export only specific part keys from the part table.
 - `--all-parts`: Export all 17 part keys including standalone latches, previews, and lapping tools.
+- `--preview`: Render 1080p 3D assembly preview image (`<config_stem>.png`) placed alongside the `.zip` archive in the parent directory.
+- `--zip`: Bundle each exported configuration into a standalone `<config_stem>.zip` archive. For ideal packing form boxes, all tier layers (`layer0_7rx10c/`, `layers1-3_8rx10c/`) are packaged into a single unified archive per configuration, with corresponding tier preview PNGs placed outside the archive.
+- `-overwrite`, `--overwrite`, `-f`, `--force`: Overwrite existing files on disk instead of skipping them.
+- `-delete-after-zip`, `--delete-after-zip`: In zip mode, delete uncompressed output folder and STL files after verifying archive integrity with `testzip()`. Leaves only `<config_stem>.zip` and `<config_stem>*.png` previews.
 - `-j`, `--jobs`: Concurrent worker processes (default: `4`).
 - `-D`, `--define`: Key-value OpenSCAD variable overrides (e.g. `-D wall_thickness=3.0`).
 - `-o`, `--output-dir`: Output directory root (default: `./stl`).
@@ -438,7 +447,7 @@ python3 export_ammoboxes.py -c "9x19mm" -a 5x10 -D layer_height=0.16 locking_lat
 - `--format`: Mesh format (`binstl`, `asciistl`, `stl`, `3mf`, `off`, `amf`). Default: `binstl`.
 - `--strict`: Enable strict checks (`strict_checks = true`).
 - `--hardwarnings`: Pass `--hardwarnings` to OpenSCAD.
-- `-f`, `--force`: Overwrite existing files on disk.
+- `--check-manifold`: Perform pure-Python 2-manifold topology analysis (watertight, holes, non-manifold edges). Default: enabled.
 - `--dry-run`: Display commands without executing renders.
 
 ---
@@ -463,26 +472,34 @@ The PowerShell script provides complete feature parity on Windows with asynchron
 # Dry-run: view generated command strings
 .\export-ammoboxes.ps1 -Preset "12 Gauge 25rd Square (Sportsman Dry Box)" -DryRun
 
+# Export using a multi-combinational config file with archive cleanup
+.\export-ammoboxes.ps1 -Preset "9mm 30 cal ideal pack" -Config "expconfig_latches.txt" -Force -DeleteAfterZip
+
 # Pass custom parameters via hashtable
 .\export-ammoboxes.ps1 -ShellType "9x19mm" -Arrangement 5x10 -Define @{ layer_height = 0.16; box_outer_side_wall_thickness = 3.2; box_outer_end_wall_thickness = 1.6 }
 ```
 
 #### PowerShell CLI Parameters Reference
-- `-ShellType` (Alias: `-Cartridge`): Array of cartridge names.
-- `-Arrangement` (Alias: `-Layout`): Array of `ROWSxCOLS` strings (e.g. `10x10`, `6x7`).
-- `-Pattern`: `hex`, `square`, or `both` (default: `both`).
-- `-Preset` (Alias: `-p`): Array of preset names from `ammo_box.json`.
+- `-Config` (Aliases: `-ConfigFile`, `-c`): Path to multi-combinational export configuration text file (e.g. `export_config.txt`). Supports multi-valued combination blocks, scalar overrides, and strict precedence.
+- `-ShellType` (Aliases: `-Cartridge`, `-cartridges`, `-shelltype`): Array of cartridge names.
+- `-Arrangement` (Aliases: `-Layout`, `-RowsByCols`, `-arrangement`): Array of `ROWSxCOLS` strings (e.g. `10x10`, `6x7`).
+- `-Pattern` (Alias: `-patterns`): `hex`, `square`, or `both` (default: `both`).
+- `-Preset` (Aliases: `-p`, `-presets`): Array of preset names from `ammo_box.json`. Permutes across combinations defined in `-Config`.
 - `-PresetFile`: Path to presets JSON file (default: `.\ammo_box.json`).
-- `-Only`: Array of part keys to export.
-- `-Jobs`: Number of concurrent OpenSCAD processes (1 to 64, default: `4`).
-- `-Define`: Hashtable of extra OpenSCAD `-D` variables.
-- `-OutputDir`: Root directory for STL output and logs (default: `.\stl`).
-- `-OpenScadPath`: Path to `openscad.exe` (default: nightly path).
+- `-Only` (Aliases: `-output`, `-parts`): Array of specific part keys to export.
+- `-AllParts`: Export all 17 distinct part types including diagnostic previews and standalone latches.
+- `-Preview`: Render 1080p 3D assembly preview image (`<config_stem>.png`) placed alongside the `.zip` archive in the parent directory.
+- `-Zip`: Bundle each exported configuration into a standalone `<config_stem>.zip` archive. For ideal packing form boxes, all tier layers (`layer0_7rx10c/`, `layers1-3_8rx10c/`) are packaged into a single unified archive per configuration, with corresponding tier preview PNGs placed outside the archive.
+- `-Force` (Aliases: `-Overwrite`, `-f`): Overwrite existing files on disk instead of skipping them.
+- `-DeleteAfterZip` (Alias: `-delete_after_zip`): In zip mode, delete uncompressed output folder and STL files after verifying archive integrity. Leaves only `<config_stem>.zip` and `<config_stem>*.png` previews.
+- `-Jobs` (Alias: `-j`): Number of concurrent OpenSCAD processes (1 to 64, default: `4`).
+- `-Define` (Alias: `-D`): Hashtable of extra OpenSCAD variable overrides (`@{ layer_height = 0.20 }`).
+- `-OutputDir` (Aliases: `-Output`, `-o`): Root directory for STL output and logs (default: `.\stl`).
+- `-OpenScadPath`: Path to `openscad.exe` or `openscad.com` (default: nightly path).
 - `-Format`: Export mesh format (default: `binstl`).
-- `-Backend`: Backend selection (`auto`, `backend`, `enable`, `none`). Default: `auto`.
-- `-Strict`: Enable strict assertion checks.
-- `-HardWarnings`: Pass `--hardwarnings` to OpenSCAD.
-- `-Force`: Re-export files that already exist on disk.
+- `-Backend`: Backend selection (`auto`, `backend`, `enable`, `none`). Default: `auto` (probes for Manifold).
+- `-Strict`: Enable strict assertion checks (`strict_checks = true`).
+- `-HardWarnings`: Pass `--hardwarnings` to OpenSCAD so built-in warnings abort the render.
 - `-DryRun`: Print command lines without running renders.
 
 ---
@@ -554,17 +571,30 @@ A specialized, importable profile package is included directly in this repositor
   - **ABS / ASA**: Excellent UV/outdoor durability and temperature resistance. An enclosure is recommended to prevent corner lifting on large boxes.
 
 ### Critical Slicer Settings
-1. **Seam Placement -> Rear / Manual**:
-   - **Crucial Rule**: Never allow layer start seams on the sliding rail surfaces ($Y = 0$ or $Y = \text{box\_depth}$) or on detent studs.
+1. **Bed Adhesion & Outer Brim (Especially Multi-Material Prints)**:
+   - Enable an **Outer Brim (5–8 mm width)** on both box body and lid to eliminate corner peeling and warping, particularly when executing multi-material prints with multiple bed temperature cycles.
+   - **Ideal Packing Stacking Recess Caveat**: On ideal packing form boxes featuring intersecting multi-tier stacking lip channels carved into the box bottom, be aware that slicers may interpret internal channel boundaries as "outer" perimeters. Always set your slicer's brim type strictly to **"Outer brim only"** (not "Auto" or "Outer and inner brim") to avoid generating unwanted brim plastic deep inside the recessed stacking channels.
+2. **Wall Thickness vs. Latch Compatibility Matrix**:
+   - Match your outer side wall thickness (`box_outer_side_wall_thickness`) to your desired latch configuration:
+     - **Ultra-Thin Walls (< 1.6 mm)**: No latches (`locking_latch_enable = false`). The wall envelope cannot accommodate sliding dovetail tracks without breaching pocket bores.
+     - **Thin Walls (1.6 mm – 2.4 mm)**: Plated standalone latches (`latches_plated`) or no latches. Too thin for print-in-place track retention shoulders, but accepts snap-in plated sliders.
+     - **Medium Walls (2.4 mm – 3.2 mm)**: Plated latches, Print-in-Place (PiP) latches (`lid_pip`), or no latches. Optimal for general-purpose high-capacity boxes.
+     - **Thick Walls (> 3.2 mm)**: Print-in-Place (PiP) latches (`lid_pip`) or no latches. Heavy-duty builds with maximum drop-impact resistance.
+3. **Support Enforcers for Print-in-Place (PiP) Latches**:
+   - **No Automatic / Global Supports**: The box body, rails, detents, and latchless lids are 100% support-free.
+   - For `lid_pip` (print-in-place latch lids), use **paint-on Support Enforcers strictly on the bottom edge overhang surfaces of the PiP latches**.
+   - Configure **Supports on build plate only**. Do not enable tree or everywhere supports, as support material inside the dovetail travel tracks will permanently lock the sliders.
+4. **Seam Placement -> Rear / Manual**:
+   - **Crucial Rule**: Never allow layer start seams on the sliding rail surfaces (along the Y rails or box depth) or on detent studs.
    - Set **Seam Position to "Rear"** or manually paint the seam along the fixed rear wall or outer back corners. Seam zits on rails will bind the sliding lid.
-2. **Retraction & Wipe Tuning (Eliminate Pocket Bore Stringing)**:
+5. **Retraction & Wipe Tuning (Eliminate Pocket Bore Stringing)**:
    - Direct Drive: 0.6–0.8 mm retraction length at 35–45 mm/s.
    - Bowden: 3.0–5.0 mm retraction length at 40–50 mm/s.
    - Enable **Wipe while retracting** (OrcaSlicer / Bambu Studio) or **Wipe on loops** (PrusaSlicer) with a wipe distance of 1.5–2.0 mm. This wipes the nozzle inside the wall before traversing open pockets, completely eliminating stringing between pocket bores.
    - Enable **Avoid crossing perimeters / Combing** set to "Within infill".
-3. **Wall Ordering**:
+6. **Wall Ordering**:
    - Set Wall Ordering to **"Inner / Outer / Inner"** or **"Inner walls first"**. This ensures pocket bore diameters and rail tongue dimensions are printed with exact dimensional fidelity without outer wall push-out.
-4. **First Layer Elephant's Foot Compensation**:
+7. **First Layer Elephant's Foot Compensation**:
    - Set Elephant's Foot Compensation to `0.15–0.20 mm`. On the lid (printed upside down with top face on the bed), elephant's foot can mushroom the lower edge of the dovetail latch track if uncompensated.
 
 ---
@@ -635,19 +665,19 @@ The database includes over 110 factory-standard ANSI/SAAMI and CIP specification
 
 ### Ammo Can Presets Database (`ammocan_db.scad`)
 - **Military Steel Cans**:
-  - `.30 Cal (M19A1)`: $255.5 \times 89.0 \times 170.0\text{ mm}$
-  - `.50 Cal (M2A1)`: $279.0 \times 140.0 \times 178.0\text{ mm}$
-  - `.50 Cal Tall (M2A2)`: $280.0 \times 142.0 \times 254.0\text{ mm}$
-  - `Fat 50 (PA-108)`: $305.0 \times 172.0 \times 216.0\text{ mm}$
-  - `40mm (M116A2)`: $444.5 \times 140.0 \times 254.0\text{ mm}$
-  - `20mm (M548)`: $450.0 \times 205.0 \times 355.0\text{ mm}$
-  - `81mm Mortar (PA-156)`: $330.0 \times 135.0 \times 850.0\text{ mm}$
-  - `120mm Mortar (PA-154)`: $790.0 \times 285.0 \times 145.0\text{ mm}$
+  - `.30 Cal (M19A1)`: 255.5 × 89.0 × 170.0 mm
+  - `.50 Cal (M2A1)`: 279.0 × 140.0 × 178.0 mm
+  - `.50 Cal Tall (M2A2)`: 280.0 × 142.0 × 254.0 mm
+  - `Fat 50 (PA-108)`: 305.0 × 172.0 × 216.0 mm
+  - `40mm (M116A2)`: 444.5 × 140.0 × 254.0 mm
+  - `20mm (M548)`: 450.0 × 205.0 × 355.0 mm
+  - `81mm Mortar (PA-156)`: 330.0 × 135.0 × 850.0 mm
+  - `120mm Mortar (PA-154)`: 790.0 × 285.0 × 145.0 mm
 - **Civilian & Plastic Dry Boxes**:
-  - `Plastic 50 Cal`: $290.0 \times 150.0 \times 180.0\text{ mm}$
-  - `Sportsman Dry Box`: $320.0 \times 170.0 \times 125.0\text{ mm}$ (with trapezoidal draft)
-  - `HF Plastic 30 Cal`: $240.0 \times 105.0 \times 125.0\text{ mm}$ (with trapezoidal draft)
-  - `HF Plastic 50 Cal`: $290.0 \times 140.0 \times 170.0\text{ mm}$ (with trapezoidal draft)
+  - `Plastic 50 Cal`: 290.0 × 150.0 × 180.0 mm
+  - `Sportsman Dry Box`: 320.0 × 170.0 × 125.0 mm (with trapezoidal draft)
+  - `HF Plastic 30 Cal`: 240.0 × 105.0 × 125.0 mm (with trapezoidal draft)
+  - `HF Plastic 50 Cal`: 290.0 × 140.0 × 170.0 mm (with trapezoidal draft)
   - `Custom`: Fully customizable length, width, height, and trapezoidal top dimensions.
 
 ---
