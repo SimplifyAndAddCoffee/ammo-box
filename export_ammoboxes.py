@@ -33,15 +33,23 @@ import re
 import json
 import time
 import math
+import shlex
 import shutil
 import zipfile
 import struct
 import argparse
 import subprocess
 import concurrent.futures
+from datetime import datetime, timezone
 from pathlib import Path
 from collections import Counter
 from itertools import product
+
+try:
+    from PIL import Image, ImageChops
+    HAS_PIL = True
+except ImportError:
+    HAS_PIL = False
 
 # ============================================================
 #  Part Table Definitions
@@ -99,9 +107,11 @@ C_BOLD   = "\033[1m"
 
 
 def safe_name(text: str) -> str:
-    """Sanitize string for file / directory names."""
+    """Sanitize string for file / directory names, stripping leading/trailing dots and underscores to prevent hidden files."""
     s = re.sub(r"[^\w\.-]+", "_", str(text))
-    return re.sub(r"_+", "_", s).strip("_")
+    s = re.sub(r"_+", "_", s)
+    s = s.strip("._")
+    return s if s else "unnamed"
 
 
 def scad_literal(val) -> str:
@@ -174,11 +184,14 @@ def parse_config_file(config_path: Path) -> dict:
         text = f.read()
 
     config = {
+        "presets": [],
         "cartridges": [],
         "arrangements": [],
         "output_parts": [],
         "patterns": [],
         "preview": None,
+        "crop_preview": None,
+        "crop_padding": None,
         "zip": None,
         "overwrite": None,
         "delete_after_zip": None,
@@ -244,6 +257,8 @@ def parse_config_file(config_path: Path) -> dict:
                 config["output_parts"] = items
             elif key in ("pattern", "packing", "packing_pattern"):
                 config["patterns"] = items
+            elif key in ("preset", "presets"):
+                config["presets"] = items
             else:
                 # Custom parameter combination (e.g. locking_latch_enable = { true, false })
                 config["combinations"][raw_key] = items
@@ -264,12 +279,25 @@ def parse_config_file(config_path: Path) -> dict:
 
             if key in ("preview", "preview_enable", "assembly_preview"):
                 config["preview"] = bool(val_parsed)
+            elif key in ("crop_preview", "crop_previews", "croppreview", "autocrop", "auto_crop"):
+                config["crop_preview"] = bool(val_parsed)
+            elif key in ("crop_padding", "croppadding", "preview_padding"):
+                try:
+                    config["crop_padding"] = int(val_parsed)
+                except ValueError:
+                    config["crop_padding"] = 30
             elif key in ("zip", "zip_enable", "create_zip"):
                 config["zip"] = bool(val_parsed)
             elif key in ("overwrite", "force"):
                 config["overwrite"] = bool(val_parsed)
             elif key in ("delete_after_zip", "delete_source_after_zip", "cleanup_zip", "delete_files_after_zip"):
                 config["delete_after_zip"] = bool(val_parsed)
+            elif key in ("manifold_only", "require_manifold"):
+                config["manifold_only"] = bool(val_parsed)
+            elif key in ("repair", "repair_mesh", "pymeshfix"):
+                config["repair_mesh"] = bool(val_parsed)
+            elif key in ("clean_manifest", "cleanmanifest"):
+                config["clean_manifest"] = bool(val_parsed)
             elif key in ("shelltype", "cartridge", "cartridges", "shell", "selected_cartridge_name"):
                 config["cartridges"] = [val]
             elif key in ("arrangement", "arrangements", "layout", "layouts"):
@@ -278,6 +306,8 @@ def parse_config_file(config_path: Path) -> dict:
                 config["output_parts"] = [val]
             elif key in ("pattern", "packing", "packing_pattern"):
                 config["patterns"] = [val]
+            elif key in ("preset", "presets"):
+                config["presets"] = [val]
             else:
                 config["scalars"][raw_key] = val_parsed
             i += 1
@@ -286,6 +316,83 @@ def parse_config_file(config_path: Path) -> dict:
         i += 1
 
     return config
+
+
+# ============================================================
+#  Mesh Repair (Optional Phase 2: pymeshfix)
+# ============================================================
+
+def repair_mesh_pymeshfix(stl_path: Path) -> dict:
+    """Repair non-manifold mesh using pymeshfix if installed."""
+    try:
+        import pymeshfix
+    except ImportError:
+        return {"repaired": False, "error": "pymeshfix not installed (install via: pip install pymeshfix)"}
+
+    try:
+        mfix = pymeshfix.MeshFix()
+        mfix.load_file(str(stl_path))
+        mfix.repair(verbose=False)
+        mfix.write_file(str(stl_path))
+        return {"repaired": True, "error": None}
+    except Exception as ex:
+        try:
+            tin = pymeshfix.PyTMesh()
+            tin.load_file(str(stl_path))
+            tin.clean(verbose=False)
+            tin.write_file(str(stl_path))
+            return {"repaired": True, "error": None}
+        except Exception as ex2:
+            return {"repaired": False, "error": f"{ex}; {ex2}"}
+
+
+# ============================================================
+#  Preview Image Cropper
+# ============================================================
+
+def autocrop_image(img_path: Path, padding: int = 30) -> bool:
+    """
+    Crop excess background whitespace / canvas margins around rendered 3D objects.
+    Detects background color by corner sampling and computes the difference bounding box.
+    Returns True if successfully cropped and saved, False otherwise.
+    """
+    if not HAS_PIL:
+        return False
+    try:
+        with Image.open(img_path) as im:
+            rgb_im = im.convert("RGB")
+            w, h = rgb_im.size
+            if w <= 0 or h <= 0:
+                return False
+
+            corners = [
+                rgb_im.getpixel((0, 0)),
+                rgb_im.getpixel((w - 1, 0)),
+                rgb_im.getpixel((0, h - 1)),
+                rgb_im.getpixel((w - 1, h - 1)),
+            ]
+            bg_color = Counter(corners).most_common(1)[0][0]
+            bg = Image.new("RGB", (w, h), bg_color)
+            diff = ImageChops.difference(rgb_im, bg)
+            bbox = diff.getbbox()
+            if not bbox:
+                return False
+
+            left, upper, right, lower = bbox
+            crop_box = (
+                max(0, left - padding),
+                max(0, upper - padding),
+                min(w, right + padding),
+                min(h, lower + padding),
+            )
+            if crop_box == (0, 0, w, h):
+                return False
+
+            cropped = im.crop(crop_box)
+            cropped.save(img_path)
+            return True
+    except Exception:
+        return False
 
 
 # ============================================================
@@ -371,8 +478,7 @@ def check_stl_manifold(stl_path: Path) -> dict:
         is_watertight = (
             boundary_edges == 0 and
             non_manifold_edges == 0 and
-            inverted_edges == 0 and
-            degenerate_count == 0
+            inverted_edges == 0
         )
 
         return {
@@ -412,10 +518,17 @@ def detect_openscad(explicit_bin: str = None) -> list:
         return "wine"
 
     if explicit_bin:
-        p = Path(explicit_bin)
-        if sys.platform != "win32" and p.suffix.lower() in [".exe", ".com"]:
-            return [_find_wine(), str(p.resolve())]
-        return [str(p.resolve()) if p.exists() else explicit_bin]
+        parts = shlex.split(explicit_bin) if " " in explicit_bin.strip() else [explicit_bin]
+        if len(parts) > 1 and Path(parts[0]).name.lower() in ("wine", "wine64"):
+            p = Path(parts[1])
+            return [parts[0], str(p.resolve()) if p.exists() else parts[1]]
+        elif len(parts) == 1:
+            p = Path(parts[0])
+            if sys.platform != "win32" and p.suffix.lower() in [".exe", ".com"]:
+                return [_find_wine(), str(p.resolve()) if p.exists() else parts[0]]
+            return [str(p.resolve()) if p.exists() else parts[0]]
+        else:
+            return parts
 
     env_bin = os.environ.get("OPENSCAD_BIN")
     if env_bin:
@@ -487,11 +600,15 @@ def detect_backend(scad_cmd: list, mode: str) -> list:
 
 
 def parse_arrangement(arr_str: str) -> tuple:
-    """Parse ROWSxCOLS string into (rows, cols, tag)."""
-    m = re.match(r"^\s*(\d+)\s*[xX*]\s*(\d+)\s*$", arr_str)
-    if not m:
-        raise ValueError(f"Arrangement '{arr_str}' is not in ROWSxCOLS format (e.g. 10x12, 8*14).")
-    r, c = int(m.group(1)), int(m.group(2))
+    """Parse ROWSxCOLS or #rx#c string into (rows, cols, tag)."""
+    m_cr = re.match(r"^\s*(\d+)\s*c[xX*]?\s*(\d+)\s*r\s*$", arr_str, re.IGNORECASE)
+    if m_cr:
+        c, r = int(m_cr.group(1)), int(m_cr.group(2))
+    else:
+        m_rc = re.match(r"^\s*(\d+)\s*(?:rx|r|[xX*])\s*(\d+)\s*c?\s*$", arr_str, re.IGNORECASE)
+        if not m_rc:
+            raise ValueError(f"Arrangement '{arr_str}' is not in ROWSxCOLS format (e.g. 10rx12c, 10x12).")
+        r, c = int(m_rc.group(1)), int(m_rc.group(2))
     if not (1 <= r <= 40 and 1 <= c <= 40):
         raise ValueError(f"Arrangement '{arr_str}' rows and columns must be between 1 and 40.")
     return r, c, f"{r}rx{c}c"
@@ -566,7 +683,7 @@ def probe_ideal_tiers(
             content = proc.stderr + "\n" + proc.stdout
 
         tier_pattern = re.compile(
-            r'Tier\s+(\d+)\s*\([^)]*\):\s*(\d+)x(\d+)\s+pockets\s*=\s*(\d+)\s+rds/box'
+            r'Tier\s+(\d+)\s*\([^)]*\):\s*(?:(\d+)rx(\d+)c|(\d+)x(\d+))\s+pockets\s*=\s*(\d+)\s+rds/box'
         )
         matches = tier_pattern.findall(content)
         if not matches:
@@ -574,18 +691,22 @@ def probe_ideal_tiers(
 
         tier_levels = {}
         tier_info = {}
-        for k_str, c_str, r_str, rds_str in matches:
-            k = int(k_str)
-            c = int(c_str)
-            r = int(r_str)
-            rds = int(rds_str)
-            key = (c, r)
+        for match in matches:
+            k = int(match[0])
+            rds = int(match[5])
+            if match[1] and match[2]:
+                r = int(match[1])
+                c = int(match[2])
+            else:
+                r = int(match[3])
+                c = int(match[4])
+            key = (r, c)
             if key not in tier_levels:
                 tier_levels[key] = []
                 tier_info[key] = {
                     "tier_idx": k,
-                    "cols": c,
                     "rows": r,
+                    "cols": c,
                     "rounds": rds,
                 }
             tier_levels[key].append(k)
@@ -595,8 +716,8 @@ def probe_ideal_tiers(
             levels = tier_levels[key]
             unique_tiers.append({
                 "tier_idx": info["tier_idx"],
-                "cols": info["cols"],
                 "rows": info["rows"],
+                "cols": info["cols"],
                 "rounds": info["rounds"],
                 "layers": levels,
                 "layer_str": format_layer_str(levels),
@@ -689,6 +810,19 @@ def run_job(job: dict) -> dict:
         manifold_res = None
         if status == "OK" and not is_preview and job.get("check_manifold", True):
             manifold_res = check_stl_manifold(Path(out_file))
+            if job.get("repair_mesh") and manifold_res and not manifold_res.get("is_watertight", False):
+                rep_res = repair_mesh_pymeshfix(Path(out_file))
+                if rep_res.get("repaired"):
+                    manifold_res = check_stl_manifold(Path(out_file))
+                    manifold_res["repaired"] = True
+                else:
+                    manifold_res["repair_error"] = rep_res.get("error")
+
+        # Autocrop preview image if requested
+        if status == "OK" and is_preview and job.get("crop_preview", True):
+            if autocrop_image(Path(out_file), padding=job.get("crop_padding", 30)):
+                if os.path.isfile(out_file):
+                    size = os.path.getsize(out_file)
 
         return {
             "job": job,
@@ -773,6 +907,18 @@ def main():
         help="Disable preview image generation."
     )
     parser.add_argument(
+        "--crop-preview", action="store_true", default=None,
+        help="Automatically crop excess background whitespace around preview PNG renders (default: enabled)."
+    )
+    parser.add_argument(
+        "--no-crop-preview", action="store_false", dest="crop_preview",
+        help="Disable automatic cropping of preview PNG renders."
+    )
+    parser.add_argument(
+        "--crop-padding", type=int, default=None,
+        help="Padding in pixels around model when cropping preview PNG renders (default: 30)."
+    )
+    parser.add_argument(
         "--zip", "-zip", action="store_true", default=None,
         help="Bundle each unique configuration folder into a standalone .zip archive."
     )
@@ -793,8 +939,20 @@ def main():
         help="Root directory for exported STLs and logs (default: ./stl)."
     )
     parser.add_argument(
-        "--openscad", default=None,
-        help="Path to OpenSCAD executable (or wine exe). Auto-detects nightly if omitted."
+        "--openscad", "--openscad-path", default=None,
+        help="Path to OpenSCAD executable (or wine exe/com). Auto-detects nightly if omitted."
+    )
+    parser.add_argument(
+        "--manifold-only", "--require-manifold", action="store_true", dest="manifold_only",
+        help="Abort immediately if Manifold backend is not available, preventing accidental slow CGAL renders."
+    )
+    parser.add_argument(
+        "--repair", "--repair-mesh", action="store_true", dest="repair_mesh",
+        help="Attempt automated mesh repair using pymeshfix if non-manifold geometry is detected."
+    )
+    parser.add_argument(
+        "--clean-manifest", action="store_true", dest="clean_manifest",
+        help="Prune records from manifest.csv whose files no longer exist on disk."
     )
     parser.add_argument(
         "--format", choices=["binstl", "asciistl", "stl", "3mf", "off", "amf"], default="binstl",
@@ -872,6 +1030,23 @@ def main():
             print(f"{C_RED}Error reading config file: {err}{C_RESET}", file=sys.stderr)
             sys.exit(1)
 
+    # Enforce manifold-only requirement if requested via flag, config, or env var
+    manifold_req = (
+        args.manifold_only or
+        (file_cfg.get("manifold_only") is True) or
+        (os.environ.get("OPENSCAD_MANIFOLD_ONLY", "").strip().lower() in ("1", "true"))
+    )
+    if manifold_req and not backend_args:
+        print(f"\n{C_RED}{C_BOLD}Error: Manifold backend is required (--manifold-only was specified), "
+              f"but the detected OpenSCAD binary ({' '.join(scad_cmd)}) does not support Manifold.{C_RESET}\n"
+              f"OpenSCAD reported no --backend=Manifold or --enable=manifold support.\n"
+              f"Aborting export to prevent slow rendering under CGAL.\n",
+              file=sys.stderr)
+        sys.exit(1)
+
+    do_repair = args.repair_mesh or (file_cfg.get("repair_mesh") is True)
+    do_clean_manifest = args.clean_manifest or (file_cfg.get("clean_manifest") is True)
+
     # Resolve settings with CLI > Config > Default precedence
     cartridges = args.cartridges if args.cartridges is not None else file_cfg.get("cartridges", [])
     arrangements = args.arrangements if args.arrangements is not None else file_cfg.get("arrangements", [])
@@ -908,6 +1083,12 @@ def main():
 
     # Preview and Zip flags
     do_preview = args.preview if args.preview is not None else file_cfg.get("preview", False)
+    crop_preview = args.crop_preview if args.crop_preview is not None else (
+        file_cfg.get("crop_preview") if file_cfg.get("crop_preview") is not None else True
+    )
+    crop_padding = args.crop_padding if args.crop_padding is not None else (
+        file_cfg.get("crop_padding") if file_cfg.get("crop_padding") is not None else 30
+    )
     do_zip = args.zip if args.zip is not None else file_cfg.get("zip", False)
 
     # Overwrite and Delete-After-Zip flags
@@ -938,7 +1119,11 @@ def main():
     # Build targets
     targets = []
 
-    if args.preset:
+    presets_arg = args.preset if args.preset is not None else file_cfg.get("presets", file_cfg.get("preset"))
+    if isinstance(presets_arg, str):
+        presets_arg = [presets_arg]
+
+    if presets_arg:
         preset_file = Path(args.preset_file)
         if not preset_file.is_file():
             print(f"{C_RED}Error: Preset file {preset_file} not found.{C_RESET}", file=sys.stderr)
@@ -948,10 +1133,20 @@ def main():
 
         tier_probe_cache = {}
 
-        for pname in args.preset:
+        for raw_pname in presets_arg:
+            pname = raw_pname
             if pname not in presets_data:
-                print(f"{C_YELLOW}Warning: Preset '{pname}' not found in {preset_file}, skipping.{C_RESET}")
-                continue
+                # Flexible match: case-insensitive and leading-dot-insensitive fallback
+                candidates = [
+                    k for k in presets_data.keys()
+                    if k.lower() == pname.lower()
+                    or k.lstrip(".").lower() == pname.lstrip(".").lower()
+                ]
+                if candidates:
+                    pname = candidates[0]
+                else:
+                    print(f"{C_YELLOW}Warning: Preset '{raw_pname}' not found in {preset_file}, skipping.{C_RESET}")
+                    continue
             pset = presets_data[pname]
 
             for combo in combo_products:
@@ -975,7 +1170,7 @@ def main():
                         if unique_tiers:
                             print(f"{C_CYAN}Preset '{pname}' has ideal fill enabled: discovered {len(unique_tiers)} unique tier(s):{C_RESET}")
                             for ut in unique_tiers:
-                                print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['cols']}x{ut['rows']} pockets ({ut['rows']}rx{ut['cols']}c, {ut['rounds']} rds/box)")
+                                print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['rows']}rx{ut['cols']}c ({ut['rounds']} rds/box)")
 
                     if unique_tiers:
                         for ut in unique_tiers:
@@ -1032,7 +1227,7 @@ def main():
                             if unique_tiers:
                                 print(f"{C_CYAN}Ideal fill enabled for {cart} {pat} {tag}: discovered {len(unique_tiers)} unique tier(s):{C_RESET}")
                                 for ut in unique_tiers:
-                                    print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['cols']}x{ut['rows']} pockets ({ut['rows']}rx{ut['cols']}c, {ut['rounds']} rds/box)")
+                                    print(f"  -> {ut['layer_str'].capitalize()} (Tier {ut['tier_idx']}): {ut['rows']}rx{ut['cols']}c ({ut['rounds']} rds/box)")
                                     targets.append({
                                         "cartridge": cart,
                                         "pattern": pat,
@@ -1061,6 +1256,8 @@ def main():
                             "preset_defs": {},
                             "combo_defs": combo,
                         })
+    elif do_clean_manifest:
+        pass
     else:
         print(f"{C_RED}Error: Must provide cartridges and arrangements (via CLI or config file), or --preset.{C_RESET}", file=sys.stderr)
         parser.print_help()
@@ -1069,6 +1266,66 @@ def main():
     # Build job list
     out_root = Path(args.output_dir).resolve()
     log_dir = out_root / "_logs"
+
+    if do_clean_manifest and not targets:
+        manifest_path = out_root / "manifest.csv"
+        existing_records = {}
+        if manifest_path.is_file():
+            try:
+                with open(manifest_path, "r", encoding="utf-8", errors="replace") as f:
+                    header_line = f.readline()
+                    if header_line:
+                        headers = [h.strip().strip('"') for h in header_line.split(",")]
+                        for line in f:
+                            if not line.strip():
+                                continue
+                            parts = [p.strip().strip('"') for p in re.split(r',(?=(?:[^"]*"[^"]*")*[^"]*$)', line.strip())]
+                            if len(parts) >= 6:
+                                rec = dict(zip(headers, parts))
+                                k = rec.get("File") or rec.get("Name")
+                                if k:
+                                    existing_records[k] = rec
+            except Exception as e:
+                print(f"{C_YELLOW}Warning: Could not read existing manifest.csv: {e}{C_RESET}")
+
+        pruned = {}
+        for k, rec in existing_records.items():
+            f_path = Path(rec.get("File", ""))
+            if f_path.is_file():
+                pruned[k] = rec
+            else:
+                found_in_zip = False
+                curr = f_path.parent
+                while curr and curr != out_root.parent and curr != curr.parent:
+                    for z in curr.glob("*.zip"):
+                        try:
+                            with zipfile.ZipFile(z, "r") as zf:
+                                if any(f_path.name in name for name in zf.namelist()):
+                                    found_in_zip = True
+                                    break
+                        except Exception:
+                            pass
+                    if found_in_zip:
+                        break
+                    curr = curr.parent
+                if found_in_zip:
+                    pruned[k] = rec
+
+        cleaned_count = len(existing_records) - len(pruned)
+        with open(manifest_path, "w", encoding="utf-8") as f:
+            f.write("Name,Cartridge,Pattern,Layout,Part,Rounds,Status,ExitCode,Bytes,Seconds,File,Fit,Watertight,Triangles,Timestamp,Source\n")
+            sorted_records = sorted(
+                pruned.values(),
+                key=lambda x: (x.get("Cartridge", ""), x.get("Pattern", ""), x.get("Layout", ""), x.get("Part", ""), x.get("Name", ""))
+            )
+            for r in sorted_records:
+                fit_val = f'"{r.get("Fit", "")}"' if r.get("Fit") else ""
+                f.write(f'"{r.get("Name","")}","{r.get("Cartridge","")}","{r.get("Pattern","")}","{r.get("Layout","")}","{r.get("Part","")}",'
+                        f'{r.get("Rounds","0")},"{r.get("Status","")}",{r.get("ExitCode","0")},{r.get("Bytes","0")},{r.get("Seconds","0")},'
+                        f'"{r.get("File","")}",{fit_val},{r.get("Watertight","")},{r.get("Triangles","")},'
+                        f'"{r.get("Timestamp","")}","{r.get("Source","")}"\n')
+        print(f"{C_GREEN}Manifest cleaned: pruned {cleaned_count} missing record(s). Kept {len(pruned)} record(s).{C_RESET}")
+        return
     job_list = []
     packages = {}  # Map: pkg_key -> { "type": "ideal"|"standard", "folder": Path, "zip_path": Path, "config_stem": str }
     unique_folders = set()
@@ -1198,6 +1455,8 @@ def main():
                 "log": str(preview_log),
                 "cmd": p_cmd,
                 "is_preview": True,
+                "crop_preview": crop_preview,
+                "crop_padding": crop_padding,
                 "check_manifold": False,
                 "zip_path": None,
             })
@@ -1252,6 +1511,7 @@ def main():
                 "cmd": cmd,
                 "is_preview": False,
                 "check_manifold": args.check_manifold,
+                "repair_mesh": do_repair,
                 "zip_path": zip_path,
                 "arcname_in_zip": part_zip_name,
             })
@@ -1326,7 +1586,12 @@ def main():
                 m_info = ""
                 if res.get("manifold") and res["manifold"].get("valid"):
                     mf = res["manifold"]
-                    m_info = f" {C_GRAY}[2-manifold: {mf['triangles']:,} tris]{C_RESET}" if mf["is_watertight"] else f" {C_YELLOW}[holes:{mf['boundary_edges']}, non-manifold:{mf['non_manifold_edges']}]{C_RESET}"
+                    if mf.get("repaired"):
+                        m_info = f" {C_GREEN}[repaired 2-manifold: {mf['triangles']:,} tris]{C_RESET}"
+                    elif mf["is_watertight"]:
+                        m_info = f" {C_GRAY}[2-manifold: {mf['triangles']:,} tris]{C_RESET}"
+                    else:
+                        m_info = f" {C_YELLOW}[holes:{mf['boundary_edges']}, non-manifold:{mf['non_manifold_edges']}]{C_RESET}"
 
                 print(f"[{idx:4d}/{total_jobs}] {color}{res['status']:<7}{C_RESET} {res['size']:9,d} B  {j['name']} ({res['seconds']}s){m_info}")
 
@@ -1354,19 +1619,138 @@ def main():
 
     total_wall = time.time() - start_wall
 
-    # Write CSV manifest
+    now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    src_label = args.preset[0] if (args.preset and len(args.preset) == 1) else (Path(args.config).name if args.config else "CLI")
+
+    # Generate package-local manifest.json for each package before archiving
+    for pkg_key, pkg in packages.items():
+        folder = pkg["folder"]
+        if not folder.is_dir():
+            continue
+        pkg_manifest = {
+            "name": pkg["config_stem"],
+            "type": pkg["type"],
+            "timestamp": now_iso,
+            "source": src_label,
+            "archive": pkg["zip_path"].name,
+            "files": [p.name for p in sorted(folder.glob("*.*")) if p.suffix not in [".zip", ".png"] and p.name != "manifest.json"],
+        }
+        try:
+            with open(folder / "manifest.json", "w", encoding="utf-8") as jf:
+                json.dump(pkg_manifest, jf, indent=2)
+        except Exception as e:
+            print(f"{C_YELLOW}Warning: Could not write {folder}/manifest.json: {e}{C_RESET}")
+
+    # Write / Upsert CSV manifest
     manifest_path = out_root / "manifest.csv"
+    existing_records = {}
+    if manifest_path.is_file():
+        try:
+            with open(manifest_path, "r", encoding="utf-8", errors="replace") as f:
+                header_line = f.readline()
+                if header_line:
+                    headers = [h.strip().strip('"') for h in header_line.split(",")]
+                    for line in f:
+                        if not line.strip():
+                            continue
+                        parts = [p.strip().strip('"') for p in re.split(r',(?=(?:[^"]*"[^"]*")*[^"]*$)', line.strip())]
+                        if len(parts) >= 6:
+                            rec = dict(zip(headers, parts))
+                            k = rec.get("File") or rec.get("Name")
+                            if k:
+                                existing_records[k] = rec
+        except Exception as e:
+            print(f"{C_YELLOW}Warning: Could not read existing manifest.csv: {e}{C_RESET}")
+
+    # Prune records whose files are gone if clean_manifest requested
+    if do_clean_manifest:
+        pruned = {}
+        for k, rec in existing_records.items():
+            f_path = Path(rec.get("File", ""))
+            if f_path.is_file():
+                pruned[k] = rec
+            else:
+                found_in_zip = False
+                curr = f_path.parent
+                while curr and curr != out_root.parent and curr != curr.parent:
+                    for z in curr.glob("*.zip"):
+                        try:
+                            with zipfile.ZipFile(z, "r") as zf:
+                                if any(f_path.name in name for name in zf.namelist()):
+                                    found_in_zip = True
+                                    break
+                        except Exception:
+                            pass
+                    if found_in_zip:
+                        break
+                    curr = curr.parent
+                if found_in_zip:
+                    pruned[k] = rec
+        cleaned_count = len(existing_records) - len(pruned)
+        if cleaned_count > 0:
+            print(f"Manifest: pruned {cleaned_count} missing record(s).")
+        existing_records = pruned
+
+    # Upsert current batch results
+    for r in results:
+        f_key = str(r["file"])
+        prev_rec = existing_records.get(f_key, {})
+
+        fit_str = r["fit"] if r["fit"] else prev_rec.get("Fit", "")
+        wt_str = ""
+        tri_str = ""
+        if r.get("manifold") and r["manifold"].get("valid"):
+            wt_str = "true" if r["manifold"]["is_watertight"] else "false"
+            tri_str = str(r["manifold"]["triangles"])
+        elif prev_rec.get("Watertight"):
+            wt_str = prev_rec["Watertight"]
+            tri_str = prev_rec.get("Triangles", "")
+        elif r["status"] == "SKIPPED" and Path(f_key).is_file() and not Path(f_key).name.endswith(".png"):
+            # Backfill topology check for existing STL if missing
+            m_res = check_stl_manifold(Path(f_key))
+            if m_res and m_res.get("valid"):
+                wt_str = "true" if m_res["is_watertight"] else "false"
+                tri_str = str(m_res["triangles"])
+
+        rec_status = r["status"]
+        if rec_status == "SKIPPED" and prev_rec.get("Status") and prev_rec["Status"] != "SKIPPED":
+            rec_status = prev_rec["Status"]
+
+        rec_time = prev_rec.get("Timestamp") if r["status"] == "SKIPPED" and prev_rec.get("Timestamp") else now_iso
+        rec_src = prev_rec.get("Source") if r["status"] == "SKIPPED" and prev_rec.get("Source") else src_label
+
+        existing_records[f_key] = {
+            "Name": r["name"],
+            "Cartridge": r["cartridge"],
+            "Pattern": r["pattern"],
+            "Layout": r["layout"],
+            "Part": r["part"],
+            "Rounds": str(r["rounds"]),
+            "Status": rec_status,
+            "ExitCode": str(r["exit_code"]) if r["status"] != "SKIPPED" else prev_rec.get("ExitCode", "0"),
+            "Bytes": str(r["bytes"]),
+            "Seconds": str(r["seconds"]) if r["status"] != "SKIPPED" else prev_rec.get("Seconds", "0"),
+            "File": str(r["file"]),
+            "Fit": fit_str,
+            "Watertight": wt_str,
+            "Triangles": tri_str,
+            "Timestamp": rec_time,
+            "Source": rec_src,
+        }
+
+    # Write sorted master catalog
     with open(manifest_path, "w", encoding="utf-8") as f:
-        f.write("Name,Cartridge,Pattern,Layout,Part,Rounds,Status,ExitCode,Bytes,Seconds,File,Fit,Watertight,Triangles\n")
-        for r in sorted(results, key=lambda x: (x["cartridge"], x["pattern"], x["layout"], x["part"])):
-            fit_str = f'"{r["fit"]}"' if r["fit"] else ""
-            wt_str = ""
-            tri_str = ""
-            if r.get("manifold") and r["manifold"].get("valid"):
-                wt_str = "true" if r["manifold"]["is_watertight"] else "false"
-                tri_str = str(r["manifold"]["triangles"])
-            f.write(f'"{r["name"]}","{r["cartridge"]}","{r["pattern"]}","{r["layout"]}","{r["part"]}",{r["rounds"]},'
-                    f'"{r["status"]}",{r["exit_code"]},{r["bytes"]},{r["seconds"]},"{r["file"]}",{fit_str},{wt_str},{tri_str}\n')
+        f.write("Name,Cartridge,Pattern,Layout,Part,Rounds,Status,ExitCode,Bytes,Seconds,File,Fit,Watertight,Triangles,Timestamp,Source\n")
+        sorted_records = sorted(
+            existing_records.values(),
+            key=lambda x: (x.get("Cartridge", ""), x.get("Pattern", ""), x.get("Layout", ""), x.get("Part", ""), x.get("Name", ""))
+        )
+        for r in sorted_records:
+            fit_val = f'"{r.get("Fit", "")}"' if r.get("Fit") else ""
+            f.write(f'"{r.get("Name","")}","{r.get("Cartridge","")}","{r.get("Pattern","")}","{r.get("Layout","")}","{r.get("Part","")}",'
+                    f'{r.get("Rounds","0")},"{r.get("Status","")}",{r.get("ExitCode","0")},{r.get("Bytes","0")},{r.get("Seconds","0")},'
+                    f'"{r.get("File","")}",{fit_val},{r.get("Watertight","")},{r.get("Triangles","")},'
+                    f'"{r.get("Timestamp","")}","{r.get("Source","")}"\n')
 
     # Bundle each unique configuration into a .zip archive if requested
     if do_zip:

@@ -76,6 +76,17 @@
 .PARAMETER Preview
     Render 1080p 3D assembly preview image (<config_stem>.png) placed outside the archive.
 
+.PARAMETER CropPreview
+    Automatically crop excess background whitespace around preview PNG renders (default: enabled).
+    Alias: -croppreview.
+
+.PARAMETER NoCropPreview
+    Disable automatic cropping of preview PNG renders.
+
+.PARAMETER CropPadding
+    Padding in pixels around model when cropping preview PNG renders (default: 30).
+    Aliases: -croppadding, -PreviewPadding.
+
 .PARAMETER Zip
     Bundle each exported configuration into a standalone .zip archive.
 
@@ -155,6 +166,14 @@ param(
 
     [switch] $Preview,
 
+    [Alias('croppreview')]
+    [switch] $CropPreview,
+
+    [switch] $NoCropPreview,
+
+    [Alias('croppadding', 'PreviewPadding')]
+    [int] $CropPadding = 30,
+
     [switch] $Zip,
 
     [switch] $Strict,
@@ -166,6 +185,11 @@ param(
 
     [Alias('delete_after_zip')]
     [switch] $DeleteAfterZip,
+
+    [Alias('RequireManifold')]
+    [switch] $ManifoldOnly,
+
+    [switch] $CleanManifest,
 
     [switch] $DryRun
 )
@@ -229,7 +253,9 @@ function ConvertTo-ScadLiteral {
 function Get-SafeName {
     param([string] $Text)
     $s = $Text -replace '[^\w\.\-]+', '_'
-    return ($s -replace '_+', '_').Trim('_')
+    $s = $s -replace '_+', '_'
+    $s = $s -replace '^[._]+', '' -replace '[._]+$', ''
+    if ($s) { return $s } else { return 'unnamed' }
 }
 
 function Format-LayerStr {
@@ -262,6 +288,115 @@ function Test-IdealPack {
     return ([string]$val).Trim().ToLower() -in @('true', '1')
 }
 
+function Invoke-AutoCropImage {
+    param(
+        [Parameter(Mandatory=$true)]
+        [string]$ImagePath,
+        [int]$Padding = 30
+    )
+
+    if (-not (Test-Path -LiteralPath $ImagePath)) { return $false }
+
+    try {
+        Add-Type -AssemblyName System.Drawing -ErrorAction Stop
+    } catch {
+        return $false
+    }
+
+    if (-not ([System.Management.Automation.PSTypeName]'AmmoBoxCropper').Type) {
+        try {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Runtime.InteropServices;
+
+public class AmmoBoxCropper {
+    public static bool CropImage(string path, int padding) {
+        if (!File.Exists(path)) return false;
+        try {
+            byte[] fileBytes = File.ReadAllBytes(path);
+            using (var ms = new MemoryStream(fileBytes))
+            using (var bmp = new Bitmap(ms)) {
+                int w = bmp.Width;
+                int h = bmp.Height;
+                if (w <= 0 || h <= 0) return false;
+
+                Color c0 = bmp.GetPixel(0, 0);
+                Color c1 = bmp.GetPixel(w - 1, 0);
+                Color c2 = bmp.GetPixel(0, h - 1);
+                Color c3 = bmp.GetPixel(w - 1, h - 1);
+
+                Color bg = c0;
+                if (c1 == c2 || c1 == c3) bg = c1;
+                else if (c2 == c3) bg = c2;
+
+                int bgR = bg.R, bgG = bg.G, bgB = bg.B;
+
+                BitmapData data = bmp.LockBits(
+                    new Rectangle(0, 0, w, h),
+                    ImageLockMode.ReadOnly,
+                    PixelFormat.Format32bppArgb
+                );
+                int byteCount = Math.Abs(data.Stride) * h;
+                byte[] pixels = new byte[byteCount];
+                Marshal.Copy(data.Scan0, pixels, 0, byteCount);
+                bmp.UnlockBits(data);
+
+                int stride = data.Stride;
+                int minX = w, minY = h, maxX = -1, maxY = -1;
+
+                for (int y = 0; y < h; y++) {
+                    int rowOffset = y * stride;
+                    for (int x = 0; x < w; x++) {
+                        int idx = rowOffset + (x * 4);
+                        int b = pixels[idx];
+                        int g = pixels[idx + 1];
+                        int r = pixels[idx + 2];
+                        if (Math.Abs(r - bgR) > 5 || Math.Abs(g - bgG) > 5 || Math.Abs(b - bgB) > 5) {
+                            if (x < minX) minX = x;
+                            if (x > maxX) maxX = x;
+                            if (y < minY) minY = y;
+                            if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+
+                if (maxX < minX || maxY < minY) return false;
+
+                int cropX = Math.Max(0, minX - padding);
+                int cropY = Math.Max(0, minY - padding);
+                int cropW = Math.Min(w - cropX, (maxX - minX + 1) + (2 * padding));
+                int cropH = Math.Min(h - cropY, (maxY - minY + 1) + (2 * padding));
+
+                if (cropX == 0 && cropY == 0 && cropW == w && cropH == h) return false;
+
+                Rectangle cropRect = new Rectangle(cropX, cropY, cropW, cropH);
+                using (var cropped = bmp.Clone(cropRect, bmp.PixelFormat)) {
+                    cropped.Save(path, ImageFormat.Png);
+                }
+                return true;
+            }
+        } catch {
+            return false;
+        }
+    }
+}
+"@ -ReferencedAssemblies "System.Drawing" -ErrorAction Stop
+        } catch {
+            return $false
+        }
+    }
+
+    try {
+        $resolved = (Resolve-Path -LiteralPath $ImagePath).Path
+        return [AmmoBoxCropper]::CropImage($resolved, $Padding)
+    } catch {
+        return $false
+    }
+}
+
 # ============================================================
 #  Config File Parser & Cartesian Product Engine
 # ============================================================
@@ -281,11 +416,14 @@ function Parse-ConfigFile {
         $lines += $clean
     }
 
+    $presets        = @()
     $cartridges     = @()
     $arrangements   = @()
     $patterns       = @()
     $outputParts    = @()
     $preview        = $null
+    $cropPreview    = $null
+    $cropPadding    = $null
     $zip            = $null
     $overwrite      = $null
     $deleteAfterZip = $null
@@ -345,6 +483,8 @@ function Parse-ConfigFile {
                 $patterns = $items
             } elseif ($key -in @('output', 'parts', 'output_parts')) {
                 $outputParts = $items
+            } elseif ($key -in @('preset', 'presets')) {
+                $presets = $items
             } else {
                 # Custom multi-combination block, e.g. locking_latch_enable = { true, false }
                 $typedItems = @()
@@ -372,8 +512,14 @@ function Parse-ConfigFile {
                 $arrangements = @($val)
             } elseif ($key -in @('pattern', 'packing_pattern')) {
                 $patterns = @($val)
+            } elseif ($key -in @('preset', 'presets')) {
+                $presets = @($val)
             } elseif ($key -eq 'preview') {
                 $preview = ($val.ToLower() -in @('true', '1'))
+            } elseif ($key -in @('crop_preview', 'crop_previews', 'croppreview', 'autocrop', 'auto_crop')) {
+                $cropPreview = ($val.ToLower() -in @('true', '1'))
+            } elseif ($key -in @('crop_padding', 'croppadding', 'preview_padding')) {
+                $cropPadding = [int]$val
             } elseif ($key -eq 'zip') {
                 $zip = ($val.ToLower() -in @('true', '1'))
             } elseif ($key -in @('overwrite', 'force')) {
@@ -395,11 +541,14 @@ function Parse-ConfigFile {
     }
 
     return @{
+        Presets        = $presets
         Cartridges     = $cartridges
         Arrangements   = $arrangements
         Patterns       = $patterns
         OutputParts    = $outputParts
         Preview        = $preview
+        CropPreview    = $cropPreview
+        CropPadding    = $cropPadding
         Zip            = $zip
         Overwrite      = $overwrite
         DeleteAfterZip = $deleteAfterZip
@@ -530,6 +679,11 @@ switch ($Backend) {
 Write-Host "OpenSCAD command : $(if ($UseWine) { "$WineBin $OpenScadPath" } else { $OpenScadPath })"
 Write-Host "Rendering engine : $(if ($backendArgs) { $backendArgs[0] } else { 'default (CGAL)' })"
 
+if ($ManifoldOnly -and ($backendArgs.Count -eq 0)) {
+    Write-Host "`nError: Manifold backend is required (-ManifoldOnly was specified), but the detected OpenSCAD binary does not support Manifold." -ForegroundColor Red
+    exit 1
+}
+
 $ext = switch ($Format) { 'binstl' { 'stl' } 'asciistl' { 'stl' } default { $Format } }
 
 # ============================================================
@@ -636,6 +790,24 @@ $doPreview = if ($PSBoundParameters.ContainsKey('Preview')) {
     $false
 }
 
+$doCropPreview = if ($PSBoundParameters.ContainsKey('NoCropPreview')) {
+    (-not [bool]$NoCropPreview)
+} elseif ($PSBoundParameters.ContainsKey('CropPreview')) {
+    [bool]$CropPreview
+} elseif ($fileCfg -and ($null -ne $fileCfg.CropPreview)) {
+    [bool]$fileCfg.CropPreview
+} else {
+    $true
+}
+
+$previewPadding = if ($PSBoundParameters.ContainsKey('CropPadding')) {
+    [int]$CropPadding
+} elseif ($fileCfg -and ($null -ne $fileCfg.CropPadding)) {
+    [int]$fileCfg.CropPadding
+} else {
+    30
+}
+
 $doZip = if ($PSBoundParameters.ContainsKey('Zip')) {
     [bool]$Zip
 } elseif ($fileCfg -and ($null -ne $fileCfg.Zip)) {
@@ -740,7 +912,7 @@ function Get-IdealTiers {
             $errTask.Result + "`n" + $outTask.Result
         }
 
-        $tierPattern = [regex]'Tier\s+(\d+)\s*\([^)]*\):\s*(\d+)x(\d+)\s+pockets\s*=\s*(\d+)\s+rds/box'
+        $tierPattern = [regex]'Tier\s+(\d+)\s*\([^)]*\):\s*(?:(\d+)rx(\d+)c|(\d+)x(\d+))\s+pockets\s*=\s*(\d+)\s+rds/box'
         $matches = $tierPattern.Matches($content)
         if ($matches.Count -eq 0) { return $null }
 
@@ -748,16 +920,21 @@ function Get-IdealTiers {
         $tierInfo   = [ordered]@{}
         foreach ($m in $matches) {
             $k = [int]$m.Groups[1].Value
-            $c = [int]$m.Groups[2].Value
-            $r = [int]$m.Groups[3].Value
-            $rds = [int]$m.Groups[4].Value
-            $key = "{0}_{1}" -f $c, $r
+            $rds = [int]$m.Groups[6].Value
+            if ($m.Groups[2].Success -and $m.Groups[3].Success) {
+                $r = [int]$m.Groups[2].Value
+                $c = [int]$m.Groups[3].Value
+            } else {
+                $r = [int]$m.Groups[4].Value
+                $c = [int]$m.Groups[5].Value
+            }
+            $key = "{0}_{1}" -f $r, $c
             if (-not $tierLevels.Contains($key)) {
                 $tierLevels[$key] = New-Object System.Collections.Generic.List[int]
                 $tierInfo[$key] = [pscustomobject]@{
                     TierIdx = $k
-                    Cols    = $c
                     Rows    = $r
+                    Cols    = $c
                     Rounds  = $rds
                 }
             }
@@ -771,8 +948,8 @@ function Get-IdealTiers {
             $layerStr = Format-LayerStr $levels
             $unique.Add([pscustomobject]@{
                 TierIdx  = $info.TierIdx
-                Cols     = $info.Cols
                 Rows     = $info.Rows
+                Cols     = $info.Cols
                 Rounds   = $info.Rounds
                 Layers   = $levels
                 LayerStr = $layerStr
@@ -795,7 +972,9 @@ function Get-IdealTiers {
 
 $targets = New-Object System.Collections.Generic.List[object]
 
-if ($Preset -and $Preset.Count -gt 0) {
+$presetsToRun = if ($Preset -and $Preset.Count -gt 0) { $Preset } elseif ($fileCfg.Presets) { $fileCfg.Presets } else { @() }
+
+if ($presetsToRun -and $presetsToRun.Count -gt 0) {
     if (-not (Test-Path -LiteralPath $PresetFile)) {
         throw "Preset file '$PresetFile' not found."
     }
@@ -804,10 +983,24 @@ if ($Preset -and $Preset.Count -gt 0) {
 
     $tierCache = @{}
 
-    foreach ($pname in $Preset) {
+    foreach ($rawPname in $presetsToRun) {
+        $pname = $rawPname
         if (-not $presetMap.PSObject.Properties[$pname]) {
-            Write-Warning "Preset '$pname' not found in $PresetFile, skipping."
-            continue
+            # Flexible match: case-insensitive and leading-dot-insensitive fallback
+            $matched = $null
+            foreach ($prop in $presetMap.PSObject.Properties) {
+                if ($prop.Name.ToLower() -eq $pname.ToLower() -or
+                    $prop.Name.TrimStart('.').ToLower() -eq $pname.TrimStart('.').ToLower()) {
+                    $matched = $prop.Name
+                    break
+                }
+            }
+            if ($matched) {
+                $pname = $matched
+            } else {
+                Write-Warning "Preset '$rawPname' not found in $PresetFile, skipping."
+                continue
+            }
         }
         $psetObj = $presetMap.$pname
 
@@ -844,7 +1037,7 @@ if ($Preset -and $Preset.Count -gt 0) {
                     if ($ut -and $ut.Count -gt 0) {
                         Write-Host ("Preset '{0}' has ideal fill enabled: discovered {1} unique tier(s):" -f $pname, $ut.Count) -ForegroundColor Cyan
                         foreach ($t in $ut) {
-                            Write-Host ("  -> {0} (Tier {1}): {2}x{3} pockets ({3}rx{2}c, {4} rds/box)" -f $t.LayerStr, $t.TierIdx, $t.Cols, $t.Rows, $t.Rounds) -ForegroundColor Cyan
+                            Write-Host ("  -> {0} (Tier {1}): {2}rx{3}c ({4} rds/box)" -f $t.LayerStr, $t.TierIdx, $t.Rows, $t.Cols, $t.Rounds) -ForegroundColor Cyan
                         }
                     }
                     $ut
@@ -888,10 +1081,14 @@ if ($Preset -and $Preset.Count -gt 0) {
 } elseif ($effectiveCartridges -and $effectiveArrangements) {
     $layouts = @(
         foreach ($a in $effectiveArrangements) {
-            if ($a -notmatch '^\s*(\d+)\s*[xX*]\s*(\d+)\s*$') {
-                throw "Arrangement '$a' is not ROWSxCOLS, e.g. 10x12."
+            $r = 0; $c = 0
+            if ($a -match '^\s*(\d+)\s*c[xX*]?\s*(\d+)\s*r\s*$') {
+                $c = [int]$Matches[1]; $r = [int]$Matches[2]
+            } elseif ($a -match '^\s*(\d+)\s*(?:rx|r|[xX*])\s*(\d+)\s*c?\s*$') {
+                $r = [int]$Matches[1]; $c = [int]$Matches[2]
+            } else {
+                throw "Arrangement '$a' is not ROWSxCOLS or #rx#c, e.g. 10rx12c, 10x12."
             }
-            $r = [int]$Matches[1]; $c = [int]$Matches[2]
             if ($r -lt 1 -or $r -gt 40 -or $c -lt 1 -or $c -gt 40) {
                 throw "Arrangement '$a' is outside the 1-40 range ammo_box.scad allows for box_rows / box_columns."
             }
@@ -919,7 +1116,7 @@ if ($Preset -and $Preset.Count -gt 0) {
                         if ($uniqueTiers -and $uniqueTiers.Count -gt 0) {
                             Write-Host ("Ideal fill enabled for {0} {1} {2}: discovered {3} unique tier(s):" -f $cart, $pat, $lay.Tag, $uniqueTiers.Count) -ForegroundColor Cyan
                             foreach ($ut in $uniqueTiers) {
-                                Write-Host ("  -> {0} (Tier {1}): {2}x{3} pockets ({3}rx{2}c, {4} rds/box)" -f $ut.LayerStr, $ut.TierIdx, $ut.Cols, $ut.Rows, $ut.Rounds) -ForegroundColor Cyan
+                                Write-Host ("  -> {0} (Tier {1}): {2}rx{3}c ({4} rds/box)" -f $ut.LayerStr, $ut.TierIdx, $ut.Rows, $ut.Cols, $ut.Rounds) -ForegroundColor Cyan
                                 $targets.Add([pscustomobject]@{
                                     Cartridge     = $cart
                                     Pattern       = $pat
@@ -955,11 +1152,61 @@ if ($Preset -and $Preset.Count -gt 0) {
             }
         }
     }
+} elseif ($CleanManifest) {
+    # Standalone manifest clean requested
 } else {
     throw "Must provide either -ShellType and -Arrangement (via CLI or -Config), or -Preset."
 }
 
 if ($targets.Count -eq 0) {
+    if ($CleanManifest) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $existingMap = [ordered]@{}
+        if (Test-Path -LiteralPath $manifest) {
+            try {
+                $imported = Import-Csv -LiteralPath $manifest -Encoding UTF8
+                foreach ($row in $imported) {
+                    $k = if ($row.File) { $row.File } else { $row.Name }
+                    if ($k) { $existingMap[$k] = $row }
+                }
+            } catch {
+                Write-Warning "Could not read existing manifest.csv: $_"
+            }
+        }
+        $pruned = [ordered]@{}
+        foreach ($k in $existingMap.Keys) {
+            $row = $existingMap[$k]
+            $keep = $false
+            if ($row.File -and (Test-Path -LiteralPath $row.File)) {
+                $keep = $true
+            } else {
+                $fPath = [string]$row.File
+                $fName = [IO.Path]::GetFileName($fPath)
+                $curr = [IO.Path]::GetDirectoryName($fPath)
+                while ($curr -and $curr.Length -ge $root.Length) {
+                    $zips = Get-ChildItem -LiteralPath $curr -Filter '*.zip' -File -ErrorAction SilentlyContinue
+                    foreach ($z in $zips) {
+                        try {
+                            $testZf = [System.IO.Compression.ZipFile]::OpenRead($z.FullName)
+                            foreach ($entry in $testZf.Entries) {
+                                if ($entry.Name -eq $fName) { $keep = $true; break }
+                            }
+                            $testZf.Dispose()
+                        } catch {}
+                        if ($keep) { break }
+                    }
+                    if ($keep) { break }
+                    $curr = [IO.Path]::GetDirectoryName($curr)
+                }
+            }
+            if ($keep) { $pruned[$k] = $row }
+        }
+        $cleanedCount = $existingMap.Count - $pruned.Count
+        $sortedRows = $pruned.Values | Sort-Object Cartridge, Pattern, Layout, Part, Name
+        $sortedRows | Export-Csv -LiteralPath $manifest -NoTypeInformation -Encoding UTF8
+        Write-Host "Manifest cleaned: pruned $cleanedCount missing record(s). Kept $($pruned.Count) record(s)." -ForegroundColor Green
+        return
+    }
     throw "No valid export targets resolved."
 }
 
@@ -1106,6 +1353,8 @@ foreach ($tgt in $targets) {
             Log           = $previewLog
             Cmd           = (($pTokens | ForEach-Object { ConvertTo-WinArg $_ }) -join ' ')
             IsPreview     = $true
+            CropPreview   = $doCropPreview
+            CropPadding   = $previewPadding
             ZipPath       = $null
             ArcnameInZip  = $null
         })
@@ -1239,10 +1488,18 @@ function Complete-ScadJob {
     if ($null -eq $code) { $code = 0 }
 
     $size = if (Test-Path -LiteralPath $j.Out) { (Get-Item -LiteralPath $j.Out).Length } else { 0 }
+    $minThresh = if ($j.IsPreview) { 500 } else { 300 }
     $status =
         if ($code -ne 0) { 'FAILED' }
-        elseif ($size -lt 300) { 'EMPTY' }
+        elseif ($size -lt $minThresh) { 'EMPTY' }
         else { 'OK' }
+
+    if ($status -eq 'OK' -and $j.IsPreview -and $j.CropPreview) {
+        $cropped = Invoke-AutoCropImage -ImagePath $j.Out -Padding $j.CropPadding
+        if ($cropped -and (Test-Path -LiteralPath $j.Out)) {
+            $size = (Get-Item -LiteralPath $j.Out).Length
+        }
+    }
 
     $fit = $null
     if (Test-Path -LiteralPath $j.Log) {
@@ -1361,9 +1618,31 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
 $sw.Stop()
 Write-Progress -Activity 'Exporting ammo box parts' -Completed
 
-# ============================================================
-#  Post-Export .Zip Packaging & Source Folder Cleanup
-# ============================================================
+$nowIso = [System.DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+$srcLabel = if ($Preset -and $Preset.Count -eq 1) { $Preset[0] } elseif ($Config) { [IO.Path]::GetFileName($Config) } else { "CLI" }
+
+# Write package-local manifest.json for each package before archiving
+foreach ($pkgKey in $packages.Keys) {
+    $pkg = $packages[$pkgKey]
+    $folderPath = $pkg.Folder
+    if (-not (Test-Path -LiteralPath $folderPath)) { continue }
+
+    $pkgFiles = @(Get-ChildItem -LiteralPath $folderPath -File | Where-Object { $_.Extension -notin @('.zip', '.png') -and $_.Name -ne 'manifest.json' } | ForEach-Object { $_.Name })
+    $jsonObj = [ordered]@{
+        name      = $pkg.ConfigStem
+        type      = $pkg.Type
+        timestamp = $nowIso
+        source    = $srcLabel
+        archive   = [IO.Path]::GetFileName($pkg.ZipPath)
+        files     = $pkgFiles
+    }
+    try {
+        $jsonStr = $jsonObj | ConvertTo-Json -Depth 4
+        [System.IO.File]::WriteAllText((Join-Path $folderPath 'manifest.json'), $jsonStr, [System.Text.Encoding]::UTF8)
+    } catch {
+        Write-Warning "Could not write manifest.json in $folderPath: $_"
+    }
+}
 
 if ($doZip) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -1432,12 +1711,93 @@ if ($doZip) {
 }
 
 # ============================================================
-#  Summary & Manifest Generation
+#  Summary & Upsert Manifest Generation
 # ============================================================
 
 $manifest = Join-Path $root 'manifest.csv'
-$results | Sort-Object Cartridge, Pattern, Layout, Part |
-    Export-Csv -LiteralPath $manifest -NoTypeInformation -Encoding UTF8
+$existingMap = [ordered]@{}
+
+if (Test-Path -LiteralPath $manifest) {
+    try {
+        $imported = Import-Csv -LiteralPath $manifest -Encoding UTF8
+        foreach ($row in $imported) {
+            $k = if ($row.File) { $row.File } else { $row.Name }
+            if ($k) { $existingMap[$k] = $row }
+        }
+    } catch {
+        Write-Warning "Could not read existing manifest.csv: $_"
+    }
+}
+
+if ($CleanManifest) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $pruned = [ordered]@{}
+    foreach ($k in $existingMap.Keys) {
+        $row = $existingMap[$k]
+        $keep = $false
+        if ($row.File -and (Test-Path -LiteralPath $row.File)) {
+            $keep = $true
+        } else {
+            $fPath = [string]$row.File
+            $fName = [IO.Path]::GetFileName($fPath)
+            $curr = [IO.Path]::GetDirectoryName($fPath)
+            while ($curr -and $curr.Length -ge $root.Length) {
+                $zips = Get-ChildItem -LiteralPath $curr -Filter '*.zip' -File -ErrorAction SilentlyContinue
+                foreach ($z in $zips) {
+                    try {
+                        $testZf = [System.IO.Compression.ZipFile]::OpenRead($z.FullName)
+                        foreach ($entry in $testZf.Entries) {
+                            if ($entry.Name -eq $fName) { $keep = $true; break }
+                        }
+                        $testZf.Dispose()
+                    } catch {}
+                    if ($keep) { break }
+                }
+                if ($keep) { break }
+                $curr = [IO.Path]::GetDirectoryName($curr)
+            }
+        }
+        if ($keep) { $pruned[$k] = $row }
+    }
+    $existingMap = $pruned
+}
+
+foreach ($r in $script:results) {
+    $k = [string]$r.File
+    $prevRec = if ($existingMap.Contains($k)) { $existingMap[$k] } else { $null }
+
+    $recStatus = $r.Status
+    if ($recStatus -eq 'SKIPPED' -and $prevRec -and $prevRec.Status -and $prevRec.Status -ne 'SKIPPED') {
+        $recStatus = $prevRec.Status
+    }
+    $recTime = if ($r.Status -eq 'SKIPPED' -and $prevRec -and $prevRec.Timestamp) { $prevRec.Timestamp } else { $nowIso }
+    $recSrc  = if ($r.Status -eq 'SKIPPED' -and $prevRec -and $prevRec.Source) { $prevRec.Source } else { $srcLabel }
+    $fitVal  = if ($r.Fit) { $r.Fit } elseif ($prevRec -and $prevRec.Fit) { $prevRec.Fit } else { '' }
+    $wtVal   = if ($prevRec -and $prevRec.Watertight) { $prevRec.Watertight } else { '' }
+    $triVal  = if ($prevRec -and $prevRec.Triangles) { $prevRec.Triangles } else { '' }
+
+    $existingMap[$k] = [pscustomobject]@{
+        Name       = $r.Name
+        Cartridge  = $r.Cartridge
+        Pattern    = $r.Pattern
+        Layout     = $r.Layout
+        Part       = $r.Part
+        Rounds     = $r.Rounds
+        Status     = $recStatus
+        ExitCode   = if ($r.Status -ne 'SKIPPED') { $r.ExitCode } elseif ($prevRec) { $prevRec.ExitCode } else { 0 }
+        Bytes      = $r.Bytes
+        Seconds    = if ($r.Status -ne 'SKIPPED') { $r.Seconds } elseif ($prevRec) { $prevRec.Seconds } else { 0 }
+        File       = $r.File
+        Fit        = $fitVal
+        Watertight = $wtVal
+        Triangles  = $triVal
+        Timestamp  = $recTime
+        Source     = $recSrc
+    }
+}
+
+$sortedRows = $existingMap.Values | Sort-Object Cartridge, Pattern, Layout, Part, Name
+$sortedRows | Export-Csv -LiteralPath $manifest -NoTypeInformation -Encoding UTF8
 
 $ok      = @($results | Where-Object Status -eq 'OK').Count
 $empty   = @($results | Where-Object Status -eq 'EMPTY')

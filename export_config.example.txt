@@ -7,7 +7,7 @@
 # Execution Examples:
 #   python3 export_ammoboxes.py -config export_config.example.txt
 #   python3 export_ammoboxes.py -config export_config.example.txt -shelltype "9x19mm"
-#   python3 export_ammoboxes.py -config export_config.example.txt -a 10x7 --dry-run
+#   python3 export_ammoboxes.py -config export_config.example.txt -a 10rx7c --dry-run
 #
 # Precedence Hierarchy:
 #   1. Command-line flags (e.g. -shelltype, -arrangement, --only, --preview, --zip)
@@ -22,11 +22,12 @@ shelltype = {
     .357 Magnum
 }
 
-# Grid Arrangements (ROWSxCOLS)
+# Grid Arrangements (ROWSxCOLS or #rx#c)
 # Rows (along Y) x Columns (along X).
+# Examples: 10rx7c (or 10x7), 10rx8c (or 10x8)
 arrangement = {
-    10x7
-    10x8
+    10rx7c
+    10rx8c
 }
 
 # Packing Pattern: hex, square, or both
@@ -63,6 +64,10 @@ output = {
 
 # Render 1080p 3D Assembly Preview Image (<config>.png outside .zip in parent folder)
 preview = true
+
+# Automatically crop excess background whitespace around preview images (default: true, padding: 30)
+# crop_preview = true
+# crop_padding = 30
 
 # Bundle each exported configuration folder into a standalone .zip archive
 zip = true

@@ -3,8 +3,8 @@
         ".30 Super Carry 200rd Hex (20mm (M548))": {
             "selected_cartridge_name": ".30 Super Carry",
             "packing_pattern": "hex",
-            "box_columns": "20",
             "box_rows": "10",
+            "box_columns": "20",
             "container_preset": "20mm (M548)",
             "container_check": "true",
             "container_preview": "true",
@@ -16,8 +16,8 @@
         "4.6x30mm 150rd Hex (20mm (M548))": {
             "selected_cartridge_name": "4.6x30mm",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "20mm (M548)",
             "container_check": "true",
             "container_preview": "true",
@@ -29,8 +29,8 @@
         ".500 Linebaugh 50rd Hex (120mm Mortar (PA-154))": {
             "selected_cartridge_name": ".500 Linebaugh",
             "packing_pattern": "hex",
-            "box_columns": "5",
             "box_rows": "10",
+            "box_columns": "5",
             "container_preset": "120mm Mortar (PA-154)",
             "container_check": "true",
             "container_preview": "true",
@@ -42,8 +42,8 @@
         ".500 Linebaugh 100rd Hex (120mm Mortar (PA-154))": {
             "selected_cartridge_name": ".500 Linebaugh",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "120mm Mortar (PA-154)",
             "container_check": "true",
             "container_preview": "true",
@@ -55,8 +55,8 @@
         ".22 Short 200rd Hex (Sportsman Dry Box)": {
             "selected_cartridge_name": ".22 Short",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "20",
+            "box_columns": "10",
             "container_preset": "Sportsman Dry Box",
             "container_check": "true",
             "container_preview": "true",
@@ -68,8 +68,8 @@
         ".380 ACP 150rd Hex (40mm (M116A2))": {
             "selected_cartridge_name": ".380 ACP",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "40mm (M116A2)",
             "container_check": "true",
             "container_preview": "true",
@@ -81,8 +81,8 @@
         ".45 Auto Rim 150rd Hex (20mm (M548))": {
             "selected_cartridge_name": ".45 Auto Rim",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "20mm (M548)",
             "container_check": "true",
             "container_preview": "true",
@@ -94,8 +94,8 @@
         ".17 HM2 200rd Hex (Sportsman Dry Box)": {
             "selected_cartridge_name": ".17 HM2",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "20",
+            "box_columns": "10",
             "container_preset": "Sportsman Dry Box",
             "container_check": "true",
             "container_preview": "true",
@@ -107,8 +107,8 @@
         ".22 LR 200rd Hex (Sportsman Dry Box)": {
             "selected_cartridge_name": ".22 LR",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "20",
+            "box_columns": "10",
             "container_preset": "Sportsman Dry Box",
             "container_check": "true",
             "container_preview": "true",
@@ -120,8 +120,8 @@
         ".30 Super Carry 200rd Hex (Fat 50 (PA-108))": {
             "selected_cartridge_name": ".30 Super Carry",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "20",
+            "box_columns": "10",
             "container_preset": "Fat 50 (PA-108)",
             "container_check": "true",
             "container_preview": "true",
@@ -133,8 +133,8 @@
         ".348 Winchester 50rd Hex (120mm Mortar (PA-154))": {
             "selected_cartridge_name": ".348 Winchester",
             "packing_pattern": "hex",
-            "box_columns": "5",
             "box_rows": "10",
+            "box_columns": "5",
             "container_preset": "120mm Mortar (PA-154)",
             "container_check": "true",
             "container_preview": "true",
@@ -146,8 +146,8 @@
         ".348 Winchester 100rd Hex (120mm Mortar (PA-154))": {
             "selected_cartridge_name": ".348 Winchester",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "120mm Mortar (PA-154)",
             "container_check": "true",
             "container_preview": "true",
@@ -159,8 +159,8 @@
         ".348 Winchester 150rd Hex (120mm Mortar (PA-154))": {
             "selected_cartridge_name": ".348 Winchester",
             "packing_pattern": "hex",
-            "box_columns": "15",
             "box_rows": "10",
+            "box_columns": "15",
             "container_preset": "120mm Mortar (PA-154)",
             "container_check": "true",
             "container_preview": "true",
@@ -172,8 +172,8 @@
         ".480 Ruger 150rd Hex (81mm Mortar (PA-156))": {
             "selected_cartridge_name": ".480 Ruger",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "81mm Mortar (PA-156)",
             "container_check": "true",
             "container_preview": "true",
@@ -185,8 +185,8 @@
         ".50 AE 150rd Hex (81mm Mortar (PA-156))": {
             "selected_cartridge_name": ".50 AE",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "81mm Mortar (PA-156)",
             "container_check": "true",
             "container_preview": "true",
@@ -198,8 +198,8 @@
         "8mm Lebel 100rd Hex (120mm Mortar (PA-154))": {
             "selected_cartridge_name": "8mm Lebel",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "120mm Mortar (PA-154)",
             "container_check": "true",
             "container_preview": "true",
@@ -211,8 +211,8 @@
         "9x18 Makarov 150rd Hex (Fat 50 (PA-108))": {
             "selected_cartridge_name": "9x18 Makarov",
             "packing_pattern": "hex",
-            "box_columns": "15",
             "box_rows": "10",
+            "box_columns": "15",
             "container_preset": "Fat 50 (PA-108)",
             "container_check": "true",
             "container_preview": "true",
@@ -224,8 +224,8 @@
         ".17 Remington 150rd Hex (40mm (M116A2))": {
             "selected_cartridge_name": ".17 Remington",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "40mm (M116A2)",
             "container_check": "true",
             "container_preview": "true",
@@ -237,8 +237,8 @@
         ".222 Remington 150rd Hex (40mm (M116A2))": {
             "selected_cartridge_name": ".222 Remington",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "40mm (M116A2)",
             "container_check": "true",
             "container_preview": "true",
@@ -250,8 +250,8 @@
         ".460 S&W Magnum 150rd Hex (20mm (M548))": {
             "selected_cartridge_name": ".460 S&W Magnum",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "20mm (M548)",
             "container_check": "true",
             "container_preview": "true",
@@ -263,8 +263,8 @@
         "5.7x28mm 150rd Hex (Sportsman Dry Box)": {
             "selected_cartridge_name": "5.7x28mm",
             "packing_pattern": "hex",
-            "box_columns": "15",
             "box_rows": "10",
+            "box_columns": "15",
             "container_preset": "Sportsman Dry Box",
             "container_check": "true",
             "container_preview": "true",
@@ -276,8 +276,8 @@
         ".405 Winchester 150rd Hex (81mm Mortar (PA-156))": {
             "selected_cartridge_name": ".405 Winchester",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "81mm Mortar (PA-156)",
             "container_check": "true",
             "container_preview": "true",
@@ -289,8 +289,8 @@
         "10 Gauge 3.5in 40rd Square (120mm Mortar (PA-154))": {
             "selected_cartridge_name": "10 Gauge 3.5in",
             "packing_pattern": "square",
-            "box_columns": "4",
             "box_rows": "10",
+            "box_columns": "4",
             "container_preset": "120mm Mortar (PA-154)",
             "container_check": "true",
             "container_preview": "true",
@@ -302,8 +302,8 @@
         ".25 ACP 250rd Hex (HF Plastic 30 Cal)": {
             "selected_cartridge_name": ".25 ACP",
             "packing_pattern": "hex",
-            "box_columns": "25",
             "box_rows": "10",
+            "box_columns": "25",
             "container_preset": "HF Plastic 30 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -315,8 +315,8 @@
         ".45 GAP 150rd Hex (HF Plastic 50 Cal)": {
             "selected_cartridge_name": ".45 GAP",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "HF Plastic 50 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -328,8 +328,8 @@
         ".38 S&W 150rd Hex (Plastic 50 Cal)": {
             "selected_cartridge_name": ".38 S&W",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "Plastic 50 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -341,8 +341,8 @@
         ".45 ACP 150rd Hex (.50 Cal (M2A1))": {
             "selected_cartridge_name": ".45 ACP",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": ".50 Cal (M2A1)",
             "container_check": "true",
             "container_preview": "true",
@@ -354,8 +354,8 @@
         "20 Gauge 2.75in 50rd Hex (20mm (M548))": {
             "selected_cartridge_name": "20 Gauge 2.75in",
             "packing_pattern": "hex",
-            "box_columns": "5",
             "box_rows": "10",
+            "box_columns": "5",
             "container_preset": "20mm (M548)",
             "container_check": "true",
             "container_preview": "true",
@@ -367,8 +367,8 @@
         "20 Gauge 2.75in 100rd Hex (20mm (M548))": {
             "selected_cartridge_name": "20 Gauge 2.75in",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "20mm (M548)",
             "container_check": "true",
             "container_preview": "true",
@@ -380,8 +380,8 @@
         ".45 Win Mag 150rd Hex (.50 Cal (M2A1))": {
             "selected_cartridge_name": ".45 Win Mag",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": ".50 Cal (M2A1)",
             "container_check": "true",
             "container_preview": "true",
@@ -393,8 +393,8 @@
         "20 Gauge 3in 100rd Hex (20mm (M548))": {
             "selected_cartridge_name": "20 Gauge 3in",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "20mm (M548)",
             "container_check": "true",
             "container_preview": "true",
@@ -406,8 +406,8 @@
         ".357 Magnum 150rd Hex (Plastic 50 Cal)": {
             "selected_cartridge_name": ".357 Magnum",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "Plastic 50 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -419,8 +419,8 @@
         ".38 Special 150rd Hex (Plastic 50 Cal)": {
             "selected_cartridge_name": ".38 Special",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "Plastic 50 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -432,8 +432,8 @@
         "7.62x54mmR 150rd Hex (40mm (M116A2))": {
             "selected_cartridge_name": "7.62x54mmR",
             "packing_pattern": "hex",
-            "box_columns": "15",
             "box_rows": "10",
+            "box_columns": "15",
             "container_preset": "40mm (M116A2)",
             "container_check": "true",
             "container_preview": "true",
@@ -445,8 +445,8 @@
         ".44-40 Winchester 30rd Hex (.50 Cal Tall (M2A2))": {
             "selected_cartridge_name": ".44-40 Winchester",
             "packing_pattern": "hex",
-            "box_columns": "6",
             "box_rows": "5",
+            "box_columns": "6",
             "container_preset": ".50 Cal Tall (M2A2)",
             "container_check": "true",
             "container_preview": "true",
@@ -458,8 +458,8 @@
         ".30 Luger 150rd Hex (HF Plastic 30 Cal)": {
             "selected_cartridge_name": ".30 Luger",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "HF Plastic 30 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -471,8 +471,8 @@
         ".38 S&W 150rd Hex (.30 Cal (M19A1))": {
             "selected_cartridge_name": ".38 S&W",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": ".30 Cal (M19A1)",
             "container_check": "true",
             "container_preview": "true",
@@ -484,8 +484,8 @@
         "9x19mm 150rd Hex (HF Plastic 30 Cal)": {
             "selected_cartridge_name": "9x19mm",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "HF Plastic 30 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -497,8 +497,8 @@
         ".500 S&W Magnum 100rd Hex (Sportsman Dry Box)": {
             "selected_cartridge_name": ".500 S&W Magnum",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "Sportsman Dry Box",
             "container_check": "true",
             "container_preview": "true",
@@ -510,8 +510,8 @@
         ".338 Lapua Magnum 150rd Hex (Fat 50 (PA-108))": {
             "selected_cartridge_name": ".338 Lapua Magnum",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "Fat 50 (PA-108)",
             "container_check": "true",
             "container_preview": "true",
@@ -523,8 +523,8 @@
         "6.5x55 Swedish 150rd Hex (.50 Cal (M2A1))": {
             "selected_cartridge_name": "6.5x55 Swedish",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": ".50 Cal (M2A1)",
             "container_check": "true",
             "container_preview": "true",
@@ -536,8 +536,8 @@
         "7x57mm Mauser 150rd Hex (.50 Cal (M2A1))": {
             "selected_cartridge_name": "7x57mm Mauser",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": ".50 Cal (M2A1)",
             "container_check": "true",
             "container_preview": "true",
@@ -549,8 +549,8 @@
         ".458 SOCOM 50rd Hex (Plastic 50 Cal)": {
             "selected_cartridge_name": ".458 SOCOM",
             "packing_pattern": "hex",
-            "box_columns": "5",
             "box_rows": "10",
+            "box_columns": "5",
             "container_preset": "Plastic 50 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -562,8 +562,8 @@
         ".458 SOCOM 100rd Hex (Plastic 50 Cal)": {
             "selected_cartridge_name": ".458 SOCOM",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "Plastic 50 Cal",
             "container_check": "true",
             "container_preview": "true",
@@ -575,8 +575,8 @@
         "28 Gauge 2.75in 50rd Hex (Fat 50 (PA-108))": {
             "selected_cartridge_name": "28 Gauge 2.75in",
             "packing_pattern": "hex",
-            "box_columns": "5",
             "box_rows": "10",
+            "box_columns": "5",
             "container_preset": "Fat 50 (PA-108)",
             "container_check": "true",
             "container_preview": "true",
@@ -588,8 +588,8 @@
         "28 Gauge 2.75in 100rd Hex (Fat 50 (PA-108))": {
             "selected_cartridge_name": "28 Gauge 2.75in",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "Fat 50 (PA-108)",
             "container_check": "true",
             "container_preview": "true",
@@ -601,8 +601,8 @@
         "12 Gauge 2.75in 30rd Hex (40mm (M116A2))": {
             "selected_cartridge_name": "12 Gauge 2.75in",
             "packing_pattern": "hex",
-            "box_columns": "3",
             "box_rows": "10",
+            "box_columns": "3",
             "container_preset": "40mm (M116A2)",
             "container_check": "true",
             "container_preview": "true",
@@ -614,8 +614,8 @@
         ".30-40 Krag 50rd Hex (Sportsman Dry Box)": {
             "selected_cartridge_name": ".30-40 Krag",
             "packing_pattern": "hex",
-            "box_columns": "5",
             "box_rows": "10",
+            "box_columns": "5",
             "container_preset": "Sportsman Dry Box",
             "container_check": "true",
             "container_preview": "true",
@@ -627,8 +627,8 @@
         ".30-40 Krag 100rd Hex (Sportsman Dry Box)": {
             "selected_cartridge_name": ".30-40 Krag",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "container_preset": "Sportsman Dry Box",
             "container_check": "true",
             "container_preview": "true",
@@ -640,8 +640,8 @@
         ".350 Legend 150rd Hex (HF Plastic 30 Cal)": {
             "selected_cartridge_name": ".350 Legend",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "15",
+            "box_columns": "10",
             "container_preset": "HF Plastic 30 Cal",
             "container_check": "true",
             "container_preview": "true",

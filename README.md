@@ -44,7 +44,7 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
 3. Under `[Basic: Part & Cartridge]`:
    - Set `selected_cartridge_name` to your desired caliber (e.g. `9x19mm`, `.45 ACP`, `.223 Remington`, `.308 Winchester`, `12 Gauge 2.75in`).
    - Choose `packing_pattern`: `hex` (staggered for highest packing density) or `square` (aligned grid).
-   - Set `box_columns` and `box_rows` to reach your target round capacity (e.g. 5x10 = 50 rounds).
+   - Set `box_rows` and `box_columns` to reach your target round capacity (e.g. 7rx10c = 70 rounds).
 4. Review the real-time 3D assembly in `render_part = "assembly_preview"`.
 5. Check the **OpenSCAD Console** window: the fitment engine automatically prints the exact exterior box dimensions, print bed footprint required, and a ranked leaderboard of how many boxes and rounds fit into military ammo cans.
 6. When ready to print:
@@ -70,7 +70,7 @@ Active sliding latches on both sides lock the lid to the box body:
 - **Assembly Insertion Notch (Plated Latches)**: To allow installing separately printed latches (`latches_plated`), a precision notch is cut through the outer retaining dovetail wall near the top of travel. The narrow slider stem enters through the wider section, and pressing the wide shoulder through the notch requires a slight, positive snap-flex that permanently captures the slider within the track.
 - **Centered Dovetail Flank Detent Engagement**: Detent retention beads on the latch flanks and corresponding track dimples are precisely centered on their respective angled dovetail faces based on the latch thickness and angle, bounded strictly within the slider thickness. They positively engage the side channel flanks without protruding through the flat inner or outer faces of the lid, preventing sliding friction or inner wall binding.
 - **Print-In-Place Separability**: Plated directly in the locked position with built-in air gaps:
-  - **Independent X & Y Clearances (`locking_latch_clearance_x = 0.10 mm`, `locking_latch_clearance_y = 0.16 mm`)**: Ensures a tight, wobble-free dovetail fit along the X axis while providing generous clearance across the sidewall thickness (Y axis) to prevent layer fusing during print-in-place bridging.
+  - **Independent X & Y Clearances (`locking_latch_clearance_x = 0.14 mm`, `locking_latch_clearance_y = 0.20 mm`)**: Ensures a tight, wobble-free dovetail fit along the X axis while providing generous clearance across the sidewall thickness (Y axis) to prevent layer fusing during print-in-place bridging.
   - **Vertical Shoulder Air Gap (`locking_latch_vert_clearance = 0.25 mm`)**: Separates horizontal downward-facing latch surfaces from upward-facing lid stop ledges by a full layer height plus clearance, preventing print fusing.
 - **Hexagonal Honeycomb Grip Texture**: Sliders and lid outer sidewalls feature a debossed hexagonal honeycomb grip pattern (`grip_pattern_enable`, `grip_pattern_size = 1.6 mm`, `grip_pattern_depth = 0.40 mm`, `grip_pattern_line_width = 0.45 mm`) providing positive tactile traction for thumb operation.
 - **Manufacturing Modes**: Supports `print_in_place` (integrated into the lid), `separate` (latches printed flat at Z = 0 for high-tolerance tuning), or `multimaterial` (latches aligned to lid coordinates for dual-extruder colors).
@@ -86,12 +86,13 @@ Active sliding latches on both sides lock the lid to the box body:
 - **`box_outer_end_wall_thickness`**: Governs the scalloped front and rear nesting walls. Can be kept thin (default 1.6 mm, 1.6–2.0 mm recommended) for ultra-compact end-to-end nesting in ammo cans without wasting longitudinal space.
 
 ### Guaranteed Wall Spacing & Rim Handling
-- **Guaranteed Solid Walls for Shotshells & Rimmed Rounds**: Pocket radius math calculates the governing boundary `_governing_r = max(cartridge_base_dia, cartridge_rim_dia) / 2`. The cell spacing equation enforces:
+- **Optimal Packing for Shotshells & Rimmed Rounds**: Cartridges sit nose-down in the box with their case heads and rims resting at the top inside the hollow lid cavity. The cell inscriber equation governs spacing:
   ```text
-  cell_pitch = 2 * _governing_r + box_inner_wall_thickness
+  _cell_insc_r = max(_governing_r, _hole_r + box_inner_wall_thickness / 2)
   ```
-  $$\text{pitch}_{\text{cell}} = 2 \cdot r_{\text{governing}} + t_{\text{inner wall}}$$
-  This guarantees that even large-rim cartridges (such as 12 Gauge shotshell rims at 22.73 mm, or .45-70 Government rims at 15.37 mm) always maintain a solid, printable plastic wall between adjacent pockets.
+  $$\text{pitch}_{\text{cell}} = 2 \cdot \max\left(r_{\text{governing}}, r_{\text{hole}} + \frac{t_{\text{inner wall}}}{2}\right)$$
+  - **Inter-Bore Webbing**: The physical plastic webbing between pocket bores inside the box is determined by the main cartridge body radius (`_hole_r`). Because cartridge rims are already wider than the body (e.g. 12 Gauge rims at $22.73\,\text{mm}$ are $1.14\,\text{mm}$ wider than the $21.59\,\text{mm}$ base), spacing by the rim boundary naturally yields a solid $>1.1\,\text{mm}$ structural plastic web between bores without charging for inner wall thickness on top of the rim.
+  - **Outer Rim Clearance (`cavity_side_clearance`)**: The outer box and lid sidewalls clear the outermost rim edges by `cavity_side_clearance` (applied outside `_governing_r`), guaranteeing the tightest possible packing while ensuring rims never rub against interior walls.
 - **Rim Counterbores**: Rimmed rounds sit recessed into counterbored pockets so cartridge rims rest flush with the pocket deck, keeping overall box height compact and headspace uniform.
 
 ### Bottleneck Cartridge Profiling & Bullet Relief
@@ -145,8 +146,8 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | `render_part` | `"assembly_preview"` | Choice | Part to render: `assembly_preview`, `tri_can_preview`, `lid_pip`, `lid_with_backing`, `lid_no_backing`, `lid_labels`, `lid_backing`, `latches_multimaterial`, `latches_plated`, `box_with_backing`, `box_no_backing`, `box_labels`, `box_backing`, `stacking_lip`, `lapping_cartridge`, `nest_check`, `detent_check`, `cartridge_list`. |
 | `selected_cartridge_name` | `"9x19mm"` | Choice | Cartridge chambering name matching `cartridge_db.scad` (110+ calibers available). |
 | `packing_pattern` | `"hex"` | Choice | Pocket array grid pattern: `hex` (staggered rows, highest density) or `square` (aligned grid). |
-| `box_columns` | `10` | Integer [1..40] | Number of cartridge pocket columns along the X axis. |
 | `box_rows` | `7` | Integer [1..40] | Number of cartridge pocket rows along the Y axis. |
+| `box_columns` | `10` | Integer [1..40] | Number of cartridge pocket columns along the X axis. |
 | `percent_cartridge_exposed` | `33` | Integer [5..95]% | Percentage of cartridge overall length exposed above the pocket deck when lid is open. |
 
 #### `[Basic: Ammo Can Fitment]`
@@ -202,8 +203,8 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | `locking_latch_angle` | `45` | Integer [10..55]° | Dovetail flank angle measured from vertical. |
 | `locking_latch_thickness` | `2.0` | Float [0..4.0] mm | Slider body thickness (0 = auto-maximize into rail interface up to web limit). |
 | `locking_latch_web_thickness`| `0.8` | Float [0.4..2.0] mm | Minimum remaining web thickness behind latch track in lid sidewall/rail (0.76mm strength limit). |
-| `locking_latch_clearance_x` | `0.10` | Float [0.02..0.4] mm | Sliding fit clearance on latch dovetail flanks along X axis. |
-| `locking_latch_clearance_y` | `0.16` | Float [0.05..0.5] mm | Sliding fit clearance across sidewall track thickness along Y axis. |
+| `locking_latch_clearance_x` | `0.14` | Float [0.02..0.4] mm | Sliding fit clearance on latch dovetail flanks along X axis. |
+| `locking_latch_clearance_y` | `0.20` | Float [0.05..0.5] mm | Sliding fit clearance across sidewall track thickness along Y axis. |
 | `locking_latch_vert_clearance`| `0.25` | Float [0.1..0.6] mm | Vertical air gap between latch stop shoulder and lid stop ledge in locked position. Prevents print-in-place horizontal fusing. |
 | `locking_latch_detent_diameter`| `1.2` | Float [0.4..1.6] mm | Diameter of latch detent beads and mating dimples (centered on dovetail faces). |
 | `latch_plate_face_down` | `"inner"` | Choice [`outer`, `inner`] | Build plate orientation when exporting standalone latches (`latches_plated`). |
@@ -437,6 +438,8 @@ python3 export_ammoboxes.py -c "9x19mm" -a 5x10 -D layer_height=0.16 locking_lat
 - `--only`: Export only specific part keys from the part table.
 - `--all-parts`: Export all 17 part keys including standalone latches, previews, and lapping tools.
 - `--preview`: Render 1080p 3D assembly preview image (`<config_stem>.png`) placed alongside the `.zip` archive in the parent directory.
+- `--crop-preview`: Automatically crop excess background whitespace around 1080p preview PNG renders, framing the model tightly with clean margins (default: enabled). Use `--no-crop-preview` to disable.
+- `--crop-padding`: Margin padding in pixels around the model bounding box during auto-cropping (default: `30`).
 - `--zip`: Bundle each exported configuration into a standalone `<config_stem>.zip` archive. For ideal packing form boxes, all tier layers (`layer0_7rx10c/`, `layers1-3_8rx10c/`) are packaged into a single unified archive per configuration, with corresponding tier preview PNGs placed outside the archive.
 - `-overwrite`, `--overwrite`, `-f`, `--force`: Overwrite existing files on disk instead of skipping them.
 - `-delete-after-zip`, `--delete-after-zip`: In zip mode, delete uncompressed output folder and STL files after verifying archive integrity with `testzip()`. Leaves only `<config_stem>.zip` and `<config_stem>*.png` previews.
@@ -445,9 +448,9 @@ python3 export_ammoboxes.py -c "9x19mm" -a 5x10 -D layer_height=0.16 locking_lat
 - `-o`, `--output-dir`: Output directory root (default: `./stl`).
 - `--backend`: OpenSCAD backend (`auto`, `Manifold`, `enable`, `none`). Default: `auto`.
 - `--format`: Mesh format (`binstl`, `asciistl`, `stl`, `3mf`, `off`, `amf`). Default: `binstl`.
-- `--strict`: Enable strict checks (`strict_checks = true`).
-- `--hardwarnings`: Pass `--hardwarnings` to OpenSCAD.
-- `--check-manifold`: Perform pure-Python 2-manifold topology analysis (watertight, holes, non-manifold edges). Default: enabled.
+- `--manifold-only`, `--require-manifold`: Abort immediately with an error exit code if the detected OpenSCAD binary lacks Manifold engine support (prevents accidental fallback to slow legacy CGAL rendering). Can also be enabled via `manifold_only = true` in config files or `OPENSCAD_MANIFOLD_ONLY=1` environment variable.
+- `--repair`, `--repair-mesh`: Automatically repair and seal non-manifold or defective meshes using `pymeshfix` (`MeshFix` / `PyTMesh`). Can also be toggled via `repair = true` in config files.
+- `--clean-manifest`: Prune records from `manifest.csv` whose corresponding `.stl` files or `.zip` packages no longer exist on disk.
 - `--dry-run`: Display commands without executing renders.
 
 ---
@@ -489,6 +492,9 @@ The PowerShell script provides complete feature parity on Windows with asynchron
 - `-Only` (Aliases: `-output`, `-parts`): Array of specific part keys to export.
 - `-AllParts`: Export all 17 distinct part types including diagnostic previews and standalone latches.
 - `-Preview`: Render 1080p 3D assembly preview image (`<config_stem>.png`) placed alongside the `.zip` archive in the parent directory.
+- `-CropPreview` (Alias: `-croppreview`): Automatically crop excess background whitespace around 1080p preview PNG renders, framing the model tightly with clean margins (default: enabled).
+- `-NoCropPreview`: Disable automatic cropping of preview PNG renders.
+- `-CropPadding` (Aliases: `-croppadding`, `-PreviewPadding`): Margin padding in pixels around the model bounding box during auto-cropping (default: `30`).
 - `-Zip`: Bundle each exported configuration into a standalone `<config_stem>.zip` archive. For ideal packing form boxes, all tier layers (`layer0_7rx10c/`, `layers1-3_8rx10c/`) are packaged into a single unified archive per configuration, with corresponding tier preview PNGs placed outside the archive.
 - `-Force` (Aliases: `-Overwrite`, `-f`): Overwrite existing files on disk instead of skipping them.
 - `-DeleteAfterZip` (Alias: `-delete_after_zip`): In zip mode, delete uncompressed output folder and STL files after verifying archive integrity. Leaves only `<config_stem>.zip` and `<config_stem>*.png` previews.
@@ -498,11 +504,183 @@ The PowerShell script provides complete feature parity on Windows with asynchron
 - `-OpenScadPath`: Path to `openscad.exe` or `openscad.com` (default: nightly path).
 - `-Format`: Export mesh format (default: `binstl`).
 - `-Backend`: Backend selection (`auto`, `backend`, `enable`, `none`). Default: `auto` (probes for Manifold).
+- `-ManifoldOnly` (Alias: `-RequireManifold`): Abort execution immediately if Manifold backend is missing. Can also be set via `manifold_only = true` in config file.
+- `-CleanManifest`: Prune records from `manifest.csv` if their corresponding `.stl` or `.zip` files no longer exist.
 - `-Strict`: Enable strict assertion checks (`strict_checks = true`).
 - `-HardWarnings`: Pass `--hardwarnings` to OpenSCAD so built-in warnings abort the render.
 - `-DryRun`: Print command lines without running renders.
 
 ---
+
+### Configuration Files & Batch Workflows (`--config` / `-Config`)
+
+Both the Python and PowerShell batch exporters support human-readable configuration files. Instead of passing long strings of arguments on the command line every time, you can define cartridges, arrangements, latch variations, and output parts inside a `.txt` config file to run complex combinatorial export matrixes in a single command.
+
+A fully documented template is included in the repository at [`export_config.example.txt`](file:///media/e/4d76de15-c883-421e-9720-5d0a849d45d3/projects/Slop/export_config.example.txt).
+
+```bash
+# Run a full multi-combinational batch run from a config file
+python3 export_ammoboxes.py -config export_config.txt
+
+# Windows PowerShell equivalent
+.\export-ammoboxes.ps1 -Config export_config.txt
+```
+
+#### Config File Syntax & Formatting
+
+The parser is forgiving and supports two clean structures:
+1. **Multi-Valued Combination Blocks (`key = { ... }`)**: Used for variables that should expand into a combinatorial matrix (Cartesian product). Items inside the braces are listed one per line. Whitespace, indentation, and trailing commas/newlines are handled automatically.
+2. **Scalar Key-Value Overrides (`key = value`)**: Used for single-value switches, global settings, or specific OpenSCAD parameter overrides.
+3. **Comments**: Lines starting with `#` or `//` are ignored, allowing you to annotate or temporarily disable settings.
+
+```ini
+# Target cartridge chamberings (must match cartridge_db.scad)
+shelltype = {
+    9x19mm
+    .357 Magnum
+}
+
+# Grid layouts (Rows along Y x Columns along X)
+arrangement = {
+    10x7
+    10x8
+}
+
+# Latch variations (generates both with_latches/ and no_latches/ builds)
+locking_latch_enable = {
+    true
+    false
+}
+
+# Specific part targets to render for every combination
+output = {
+    box_no_backing
+    lid_pip
+    stacking_lip
+}
+
+# Global export settings
+pattern = hex
+preview = true
+zip = true
+# delete_after_zip = true
+# overwrite = true
+
+# Direct OpenSCAD parameter overrides
+layer_height = 0.20
+container_preset = HF Plastic 30 Cal
+```
+
+#### Parameter Priority Hierarchy
+
+Settings are resolved using a strict three-tier precedence hierarchy:
+
+```
+[ Tier 1: Command-Line Flags ]  (Highest Priority: -shelltype, -arrangement, -overwrite, etc.)
+              ↓ overrides
+[ Tier 2: Configuration File ]  (Settings defined in -config file or preset permutation blocks)
+              ↓ overrides
+[ Tier 3: OpenSCAD Script ]     (Base preset definitions in ammo_box.json & script defaults)
+```
+
+1. **Tier 1 — CLI Arguments (Highest)**: Any flag passed directly on the command line immediately overrides both the config file and preset values.
+   - Example: Running `python3 export_ammoboxes.py -config expconfig.txt -c "9x19mm"` will use all layouts, latch permutations, and part lists defined in `expconfig.txt`, but will restrict the export strictly to `9x19mm`.
+   - Example: Passing `-overwrite` (or `-Force`) forces fresh renders even if `overwrite = false` in the config file.
+2. **Tier 2 — Configuration File**: Config file blocks override preset defaults.
+   - Example: Running `python3 export_ammoboxes.py --preset "9mm 30 cal ideal pack" -config expconfig_latches.txt` where the config defines `locking_latch_enable = { true, false }` will generate **both** latch-enabled and latch-disabled variants of that preset in separate folders.
+3. **Tier 3 — OpenSCAD Script Defaults & Presets (Lowest)**: Base parameters defined in `ammo_box.scad` and preset JSON records serve as fallbacks when not explicitly overridden above.
+
+#### Nested Output Directory Structure
+
+The exporter organizes exports into a clean, predictable hierarchy designed for easy browsing, slicer loading, and direct distribution:
+
+##### Standard Box Directory Layout
+Standard configurations are grouped by cartridge and grid footprint, with latch/custom variations isolated into dedicated subdirectories:
+
+```text
+stl/
+└── 9x19mm/
+    ├── 9x19mm_hex_10rx7c_with_latches.zip       <-- Archive containing all parts for this config
+    ├── 9x19mm_hex_10rx7c_with_latches.png       <-- 1080p preview placed outside archive
+    ├── 9x19mm_hex_10rx7c_no_latches.zip
+    ├── 9x19mm_hex_10rx7c_no_latches.png
+    └── hex_10rx7c/
+        ├── with_latches/
+        │   ├── 9x19mm_hex_10rx7c_box_no_backing.stl
+        │   ├── 9x19mm_hex_10rx7c_lid_pip.stl
+        │   └── 9x19mm_hex_10rx7c_stacking_lip.stl
+        └── no_latches/
+            ├── 9x19mm_hex_10rx7c_box_no_backing.stl
+            ├── 9x19mm_hex_10rx7c_lid_pip.stl
+            └── 9x19mm_hex_10rx7c_stacking_lip.stl
+```
+
+##### Ideal Packing Form Directory Layout (Unified Single Archive)
+Ideal packing boxes contain multiple inter-stackable tiers (such as a 70-round `layer0` bottom box and an 80-round `layers1-3` upper box). Because these tiers are engineered to fit together inside a specific ammo can, the exporter bundles all layers into a **single unified `.zip` archive per configuration**:
+
+```text
+stl/
+└── 9x19mm/
+    ├── 9x19mm_hex_ideal_pack_9mm_30_cal_with_latches.zip   <-- Unified archive with all tiers
+    ├── 9x19mm_hex_ideal_pack_9mm_30_cal_with_latches_layer0_7rx10c.png
+    ├── 9x19mm_hex_ideal_pack_9mm_30_cal_with_latches_layers1-3_8rx10c.png
+    └── with_latches/
+        └── ideal_pack_9mm_30_cal/
+            ├── layer0_7rx10c/
+            │   ├── 9x19mm_hex_layer0_7rx10c_box_no_backing.stl
+            │   └── ...
+            └── layers1-3_8rx10c/
+                ├── 9x19mm_hex_layers1-3_8rx10c_box_no_backing.stl
+                └── ...
+```
+
+- **Preview File Placement & Automated Cropping**: Previews (`.png`) are automatically saved into the parent directory alongside the `.zip` archive rather than buried inside subfolders. Both exporters automatically detect canvas background color and crop away excess whitespace/borders, framing the 3D model tightly with clean 30px padding so thumbnails and full-size images focus on the box geometry.
+- **`-delete-after-zip` / `-DeleteAfterZip` Clean Distribution Mode**: When this flag is enabled, the exporter verifies the integrity of each created `.zip` file using internal CRC checksum checks (`testzip()`). Once verified, it removes the uncompressed intermediate `.stl` files and subdirectories, leaving only the clean `<config_stem>.zip` package and `<config_stem>*.png` previews.
+
+#### Manifest Tracking (`manifest.csv`)
+
+Every batch export run produces and maintains an updated master catalog spreadsheet in the output root (`stl/manifest.csv`), alongside a package-local `manifest.json` inside each exported configuration folder:
+
+| Column | Description | Example |
+| :--- | :--- | :--- |
+| `Name` | Unique job identifier matching the output file stem | `9x19mm_hex_10rx7c_box_no_backing` |
+| `Cartridge` | Chambering name matching `cartridge_db.scad` | `9x19mm` |
+| `Pattern` | Pocket packing grid pattern | `hex` or `square` |
+| `Layout` | Grid dimensions (Rows x Columns) | `10rx7c` |
+| `Part` | Target part key | `box_no_backing`, `lid_pip` |
+| `Rounds` | Total ammunition capacity | `70` |
+| `Status` | Generation outcome (`OK`, `SKIPPED`, `EMPTY`, `FAILED`) | `OK` |
+| `ExitCode` | OpenSCAD process exit status code | `0` |
+| `Bytes` | Final file size on disk in bytes | `8016984` |
+| `Seconds` | Render execution duration in seconds | `4.21` |
+| `File` | Full absolute or relative path to the exported STL | `/stl/9x19mm/.../box.stl` |
+| `Fit` | Ammo can fitment assertion result | `PASS (70 rds)` or `FAIL (Too wide)` |
+| `Watertight` | 2-manifold closed surface verification | `true` or `false` |
+| `Triangles` | Raw facet/triangle count in exported mesh | `124580` |
+| `Timestamp` | ISO 8601 UTC timestamp of export | `2026-10-15T05:04:49+00:00` |
+| `Source` | Attribution source (`CLI`, config file name, or preset name) | `expconfig.txt` |
+
+##### Master Catalog Upsert & Clean Pruning
+- **Cumulative Upsert Mode**: `manifest.csv` acts as a cumulative master catalog across multiple export sessions. Re-running the exporter on different calibers, layouts, or presets updates existing records and appends new ones rather than overwriting previous batch entries. Existing metadata (render times, topology results, timestamps) for skipped files is preserved.
+- **Manifest Pruning (`--clean-manifest` / `-CleanManifest`)**: If obsolete files or test batches were deleted from disk, running with this flag scans existing catalog entries and prunes rows whose target `.stl` files or parent `.zip` packages no longer exist.
+
+##### Package-Local `manifest.json` Metadata
+Before each package folder is compressed into its final `.zip` archive, the exporter writes a structured `manifest.json` directly into the package directory:
+```json
+{
+  "name": "9x19mm_hex_10rx7c_with_latches",
+  "type": "standard",
+  "timestamp": "2026-10-15T05:04:49+00:00",
+  "source": "expconfig.txt",
+  "archive": "9x19mm_hex_10rx7c_with_latches.zip",
+  "files": [
+    "9x19mm_hex_10rx7c_box_no_backing.stl",
+    "9x19mm_hex_10rx7c_lid_pip.stl",
+    "9x19mm_hex_10rx7c_stacking_lip.stl"
+  ]
+}
+```
+This file is archived into the `.zip`, providing programmatic access to the package contents, build timestamp, and source configuration without having to parse file names.
 
 ### Creating Custom Presets in `ammo_box.json`
 
@@ -515,8 +693,8 @@ The `ammo_box.json` file uses standard OpenSCAD Customizer JSON formatting. You 
         "My Custom 9mm 100rd Box": {
             "selected_cartridge_name": "9x19mm",
             "packing_pattern": "hex",
-            "box_columns": "10",
             "box_rows": "10",
+            "box_columns": "10",
             "percent_cartridge_exposed": "30",
             "locking_latch_enable": "true",
             "container_check": "true",
@@ -604,7 +782,7 @@ A specialized, importable profile package is included directly in this repositor
 ### 1. Print-In-Place Latch is Fused or Hard to Free
 - **Symptom**: The sliding latch panel cannot be pushed free from the lid after printing.
 - **Cause & Fix**:
-  - **Horizontal Clearances**: Tune `locking_latch_clearance_x = 0.10 mm` (dovetail flank sliding fit) and `locking_latch_clearance_y = 0.16 mm` (depth into sidewall). If your printer over-extrudes, calibrate your slicer's **Flow Rate / Extrusion Multiplier** or set **X-Y Contour Compensation** to `-0.05 mm`.
+  - **Horizontal Clearances**: Tune `locking_latch_clearance_x = 0.14 mm` (dovetail flank sliding fit) and `locking_latch_clearance_y = 0.20 mm` (depth into sidewall). If your printer over-extrudes, calibrate your slicer's **Flow Rate / Extrusion Multiplier** or set **X-Y Contour Compensation** to `-0.05 mm`.
   - **Vertical Air Gap**: Ensure `locking_latch_vert_clearance = 0.25 mm`. This maintains an open layer air gap between the latch shoulder and the lid stop ledge in the printed locked position.
   - **Initial Break-In**: Insert a small flathead screwdriver or plastic pry tool under the top edge of the latch slider and apply gentle, firm downward pressure along the slider axis. You should hear a clean snap as any microscopic bridging strands separate.
 
@@ -651,6 +829,11 @@ A specialized, importable profile package is included directly in this repositor
 - **Symptom**: OpenSCAD CSG evaluation is slow on large boxes (e.g. 10x10 arrays with 100 profiled cavities).
 - **Cause & Fix**:
   - Install the latest **OpenSCAD Nightly Build** and enable the **Manifold** backend via **Edit -> Preferences -> Advanced -> Turn on Manifold** or pass `--backend=Manifold` on the CLI. The Manifold engine evaluates CSG operations up to 50 times faster than the legacy CGAL engine.
+
+### 9. Mesh Topology & 2-Manifold Slicer Validation
+- **Guaranteed Manifold Geometry**: All exported parts from `ammo_box.scad` feature precision CSG epsilon overlap offsets across bullet ogives, case necks, pocket blocks, seam cutouts, and shored lid rails.
+- **Watertight Slicer Compatibility**: Geometry exported with OpenSCAD Nightly (`--backend=Manifold`) produces mathematically closed, 100% 2-manifold watertight meshes with zero open boundary holes and zero non-manifold edges. Slicers (PrusaSlicer, Bambu Studio, OrcaSlicer, Cura) load all exported `.stl` files directly without repair prompts or inverted normals.
+- **Automated Mesh Repair Integration**: If rendering on older OpenSCAD versions or non-standard configurations, the Python batch export script provides optional automated mesh repair via `--repair` (leveraging `pymeshfix`).
 
 ---
 

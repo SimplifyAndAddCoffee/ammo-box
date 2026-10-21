@@ -24,44 +24,6 @@
 
         Issues to fix:
         
-        4. is it possible to force the box part export to be manifold, or make the batch export script somehow check for and repair non-manifold exported parts, or add a tool intergration to allow batch repairing them with export or something like that?
-        
-        5. batch exporter: support for multi-combinational text file iterative export parameter lists. Early versions of the powershell script supported a list of cartridges and you pointed the script at the list file. I want to refine this idea in something like the following (or whatever like it is most elegant) way:
-        5.a. create a config file in an easy to read and edit (by humans) format such as:
-        
-        shelltype={
-        9x19mm
-        .357 Magnum
-        }
-        locking_latch_enable={
-        true
-        false
-        }
-        output={
-        box_no_backing
-        lid_pip
-        stacking_lip
-        }
-        arrangement={
-        10x7
-        10x8
-        }
-        preview=true
-        
-        
-        5.b. on script execution point it to the config like 'export-ammoboxes.py -shelltype "9x19mm" -config "myconfigfile.txt"
-        
-        5.c. have it parse the commands in order by priority, with settings specified in the command line call overriding settings specified in the config file overriding default settings in the openscad script. So in the above example it would output only 9x19mm because that's what we specified in the script call, but every other setting in the file and every combination thereof e.g. 10x7 box with latches, 10x7 box without latches, 10x8 box with latches, etc.... maybe include all params in an example config but commented out so you can copy it and uncomment/modify as needed?
-        
-        5.d. output files should feature a concise naming convention, and output each unique config (but not the different output parts) to its own subfolder using a nesting folder structure e.g. 9x19mm > 10x7 hex > latching > 9x19mm_10x7_hex_latching_box_no_backing.stl etc...
-        
-        5.e. I don't know if my above example is the best way to accomplish this but it should illustrate what I'm aiming for. The exact format of the config file, parameter names and aliases, implementation etc.. should follow the most elegant approach and stick to conventions and best practices as much as possible, and should be documented both in the script comments and the readme... we want a robust, elegant, extensible, and easily maintainable solution.
-        
-        6. add preview export (render of the part preview as a png) to the export script as well and include it when preview=true (default)
-        
-        7. can we also add a feature to the export script to package each unique config or set of exports to a zip file? e.g. 9x19mm > 10x7 hex > 9x19mm_10x7_hex_latching.zip
-        
- 
     
 */
 
@@ -126,11 +88,11 @@ selected_cartridge_name = "9x19mm"; // [".17 HM2", ".17 HMR", ".17 Remington", "
 // Pocket packing arrangement
 packing_pattern = "hex"; // [hex, square]
 
-// Pockets along X axis (columns)
-box_columns = 10; // [1:1:40]
-
 // Pockets along Y axis (rows)
 box_rows = 7; // [1:1:40]
+
+// Pockets along X axis (columns)
+box_columns = 10; // [1:1:40]
 
 // Percentage of cartridge case height standing above pocket deck
 percent_cartridge_exposed = 33; // [5:1:95]
@@ -525,11 +487,11 @@ hex_socket_depth = 16; // [4:1:60]
 // Maximum rows in console ammo can fitment leaderboard
 container_top_results_count = 20; // [1:1:30]
 
-// Maximum columns per box to evaluate in search
-container_max_columns = 30; // [2:1:40]
-
 // Maximum rows per box to evaluate in search
 container_max_rows = 20; // [2:1:40]
+
+// Maximum columns per box to evaluate in search
+container_max_columns = 30; // [2:1:40]
 
 // Maximum rounds per box in search recommendation (0 = unlimited)
 container_max_rounds_per_box = 250; // [0:5:500]
@@ -712,8 +674,9 @@ function _sc_dim(preset, c_name) =
 
 _sc_spec = _sc_dim(stripper_clip_preset, cart_name(_CART)[0]);
 
-// Always ensure inner wall thickness between widest points of cartridges
-_cell_insc_r = _governing_r + box_inner_wall_thickness / 2;
+// Web between bores is set by the bore, not the rim: a rim wider than the
+// base already spaces the pockets, so don't charge for it twice.
+_cell_insc_r = max(_governing_r, _hole_r + box_inner_wall_thickness / 2);
 _cell_circ_r = _cell_insc_r / cos(30);
 
 // Stripper clip clearances: room before 1st column, and column-to-column spacing
@@ -843,7 +806,7 @@ _pk_rot    = _pk_layer0[1];
 _pk_main   = [_pk_layer0[2], _pk_layer0[3]];
 
 // ── Ideal Ammo Can Fill Evaluation for Upright Trapezoidal Cans ──
-function _tier_test_fit(c, r, k) =
+function _tier_test_fit(r, c, k) =
     let(W = _bw_of(c, r),
         D = _bd_of(r),
         rot = _pk_rot,
@@ -857,51 +820,61 @@ function _tier_test_fit(c, r, k) =
     (span_x <= Lx + 0.01 && span_y <= Ly + 0.01);
 
 function _tier_candidates(k) =
-    let(c0 = box_columns,
-        r0 = box_rows,
-        max_c = min(container_max_columns, 40),
+    let(r0 = box_rows,
+        c0 = box_columns,
         max_r = min(container_max_rows, 40),
+        max_c = min(container_max_columns, 40),
         lim_rds = container_max_rounds_per_box)
-    [ for (c = [c0 : max_c], r = [r0 : max_r])
-        if ((lim_rds <= 0 || c * r <= lim_rds) && _tier_test_fit(c, r, k))
-            [c * r, c, r]
+    [ for (r = [r0 : max_r], c = [c0 : max_c])
+        if ((lim_rds <= 0 || r * c <= lim_rds) && _tier_test_fit(r, c, k))
+            [r * c, r, c]
     ];
 
 function _find_max_entry(list, i = 0, best = undef) =
     i >= len(list) ? best :
     _find_max_entry(list, i + 1, (is_undef(best) || list[i][0] > best[0]) ? list[i] : best);
 
-function _ideal_tier_cr(k) =
+function _ideal_tier_rc(k) =
     (!container_ideal_fill_enable || container_orientation != 0 || !can_is_trapezoidal(_ctr_can))
-    ? [box_columns, box_rows]
+    ? [box_rows, box_columns]
     : (k == 0)
-    ? [box_columns, box_rows]
+    ? [box_rows, box_columns]
     : let(cand = _tier_candidates(k),
           best = _find_max_entry(cand))
-      is_undef(best) ? [box_columns, box_rows] : [best[1], best[2]];
+      is_undef(best) ? [box_rows, box_columns] : [best[1], best[2]];
+
+// Backward-compatibility alias
+function _ideal_tier_cr(k) = let(rc = _ideal_tier_rc(k)) [rc[1], rc[0]];
 
 function _find_prev_diff_tier(j, target) =
     (j < 0) ? target :
-    let(t = _ideal_tier_cr(j))
+    let(t = _ideal_tier_rc(j))
     (t[0] != target[0] || t[1] != target[1]) ? t :
     _find_prev_diff_tier(j - 1, target);
 
-function _tier_below_cr(k) =
-    (k <= 0) ? _ideal_tier_cr(0) :
-    let(curr = _ideal_tier_cr(k))
+function _tier_below_rc(k) =
+    (k <= 0) ? _ideal_tier_rc(0) :
+    let(curr = _ideal_tier_rc(k))
     _find_prev_diff_tier(k - 1, curr);
+
+function _tier_below_cr(k) = let(rc = _tier_below_rc(k)) [rc[1], rc[0]];
 
 // Resolve active generation tier
 _tier_sel   = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? ideal_fill_tier : 0;
-_curr_cr    = _ideal_tier_cr(_tier_sel);
-_use_cols   = _curr_cr[0];
-_use_rows   = _curr_cr[1];
-_below_cr   = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? _tier_below_cr(_tier_sel) : _curr_cr;
-_below_cols = _below_cr[0];
-_below_rows = _below_cr[1];
-_prev_cr    = _below_cr;
-_prev_cols  = _below_cols;
+_curr_rc    = _ideal_tier_rc(_tier_sel);
+_use_rows   = _curr_rc[0];
+_use_cols   = _curr_rc[1];
+_below_rc   = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? _tier_below_rc(_tier_sel) : _curr_rc;
+_below_rows = _below_rc[0];
+_below_cols = _below_rc[1];
+_prev_rc    = _below_rc;
 _prev_rows  = _below_rows;
+_prev_cols  = _below_cols;
+
+// Aliases for legacy references
+_curr_cr    = [_use_cols, _use_rows];
+_below_cr   = [_below_cols, _below_rows];
+_prev_cr    = _below_cr;
 
 _boxes_along_box_x = (_pk_rot == 0) ? max(1, _pk_main[0]) : max(1, _pk_main[1]);
 _boxes_along_box_y = (_pk_rot == 0) ? max(1, _pk_main[1]) : max(1, _pk_main[0]);
@@ -1031,14 +1004,14 @@ _pl_a = (plate_layout == "rows_y") ? true : (plate_layout == "rows_x") ? false :
 _pk_layer_counts = _ctr_fits_z ? [for (k = [0 : _ctr_levels - 1]) _eval_layer_pack(_can_layer_x(k), _can_layer_y(k))[0]] : [0];
 function _sum_vec(v, i = 0) = i >= len(v) ? 0 : v[i] + _sum_vec(v, i + 1);
 _pk_boxes  = _ctr_fits_z ? _sum_vec(_pk_layer_counts) : 0;
-_pk_rounds = _pk_boxes * (box_columns * box_rows);
+_pk_rounds = _pk_boxes * (box_rows * box_columns);
 
-_pk_base_total_rds = _pk_rounds;
+_pk_base_total_rds = _ctr_fits_z ? (_pk_layer0[0] * _ctr_levels * (box_rows * box_columns)) : 0;
 _pk_ideal_tier_counts = _ctr_fits_z ? [
     for (k = [0 : _ctr_levels - 1])
-        let(cr = _ideal_tier_cr(k),
+        let(rc = _ideal_tier_rc(k),
             bx = _pk_main[0] * _pk_main[1])
-        bx * cr[0] * cr[1]
+        bx * rc[0] * rc[1]
 ] : [0];
 _pk_ideal_total_rds = _sum_vec(_pk_ideal_tier_counts);
 _pk_ideal_gain = _pk_ideal_total_rds - _pk_base_total_rds;
@@ -1080,7 +1053,7 @@ function _dyn_eval_tuple(orient_idx, orient_name, pat, o, nx, ny) =
           rds_per_box = c * r,
           tot_rds = nx * ny * lvls * rds_per_box)
       (r >= 1 && c >= 1 && tot_rds > 0 && (container_max_rounds_per_box <= 0 || rds_per_box <= container_max_rounds_per_box))
-      ? [tot_rds, orient_name, c, r, nx, ny, lvls, pat, rds_per_box, o, orient_idx]
+      ? [tot_rds, orient_name, r, c, nx, ny, lvls, pat, rds_per_box, o, orient_idx]
       : undef;
 
 _orient_specs = [ [0, "upright"], [1, "side stack"], [2, "end stack"] ];
@@ -1176,7 +1149,7 @@ if (locking_latch_enable) {
 echo("════════════════════════════════════════");
 echo("Cartridge:", cart_name(_CART), " Base dia:", cart_base_diameter(_CART), " Rim dia:", _rim_r * 2, " Case:", _case_len, " COL:", _cart_col);
 if (_clip_active) echo("Stripper clip mode:", stripper_clip_mode, " Preset:", stripper_clip_preset, " Col gap:", stripper_clip_col_gap);
-echo("Packing:", packing_pattern, _use_cols, "x", _use_rows, "=", _num_rnds, " Pitch X:", _col_pitch_x, " Y:", _row_pitch_y, " stagger:", _row_stagger_x);
+echo("Packing:", packing_pattern, str(_use_rows, "rx", _use_cols, "c"), "=", _num_rnds, " Pitch X:", _col_pitch_x, " Y:", _row_pitch_y, " stagger:", _row_stagger_x);
 echo("Box WxDxH:", _box_width, "x", _box_depth, "x", _box_total_height, " Halo r:", _halo_r);
 echo("Seam z:", _seam_z, "(", _seam_z / layer_height, "layers)  Ceiling z:", _ceiling_z, " Lid wall h:", _lid_wall_height, " Exposed:", _exposed_height);
 echo("Rail:", lid_rail_style, " lid skin:", _skin_lid, " base tongue:", _skin_base, " detents:", len(_detent_x_list), " pre-tension bow:", lid_flex_pretension, "mm");
@@ -1195,23 +1168,26 @@ if (container_check) {
     if (can_is_trapezoidal(_ctr_can)) {
         echo(str("  Trapezoidal drafted can: top expands to ", _ctr_can_tx, " x ", _ctr_can_ty, " mm"));
     }
-    echo(str("  AS BUILT CONFIGURATION: ", _pk_boxes, " boxes (", box_columns, "x", box_rows, " pockets each = ", box_columns * box_rows, " rds/box), ", _pk_rounds, " rounds total across ", _ctr_levels, " level(s)."));
+    echo(str("  AS BUILT CONFIGURATION: ", _pk_boxes, " boxes (", box_rows, "rx", box_columns, "c pockets each = ", box_rows * box_columns, " rds/box), ", _pk_rounds, " rounds total across ", _ctr_levels, " level(s)."));
     
     if (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) {
         echo("────── IDEAL TRAPEZOIDAL FILL TIER BREAKDOWN ──────");
         for (k = [0 : _ctr_levels - 1]) {
-            t_cr = _ideal_tier_cr(k);
-            t_rds = t_cr[0] * t_cr[1];
+            t_rc = _ideal_tier_rc(k);
+            t_rds = t_rc[0] * t_rc[1];
             t_bx = _pk_main[0] * _pk_main[1];
             t_tot = t_bx * t_rds;
-            echo(str("  Tier ", k, " (Z = ", k * _box_total_height, " mm): ", t_cr[0], "x", t_cr[1], " pockets = ", t_rds, " rds/box, ", t_bx, " boxes = ", t_tot, " rounds"));
+            echo(str("  Tier ", k, " (Z = ", k * _box_total_height, " mm): ", t_rc[0], "rx", t_rc[1], "c pockets = ", t_rds, " rds/box, ", t_bx, " boxes = ", t_tot, " rounds"));
         }
         echo(str("  Base capacity (Tier 0 only): ", _pk_base_total_rds, " rounds"));
         echo(str("  Ideal Tiered capacity:       ", _pk_ideal_total_rds, " rounds"));
         echo(str("  Capacity gained:             +", _pk_ideal_gain, " rounds (+", (_pk_base_total_rds > 0 ? round(_pk_ideal_gain * 1000 / _pk_base_total_rds) / 10 : 0), "%)"));
-        echo(str("  ACTIVE GENERATION: Producing TIER ", _tier_sel, " box (", _use_cols, "x", _use_rows, " pockets = ", _use_cols * _use_rows, " rds/box)"));
-        if (_use_cols != _below_cols || _use_rows != _below_rows) {
-            echo(str("  Stacking base recess: compatible with ", _use_cols, "x", _use_rows, " and lower tier ", _below_cols, "x", _below_rows, " (", len(_stack_x_offsets) * len(_stack_y_offsets), " position(s))"));
+        echo(str("  ACTIVE GENERATION: Producing TIER ", _tier_sel, " box (", _use_rows, "rx", _use_cols, "c pockets = ", _use_rows * _use_cols, " rds/box)"));
+        if (_use_rows != _below_rows || _use_cols != _below_cols) {
+            echo(str("  Stacking base recess: compatible with ", _use_rows, "rx", _use_cols, "c and lower tier ", _below_rows, "rx", _below_cols, "c (", len(_stack_x_offsets) * len(_stack_y_offsets), " position(s))"));
+        }
+        if (_pk_main[0] * _pk_main[1] == 0) {
+            echo("  WARNING: Box footprint exceeds usable container floor at Tier 0 (Z=0). Adjust box_outer_end_wall_thickness, cavity clearances, or arrangement to fit the can floor.");
         }
         echo("───────────────────────────────────────────────────");
     }
@@ -1220,8 +1196,8 @@ if (container_check) {
     max_rank_idx = min(container_top_results_count - 1, len(_fit_ranked) - 1);
     if (max_rank_idx >= 0) for (idx = [0 : max_rank_idx]) {
         res = _fit_ranked[idx];
-        // Format: <total_rounds> = <orientation> <nx>x<ny>x<levels> <pattern> boxes (<cols>x<rows> pockets = <rds_per_box> rds/box)
-        echo(str("  ", res[0], " rds = ", res[1], " ", res[4], "x", res[5], "x", res[6], " ", res[7], " boxes (", res[2], "x", res[3], " pockets = ", res[8], " rds/box)"));
+        // Format: <total_rounds> = <orientation> <nx>x<ny>x<levels> <pattern> boxes (<rows>rx<cols>c pockets = <rds_per_box> rds/box)
+        echo(str("  ", res[0], " rds = ", res[1], " ", res[4], "x", res[5], "x", res[6], " ", res[7], " boxes (", res[2], "rx", res[3], "c pockets = ", res[8], " rds/box)"));
     }
     echo("────────────────────────────────────────────────────────────");
 }
@@ -2491,9 +2467,11 @@ module _pack_current_boxes_mockup(Lx, Ly, Lz) {
         
         if (tot_boxes > 0 && lvls > 0) {
             for (k = [0 : lvls - 1]) {
-                cr = _ideal_tier_cr(k);
-                bw_k = _bw_of(cr[0], cr[1]);
-                bd_k = _bd_of(cr[1]);
+                rc = _ideal_tier_rc(k);
+                rows_k = rc[0];
+                cols_k = rc[1];
+                bw_k = _bw_of(cols_k, rows_k);
+                bd_k = _bd_of(rows_k);
                 px_k = (rot == 0) ? bw_k - nd + container_gap : bd_k + container_gap;
                 py_k = (rot == 0) ? bd_k + container_gap : bw_k - nd + container_gap;
                 fx_k = (rot == 0) ? bw_k : bd_k;
@@ -2508,7 +2486,7 @@ module _pack_current_boxes_mockup(Lx, Ly, Lz) {
                     for (i = [0 : nx - 1], j = [0 : ny - 1])
                         color(_pk_palette[(i + j + k) % 3])
                             _pack_place(i * px_k, j * py_k, k * _box_total_height, rot, bd_k)
-                                linear_extrude(_box_total_height) profile_outer_gen(cr[0], cr[1]);
+                                linear_extrude(_box_total_height) profile_outer_gen(cols_k, rows_k);
             }
         }
     } else {
@@ -2661,8 +2639,8 @@ module cartridge_list() {
 }
 
 module assembly_preview() {
-    n_col = min(preview_cartridge_count, box_columns);
     n_row = min(preview_cartridge_count, box_rows);
+    n_col = min(preview_cartridge_count, box_columns);
 
     color("SaddleBrown", 0.9) render(convexity = 4) box_body();
     color("RoyalBlue") side_labels(true);

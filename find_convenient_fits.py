@@ -134,7 +134,7 @@ def load_databases():
 #  Box Geometry Math
 # ============================================================
 
-def compute_box_geometry(cart, cols, rows, pattern="hex", params=DEFAULT_PARAMS):
+def compute_box_geometry(cart, rows, cols, pattern="hex", params=DEFAULT_PARAMS):
     """Calculate exact outer dimensions of an ammo box."""
     hole_r = cart["base_d"] / 2.0 + params["cartridge_hole_clearance"]
     rim_r = (cart["rim_d"] / 2.0 + params["rim_counterbore_clearance"]) if cart["is_rimmed"] else hole_r
@@ -303,15 +303,15 @@ def get_candidate_geometries(cart, bed_limit=260.0, max_box_rounds=300):
     """Precompute all candidate box geometries for a cartridge once."""
     candidates = []
     for pattern in ["hex", "square"]:
-        for cols in range(2, 26):
-            for rows in range(2, 22):
-                rounds_per_box = cols * rows
+        for rows in range(2, 22):
+            for cols in range(2, 26):
+                rounds_per_box = rows * cols
                 if rounds_per_box > max_box_rounds:
                     continue
-                geom = compute_box_geometry(cart, cols, rows, pattern)
+                geom = compute_box_geometry(cart, rows, cols, pattern)
                 if geom["bw"] > bed_limit or geom["bd"] > bed_limit:
                     continue
-                candidates.append((cols, rows, pattern, rounds_per_box, geom))
+                candidates.append((rows, cols, pattern, rounds_per_box, geom))
     return candidates
 
 
@@ -320,15 +320,15 @@ def find_ideal_capacity_fast(can, candidates):
     best_rounds = 0
     best_config = None
 
-    for cols, rows, pattern, rounds_per_box, geom in candidates:
+    for rows, cols, pattern, rounds_per_box, geom in candidates:
         fit = evaluate_box_in_can(geom, can)
         if fit and fit["total_boxes"] > 0:
             tot_rds = fit["total_boxes"] * rounds_per_box
             if tot_rds > best_rounds:
                 best_rounds = tot_rds
                 best_config = {
-                    "cols": cols,
                     "rows": rows,
+                    "cols": cols,
                     "pattern": pattern,
                     "rounds_per_box": rounds_per_box,
                     "total_rounds": tot_rds,
@@ -431,8 +431,8 @@ def format_preset_dict(res):
     entry = {
         "selected_cartridge_name": res["cartridge"],
         "packing_pattern": res["pattern"],
-        "box_columns": str(res["cols"]),
         "box_rows": str(res["rows"]),
+        "box_columns": str(res["cols"]),
         "container_preset": res["can"],
         "container_check": "true",
         "container_preview": "true",
@@ -494,7 +494,7 @@ def main():
 
     preset_dict = {}
     for idx, r in enumerate(results[:args.top], 1):
-        layout = f"{r['cols']}x{r['rows']} {r['pattern']}"
+        layout = f"{r['rows']}rx{r['cols']}c {r['pattern']}"
         dims = f"{r['bw']}x{r['bd']}x{r['height']} mm"
         print(f"| {idx:3d} | {r['cartridge']} | {r['rounds_per_box']} rds | {layout} | {r['can']} | {r['orientation']} | {r['total_rounds']} | {r['ideal_rounds']} | **{r['efficiency']}%** | {dims} |")
 

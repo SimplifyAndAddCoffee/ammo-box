@@ -8,16 +8,16 @@
 render_part = "assembly_preview"; // [assembly_preview, tri_can_preview, lid_pip, lid_with_backing, lid_no_backing, lid_labels, lid_backing, latches_multimaterial, latches_plated, box_with_backing, box_no_backing, box_labels, box_backing, stacking_lip, lapping_cartridge, nest_check, detent_check, cartridge_list]
 
 // Chambering; matches cartridge database entry
-selected_cartridge_name = "9x19mm"; // [".17 HM2", ".17 HMR", ".17 Remington", ".204 Ruger", ".218 Bee", ".22 Hornet", ".22 LR", ".22 Short", ".22 WMR", ".22 WRF", ".22-250 Remington", ".220 Swift", ".222 Remington", ".223 Remington", ".224 Valkyrie", ".243 Winchester", ".25 ACP", ".25-06 Remington", ".25-20 Winchester", ".270 Winchester", ".277 SIG Fury", ".30 Carbine", ".30 Luger", ".30 Super Carry", ".30-06 Springfield", ".30-30 Winchester", ".30-40 Krag", ".300 Blackout", ".300 PRC", ".300 Win Mag", ".303 British", ".308 Winchester", ".32 ACP", ".32 H&R Magnum", ".32 S&W Long", ".32 Winchester Special", ".32-20 Winchester", ".327 Federal Magnum", ".338 Lapua Magnum", ".338 Win Mag", ".348 Winchester", ".35 Remington", ".35 Whelen", ".350 Legend", ".357 Magnum", ".357 Maximum", ".357 SIG", ".375 H&H Magnum", ".38 S&W", ".38 Special", ".38 Super Auto", ".38-40 Winchester", ".38-55 Winchester", ".380 ACP", ".40 S&W", ".400 Legend", ".405 Winchester", ".41 Remington Magnum", ".416 Rigby", ".44 Magnum", ".44 Special", ".44-40 Winchester", ".444 Marlin", ".45 ACP", ".45 Auto Rim", ".45 Colt", ".45 GAP", ".45 Schofield", ".45 Win Mag", ".45-70 Government", ".450 Bushmaster", ".454 Casull", ".458 SOCOM", ".458 Win Mag", ".460 S&W Magnum", ".470 Nitro Express", ".475 Linebaugh", ".480 Ruger", ".50 AE", ".50 Beowulf", ".50-70 Government", ".50-140 Sharps", ".500 Linebaugh", ".500 S&W Magnum", ".577 Nitro Express", "4.6x30mm", "5.56x45mm", "5.7x28mm", "6mm ARC", "6mm Creedmoor", "6.5 Creedmoor", "6.5 Grendel", "6.5 PRC", "6.5x52 Carcano", "6.5x55 Swedish", "6.8 SPC", "7mm Rem Mag", "7mm-08 Remington", "7x57mm Mauser", "7.5x55mm Swiss", "7.62x25 Tokarev", "7.62x39mm", "7.62x54mmR", "7.65x53mm Argentine", "7.92x33mm Kurz", "8mm Lebel", "8x57mm IS", "9x18 Makarov", "9x19mm", "10mm Auto", "12.7x99mm", "10 Gauge 3.5in", "12 Gauge 2.75in", "12 Gauge 3in", "12 Gauge 3.5in", "16 Gauge 2.75in", "20 Gauge 2.75in", "20 Gauge 3in", "28 Gauge 2.75in", ".410 Bore 2.75in", ".410 Bore 3in"]
+selected_cartridge_name = "9x19mm"; // [.17 HM2, .17 HMR, .17 Remington, .204 Ruger, .218 Bee, .22 Hornet, .22 LR, .22 Short, .22 WMR, .22 WRF, .22-250 Remington, .220 Swift, .222 Remington, .223 Remington, .224 Valkyrie, .243 Winchester, .25 ACP, .25-06 Remington, .25-20 Winchester, .270 Winchester, .277 SIG Fury, .30 Carbine, .30 Luger, .30 Super Carry, .30-06 Springfield, .30-30 Winchester, .30-40 Krag, .300 Blackout, .300 PRC, .300 Win Mag, .303 British, .308 Winchester, .32 ACP, .32 H&R Magnum, .32 S&W Long, .32 Winchester Special, .32-20 Winchester, .327 Federal Magnum, .338 Lapua Magnum, .338 Win Mag, .348 Winchester, .35 Remington, .35 Whelen, .350 Legend, .357 Magnum, .357 Maximum, .357 SIG, .375 H&H Magnum, .38 S&W, .38 Special, .38 Super Auto, .38-40 Winchester, .38-55 Winchester, .380 ACP, .40 S&W, .400 Legend, .405 Winchester, .41 Remington Magnum, .416 Rigby, .44 Magnum, .44 Special, .44-40 Winchester, .444 Marlin, .45 ACP, .45 Auto Rim, .45 Colt, .45 GAP, .45 Schofield, .45 Win Mag, .45-70 Government, .450 Bushmaster, .454 Casull, .458 SOCOM, .458 Win Mag, .460 S&W Magnum, .470 Nitro Express, .475 Linebaugh, .480 Ruger, .50 AE, .50 Beowulf, .50-70 Government, .50-140 Sharps, .500 Linebaugh, .500 S&W Magnum, .577 Nitro Express, 4.6x30mm, 5.56x45mm, 5.7x28mm, 6mm ARC, 6mm Creedmoor, 6.5 Creedmoor, 6.5 Grendel, 6.5 PRC, 6.5x52 Carcano, 6.5x55 Swedish, 6.8 SPC, 7mm Rem Mag, 7mm-08 Remington, 7x57mm Mauser, 7.5x55mm Swiss, 7.62x25 Tokarev, 7.62x39mm, 7.62x54mmR, 7.65x53mm Argentine, 7.92x33mm Kurz, 8mm Lebel, 8x57mm IS, 9x18 Makarov, 9x19mm, 10mm Auto, 12.7x99mm, 10 Gauge 3.5in, 12 Gauge 2.75in, 12 Gauge 3in, 12 Gauge 3.5in, 16 Gauge 2.75in, 20 Gauge 2.75in, 20 Gauge 3in, 28 Gauge 2.75in, .410 Bore 2.75in, .410 Bore 3in]
 
 // Pocket packing arrangement
 packing_pattern = "hex"; // [hex, square]
 
-// Pockets along X axis (columns)
-box_columns = 10; // [1:1:40]
-
 // Pockets along Y axis (rows)
 box_rows = 7; // [1:1:40]
+
+// Pockets along X axis (columns)
+box_columns = 10; // [1:1:40]
 
 // Percentage of cartridge case height standing above pocket deck
 percent_cartridge_exposed = 33; // [5:1:95]
@@ -35,7 +35,7 @@ first_layer_height = 0.2; // [0.05:0.01:0.5]
 container_check = true;
 
 // Pre-measured container model
-container_preset = "HF Plastic 30 Cal"; // [".30 Cal (M19A1)", ".50 Cal (M2A1)", ".50 Cal Tall (M2A2)", "Fat 50 (PA-108)", "40mm (M116A2)", "20mm (M548)", "81mm Mortar (PA-156)", "120mm Mortar (PA-154)", "Plastic 50 Cal", "Sportsman Dry Box", "HF Plastic 30 Cal", "HF Plastic 50 Cal", "Custom"]
+container_preset = "HF Plastic 30 Cal"; // [.30 Cal (M19A1), .50 Cal (M2A1), .50 Cal Tall (M2A2), Fat 50 (PA-108), 40mm (M116A2), 20mm (M548), 81mm Mortar (PA-156), 120mm Mortar (PA-154), Plastic 50 Cal, Sportsman Dry Box, HF Plastic 30 Cal, HF Plastic 50 Cal, Custom]
 
 // Spatial container orientation
 container_orientation = 0; // [0:Upright, 1:On Side, 2:On End]
@@ -83,7 +83,7 @@ label_show_count = true;
 stripper_clip_mode = "none"; // [none, single_column_access, stored_clips]
 
 // Stripper clip profile preset
-stripper_clip_preset = "auto"; // ["auto", "5.56mm NATO (10-rd)", "7.62x39mm (10-rd)", "7.62x51mm / .308 (5-rd)", ".30-06 (5-rd)", "7.62x54mmR (5-rd)", "Custom"]
+stripper_clip_preset = "auto"; // [auto, 5.56mm NATO (10-rd), 7.62x39mm (10-rd), 7.62x51mm / .308 (5-rd), .30-06 (5-rd), 7.62x54mmR (5-rd), Custom]
 
 // Which face glue-in stacking ring is bonded to
 stacking_lip_side = "top"; // [top, bottom]
@@ -91,8 +91,8 @@ stacking_lip_side = "top"; // [top, bottom]
 
 /* [Labels and Typography] */
 
-// Font family installed on system (Liberation fonts guaranteed on Thingiverse)
-label_font = "Liberation Sans:style=Bold"; // ["Liberation Sans:style=Bold", "Liberation Sans", "Liberation Serif:style=Bold", "Liberation Mono:style=Bold", "Overpass:style=Bold"]
+// Font family installed on system
+label_font = "Liberation Sans:style=Bold"; // [Liberation Sans:style=Bold, Liberation Sans, Liberation Serif:style=Bold, Liberation Mono:style=Bold, Overpass:style=Bold]
 
 // Lid text cap height (mm)
 label_size_lid = 6.0; // [2:0.5:20]
@@ -101,7 +101,7 @@ label_size_lid = 6.0; // [2:0.5:20]
 label_size_side = 5.0; // [2:0.5:20]
 
 // Lid text rotation angle (degrees)
-label_rotation_lid = 90; // [0:0 deg, 90:90 deg, 180:180 deg, 270:270 deg]
+label_rotation_lid = 90; // [0:90:270]
 
 // Text after the round count
 label_count_suffix = " RDS";
@@ -290,10 +290,10 @@ locking_latch_thickness = 2.0; // [0:0.1:4.0]
 locking_latch_web_thickness = 0.8; // [0.4:0.05:2.0]
 
 // Sliding fit clearance on latch dovetail flanks along X axis (mm)
-locking_latch_clearance_x = 0.1; // [0.02:0.01:0.4]
+locking_latch_clearance_x = 0.14; // [0.02:0.01:0.4]
 
 // Sliding fit clearance across sidewall track thickness along Y axis (mm)
-locking_latch_clearance_y = 0.16; // [0.05:0.01:0.5]
+locking_latch_clearance_y = 0.2; // [0.05:0.01:0.5]
 
 // Vertical clearance between latch shoulder and lid stop ledge in locked position (mm)
 locking_latch_vert_clearance = 0.25; // [0.1:0.05:0.6]
@@ -395,7 +395,7 @@ sandpaper_fit_clearance = 0.05; // [0:0.05:1]
 lapping_slot_width = 1.0; // [1:0.25:8]
 
 // Depth of sandpaper kerf slot (mm)
-lapping_slot_depth = 5.0; // [2:0.25:10]
+lapping_slot_depth = 3.0; // [2:0.25:10]
 
 // Steel drive shank size across flats (1/4 in hex) (mm)
 hex_shank_af = 6.35; // [4:0.05:12]
@@ -412,11 +412,11 @@ hex_socket_depth = 16; // [4:1:60]
 // Maximum rows in console ammo can fitment leaderboard
 container_top_results_count = 20; // [1:1:30]
 
-// Maximum columns per box to evaluate in search
-container_max_columns = 30; // [2:1:40]
-
 // Maximum rows per box to evaluate in search
 container_max_rows = 20; // [2:1:40]
+
+// Maximum columns per box to evaluate in search
+container_max_columns = 30; // [2:1:40]
 
 // Maximum rounds per box in search recommendation (0 = unlimited)
 container_max_rounds_per_box = 250; // [0:5:500]
@@ -478,27 +478,27 @@ global_print_clearance = 0.0; // [0:0.01:0.5]
 $fa = $preview ? 12  : 4;
 $fs = $preview ? 1.0 : 0.3;
 
-// Backward-compatibility shims for OpenSCAD < 2019.05 (Thingiverse Customizer engine)
-function is_undef(v) = (v == undef);
-function is_string(v) = (v != undef && v != true && v != false && v == str(v));
+// Stopping parser: Any global variables or modules declared after this module
+// will not be treated as user parameters by Thingiverse Customizer.
+module _customizer_end() {}
 
 // Rear wall closure detent setback distance (mm, retained for preset compatibility)
-closure_detent_setback = 1.4; // [0.4:0.1:4]
+closure_detent_setback = 1.4;
 
 // Deboss art into bottom of base
 watermark_enable = true;
 
 // Bottom art type: logo (built-in Digital Front vector), qr (QR code), svg (file), none
-watermark_art = "logo"; // [logo, qr, svg, none]
+watermark_art = "logo";
 
 // SVG path relative to this file
 watermark_svg_file = "digitalfront.svg";
 
 // Logo height in mm; width follows file aspect
-watermark_svg_size = 30.0; // [5:0.5:80]
+watermark_svg_size = 30.0;
 
 // Artwork aspect ratio
-watermark_svg_aspect = 1.0; // [0.2:0.05:5]
+watermark_svg_aspect = 1.0;
 
 // Flip SVG along Y axis
 watermark_svg_flip_y = false;
@@ -510,43 +510,88 @@ watermark_svg_offset = [0, 0];
 watermark_qr_url = "https://tinyurl.com/yr83tyw5";
 
 // QR Error correction: L 7%, M 15%, Q 25%, H 30%
-watermark_qr_ecc = "M"; // [L, M, Q, H]
+watermark_qr_ecc = "M";
 
 // QR patch size, square (mm)
-watermark_qr_size = 36.3; // [8:0.1:80]
+watermark_qr_size = 36.3;
 
 // Skip watermark if scaling drops QR below this (mm)
-watermark_qr_min_size = 30.0; // [8:0.5:40]
+watermark_qr_min_size = 30.0;
 
 // Maker text under the art
 watermark_text = "SimplifyAndAddCoffee";
 
 // Maker text cap height
-watermark_text_size = 3.2; // [1:0.1:10]
+watermark_text_size = 3.2;
 
 // Gap between art and text
-watermark_gap = 1.6; // [0:0.1:10]
+watermark_gap = 1.6;
 
 // Deboss depth into the floor
-watermark_depth = 0.4; // [0.2:0.05:2]
+watermark_depth = 0.4;
 
 // Clear space kept inside wall
-watermark_margin = 2.0; // [0:0.5:10]
+watermark_margin = 2.0;
+
+// Backward-compatibility shims for OpenSCAD < 2019.05 (Thingiverse Customizer engine)
+function is_undef(v) = (v == undef);
+function is_string(v) = (v != undef && v != true && v != false && v == str(v));
+function is_list(v) = (v != undef && len(v) != undef && !is_string(v));
+
+// ============================================================
+//  cartridge_db.scad -- cartridge dimension database
+//  include<> (not use<>) so the parent script sees CARTRIDGE_DB.
+//
+//  All linear dimensions in mm, nominal CARTRIDGE (not chamber).
+//  Sources: SAAMI Z299.3/.4, McGowen Barrel and Shooter's Reference
+//  dimension tables, cross-checked against each other.
+//  Shotshell sources: ANSI/SAAMI Z299.2-2019 (approved 2025-09-23),
+//  cross-checked against The Ballistic Assistant SAAMI catalog and
+//  Dave Cushman shotshell load tables.
+//
+//  headspace_type: rimless | rimmed | semi_rimmed | belted | rebated | rimfire
+//  bullet_nose:    RN FP HP FMJ SP BT WC SWC
+//
+//  Field notes
+//    rim_diameter    omit for rimless cases (script falls back to base).
+//                    Belted cases: give the BELT diameter; only the
+//                    diameter matters, it sets grid pitch.
+//    shoulder_length omit -- derived from diameters + angle.
+//    shoulder_angle  half-angle from the case axis. Steeper = safer:
+//                    it shortens the cone and widens the pocket.
+//    neck_length     err short: too long pushes the narrow bore down
+//                    into the shoulder and jams the case.
+//    // ~            value from general reference, not the source tables.
+//    // SAAMI Z299.2 verified  shotshell entries confirmed against the standard.
+//    case_head_thickness is informational; no module reads it.
+//
+//  #9 preview fields (all optional -- fall back to geometric estimates if undef):
+//    extraction_groove_depth  radial groove depth in mm (rimless/rebated only)
+//    extraction_groove_width  axial groove width in mm
+//    extraction_groove_z      mm from case base; default ~2 mm
+//    cannelure_z              mm from case base; pistol/rifle crimp groove
+//    primer_diameter          mm; default = bullet_diameter * 0.45
+//    primer_depth             mm; how deep the primer sits proud into pocket
+//    case_color               "Brass" | "Silver" (nickel) | "Black" | undef=Brass
+//    bullet_color             "Copper" | "Silver" | "Black" | undef=Copper
+//
+//  To add a cartridge: copy a line into CARTRIDGE_DB. No second step.
+// ============================================================
 
 function cartridge(
-    // ── identity ──────────────────────────────────────────────
+    // -- identity ----------------------------------------------
     name, headspace_type,
-    // ── case body ─────────────────────────────────────────────
+    // -- case body ---------------------------------------------
     base_diameter, case_length,
     case_head_thickness = 1.27, body_taper = 0,
-    // ── rim / belt ────────────────────────────────────────────
+    // -- rim / belt --------------------------------------------
     rim_diameter = undef, rim_thickness = undef,
-    // ── shoulder / neck (bottleneck only) ─────────────────────
+    // -- shoulder / neck (bottleneck only) ---------------------
     shoulder_diameter = undef, shoulder_length = undef, shoulder_angle = undef,
     neck_diameter = undef, neck_length = undef,
-    // ── bullet ────────────────────────────────────────────────
+    // -- bullet ------------------------------------------------
     bullet_diameter, bullet_nose_profile = "RN", col,
-    // ── #9 detail-preview fields (all optional) ───────────────
+    // -- #9 detail-preview fields (all optional) ---------------
     extraction_groove_depth = undef,
     extraction_groove_width = undef,
     extraction_groove_z     = undef,
@@ -556,7 +601,7 @@ function cartridge(
     case_color              = undef,
     bullet_color            = undef
 ) = [
-    // positional slots 0-15: identical layout to original — existing
+    // positional slots 0-15: identical layout to original -- existing
     // accessor indices and all main-script logic unchanged.
     name, headspace_type,
     base_diameter, case_length, case_head_thickness, body_taper,
@@ -575,14 +620,14 @@ function cartridge(
     bullet_color
 ];
 
-// ── Core accessor indices (unchanged from original) ──────────────────────
+// -- Core accessor indices (unchanged from original) ----------------------
 _C_NAME = 0; _C_HEADSPACE_TYPE = 1; _C_BASE_DIAM = 2; _C_CASE_LEN = 3;
 _C_HEAD_THICKNESS = 4; _C_BODY_TAPER = 5; _C_RIM_DIAM = 6; _C_RIM_THICKNESS = 7;
 _C_SHOULDER_DIAM = 8; _C_SHOULDER_LEN = 9; _C_SHOULDER_ANGLE = 10;
 _C_NECK_DIAM = 11; _C_NECK_LEN = 12; _C_BULLET_DIAM = 13;
 _C_BULLET_NOSE = 14; _C_COL = 15;
 
-// ── Detail-preview accessor indices (new, slots 16-23) ───────────────────
+// -- Detail-preview accessor indices (new, slots 16-23) -------------------
 _C_EG_DEPTH  = 16;   // extraction_groove_depth
 _C_EG_WIDTH  = 17;   // extraction_groove_width
 _C_EG_Z      = 18;   // extraction_groove_z
@@ -592,7 +637,7 @@ _C_PRIMER_DEP= 21;   // primer_depth
 _C_CASE_COL  = 22;   // case_color
 _C_BULL_COL  = 23;   // bullet_color
 
-// ── Core accessors (unchanged) ───────────────────────────────────────────
+// -- Core accessors (unchanged) -------------------------------------------
 function cart_name(c)              = c[_C_NAME];
 function cart_headspace_type(c)    = c[_C_HEADSPACE_TYPE];
 function cart_base_diameter(c)     = c[_C_BASE_DIAM];
@@ -610,7 +655,7 @@ function cart_bullet_diameter(c)   = c[_C_BULLET_DIAM];
 function cart_bullet_nose(c)       = c[_C_BULLET_NOSE];
 function cart_col(c)               = c[_C_COL];
 
-// ── Detail-preview accessors (new) ───────────────────────────────────────
+// -- Detail-preview accessors (new) ---------------------------------------
 function cart_eg_depth(c)    = c[_C_EG_DEPTH];
 function cart_eg_width(c)    = c[_C_EG_WIDTH];
 function cart_eg_z(c)        = c[_C_EG_Z];
@@ -620,11 +665,11 @@ function cart_primer_dep(c)  = c[_C_PRIMER_DEP];
 function cart_case_color(c)  = c[_C_CASE_COL];
 function cart_bullet_color(c)= c[_C_BULL_COL];
 
-// ── Derived helpers (unchanged) ───────────────────────────────────────────
+// -- Derived helpers (unchanged) -------------------------------------------
 function cart_is_bottleneck(c) = !is_undef(cart_neck_diameter(c));
 function cart_is_rimmed(c)     = !is_undef(cart_rim_diameter(c));
 
-// ── Fallback accessors for #9 (safe even when fields are undef) ───────────
+// -- Fallback accessors for #9 (safe even when fields are undef) -----------
 // Returns estimated primer diameter if not explicitly stored.
 function cart_primer_d_eff(c)  =
     is_undef(cart_primer_d(c)) ? cart_bullet_diameter(c) * 0.45 : cart_primer_d(c);
@@ -644,13 +689,13 @@ function cart_get(search_name, db = CARTRIDGE_DB, i = 0) =
     cart_get(search_name, db, i + 1);
 
 // ============================================================
-//  MASTER DATABASE — cart_get() searches by name[0]
+//  MASTER DATABASE -- cart_get() searches by name[0]
 //  Order: .NNN names ASCII, then metric names by bore. Keep it.
 // ============================================================
 
 CARTRIDGE_DB = [
 
-// ── .17 ─────────────────────────────────────────────────────
+// -- .17 -----------------------------------------------------
 cartridge(name = [".17 HM2", ".17 Mach 2"], headspace_type = "rimfire",
     base_diameter = 5.74, case_length = 18.14, case_head_thickness = 0.25,
     rim_diameter = 6.99, rim_thickness = 1.02,
@@ -667,7 +712,7 @@ cartridge(name = [".17 Remington"], headspace_type = "rimless",
     neck_diameter = 5.05, neck_length = 6.0,
     bullet_diameter = 4.37, bullet_nose_profile = "HP", col = 54.61),
 
-// ── .20 / .21 ───────────────────────────────────────────────
+// -- .20 / .21 -----------------------------------------------
 cartridge(name = [".204 Ruger"], headspace_type = "rimless",
     base_diameter = 9.56, case_length = 46.99, body_taper = 0.45,
     shoulder_diameter = 9.14, shoulder_angle = 30.0,
@@ -681,7 +726,7 @@ cartridge(name = [".218 Bee"], headspace_type = "rimmed",
     neck_diameter = 6.15, neck_length = 6.4,
     bullet_diameter = 5.69, bullet_nose_profile = "HP", col = 42.67),   // ~col
 
-// ── .22 ─────────────────────────────────────────────────────
+// -- .22 -----------------------------------------------------
 cartridge(name = [".22 Hornet"], headspace_type = "rimmed",
     base_diameter = 7.57, case_length = 35.64,
     rim_diameter = 8.89, rim_thickness = 1.65,
@@ -740,7 +785,7 @@ cartridge(name = [".224 Valkyrie"], headspace_type = "rimless",
     neck_diameter = 6.50, neck_length = 5.3,
     bullet_diameter = 5.69, bullet_nose_profile = "BT", col = 57.40),
 
-// ── .24 / .25 ───────────────────────────────────────────────
+// -- .24 / .25 -----------------------------------------------
 cartridge(name = [".243 Winchester"], headspace_type = "rimless",
     base_diameter = 11.96, case_length = 51.94, body_taper = 0.46,
     shoulder_diameter = 11.53, shoulder_angle = 20.0,
@@ -763,7 +808,7 @@ cartridge(name = [".25-20 Winchester", "25-20 WCF"], headspace_type = "rimmed",
     rim_diameter = 10.36, rim_thickness = 1.65,
     bullet_diameter = 6.55, bullet_nose_profile = "FP", col = 40.44),
 
-// ── .27 ─────────────────────────────────────────────────────
+// -- .27 -----------------------------------------------------
 cartridge(name = [".270 Winchester"], headspace_type = "rimless",
     base_diameter = 11.94, case_length = 64.52, body_taper = 0.46,
     shoulder_diameter = 11.20, shoulder_angle = 17.5,
@@ -776,7 +821,7 @@ cartridge(name = [".277 SIG Fury", ".277 Fury"], headspace_type = "rimless",
     neck_diameter = 7.87, neck_length = 6.9,
     bullet_diameter = 7.04, bullet_nose_profile = "BT", col = 71.76),
 
-// ── .30 ─────────────────────────────────────────────────────
+// -- .30 -----------------------------------------------------
 cartridge(name = [".30 Carbine", "7.62x33mm"], headspace_type = "rimless",
     base_diameter = 8.99, case_length = 32.77, body_taper = 0.50,
     bullet_diameter = 7.82, bullet_nose_profile = "FMJ", col = 41.91),
@@ -844,7 +889,7 @@ cartridge(name = [".308 Winchester", "7.62x51mm NATO"], headspace_type = "rimles
     neck_diameter = 8.72, neck_length = 7.6,
     bullet_diameter = 7.82, bullet_nose_profile = "FMJ", col = 71.12),
 
-// ── .32 ─────────────────────────────────────────────────────
+// -- .32 -----------------------------------------------------
 cartridge(name = [".32 ACP", "7.65x17mm Browning"], headspace_type = "semi_rimmed",
     base_diameter = 8.56, case_length = 17.27, case_head_thickness = 1.02,
     rim_diameter = 9.09, rim_thickness = 1.14,
@@ -877,7 +922,7 @@ cartridge(name = [".327 Federal Magnum"], headspace_type = "rimmed",
     rim_diameter = 9.53, rim_thickness = 1.14,
     bullet_diameter = 7.92, bullet_nose_profile = "FP", col = 37.34),
 
-// ── .33 / .34 ───────────────────────────────────────────────
+// -- .33 / .34 -----------------------------------------------
 cartridge(name = [".338 Lapua Magnum"], headspace_type = "rimless",
     base_diameter = 14.91, case_length = 69.19, case_head_thickness = 1.53,
     shoulder_diameter = 13.82, shoulder_angle = 30.0,
@@ -898,7 +943,7 @@ cartridge(name = [".348 Winchester"], headspace_type = "rimmed",
     neck_diameter = 9.63, neck_length = 8.0,
     bullet_diameter = 8.84, bullet_nose_profile = "FP", col = 70.99),
 
-// ── .35 ─────────────────────────────────────────────────────
+// -- .35 -----------------------------------------------------
 cartridge(name = [".35 Remington"], headspace_type = "rimless",
     base_diameter = 11.63, case_length = 48.77,
     shoulder_diameter = 10.29, shoulder_angle = 23.0,   // ~shoulder
@@ -932,7 +977,7 @@ cartridge(name = [".357 SIG"], headspace_type = "rimless",
     neck_diameter = 9.68, neck_length = 3.0,
     bullet_diameter = 9.02, bullet_nose_profile = "FMJ", col = 28.96),
 
-// ── .37 / .38 ───────────────────────────────────────────────
+// -- .37 / .38 -----------------------------------------------
 cartridge(name = [".375 H&H Magnum"], headspace_type = "belted",
     base_diameter = 13.03, case_length = 72.39, body_taper = 0.50,
     rim_diameter = 13.51, rim_thickness = 1.27,
@@ -970,7 +1015,7 @@ cartridge(name = [".380 ACP", "9x17mm"], headspace_type = "rimless",
     body_taper = 0.40,
     bullet_diameter = 9.02, bullet_nose_profile = "FMJ", col = 24.99),
 
-// ── .40 / .41 ───────────────────────────────────────────────
+// -- .40 / .41 -----------------------------------------------
 cartridge(name = [".40 S&W"], headspace_type = "rimless",
     base_diameter = 10.77, case_length = 21.59, body_taper = 0.30,
     bullet_diameter = 10.16, bullet_nose_profile = "FMJ", col = 28.83),
@@ -996,7 +1041,7 @@ cartridge(name = [".416 Rigby"], headspace_type = "rimless",
     neck_diameter = 11.33, neck_length = 8.0,
     bullet_diameter = 10.57, bullet_nose_profile = "SP", col = 95.25),
 
-// ── .44 ─────────────────────────────────────────────────────
+// -- .44 -----------------------------------------------------
 cartridge(name = [".44 Magnum"], headspace_type = "rimmed",
     base_diameter = 11.61, case_length = 32.64,
     rim_diameter = 13.06, rim_thickness = 1.52,
@@ -1017,7 +1062,7 @@ cartridge(name = [".444 Marlin"], headspace_type = "rimmed",
     rim_diameter = 13.06, rim_thickness = 1.65,
     bullet_diameter = 10.90, bullet_nose_profile = "FP", col = 64.77),
 
-// ── .45 ─────────────────────────────────────────────────────
+// -- .45 -----------------------------------------------------
 cartridge(name = [".45 ACP"], headspace_type = "rimless",
     base_diameter = 12.09, case_length = 22.81, case_head_thickness = 1.32,
     body_taper = 0.40,
@@ -1078,7 +1123,7 @@ cartridge(name = [".460 S&W Magnum"], headspace_type = "rimmed",
     rim_diameter = 13.21, rim_thickness = 1.52,
     bullet_diameter = 11.48, bullet_nose_profile = "HP", col = 58.42),
 
-// ── .47 / .48 ───────────────────────────────────────────────
+// -- .47 / .48 -----------------------------------------------
 cartridge(name = [".470 Nitro Express"], headspace_type = "rimmed",
     base_diameter = 14.55, case_length = 82.55, body_taper = 0.50,
     rim_diameter = 16.64, rim_thickness = 1.78,
@@ -1094,7 +1139,7 @@ cartridge(name = [".480 Ruger"], headspace_type = "rimmed",
     rim_diameter = 13.72, rim_thickness = 1.52,
     bullet_diameter = 12.07, bullet_nose_profile = "HP", col = 41.91),
 
-// ── .50 and up ──────────────────────────────────────────────
+// -- .50 and up ----------------------------------------------
 cartridge(name = [".50 AE", ".50 Action Express"], headspace_type = "rebated",
     base_diameter = 13.89, case_length = 32.64, case_head_thickness = 1.40,
     rim_diameter = 13.06, rim_thickness = 1.24,   // rebated to the .44 Mag bolt face
@@ -1130,7 +1175,7 @@ cartridge(name = [".577 Nitro Express"], headspace_type = "rimmed",
     rim_diameter = 19.00, rim_thickness = 1.78,
     bullet_diameter = 14.86, bullet_nose_profile = "SP", col = 93.98),
 
-// ── metric ──────────────────────────────────────────────────
+// -- metric --------------------------------------------------
 cartridge(name = ["4.6x30mm", "HK MP7"], headspace_type = "rimless",
     base_diameter = 8.03, case_length = 30.51, case_head_thickness = 1.14,
     shoulder_diameter = 7.95, shoulder_angle = 30.0,
@@ -1291,12 +1336,31 @@ cartridge(name = ["12.7x99mm", ".50 BMG"], headspace_type = "rimless",
     neck_diameter = 14.22, neck_length = 9.9,
     bullet_diameter = 12.95, bullet_nose_profile = "FMJ", col = 138.43),
 
-// ── shotshell ────────────────────────────────────────────────────────────
+// -- shotshell ------------------------------------------------------------
+//
+//  Source: ANSI/SAAMI Z299.2-2019 (approved 2025-09-23), cross-checked
+//  against The Ballistic Assistant SAAMI Shotshell Catalog and Dave
+//  Cushman shotshell load tables.
+//
+//  Dimensional conventions (different from metallic cartridges):
+//    base_diameter  = SAAMI headspace dimension (brass head OD), NOT the
+//                     plastic hull body tube diameter. The two differ by
+//                     ~1-2 mm because the brass head is always wider.
+//    rim_diameter   = head flange OD (SAAMI "Head Diameter").
+//    rim_thickness  = rim recess depth, midpoint of SAAMI headspace range.
+//    case_length    = col = FOLDED COAL (shell overall length with crimp
+//                     folded; this is what governs pocket depth, not the
+//                     nominal chamber length stamped on the hull).
+//    bullet_diameter= nominal bore diameter (SAAMI smooth-bore standard).
+//    body_taper     = 0: plastic hull body is dimensionally straight above
+//                     the brass for pocket purposes.
+//    case_head_thickness = 1.52 mm (standard for all plastic-hulled gauges);
+//                     informational only, no module reads it.
 
 cartridge(name = ["10 Gauge 3.5in", "10ga 3-1/2"], headspace_type = "rimmed",
     // SAAMI Z299.2 verified
     // base_diameter: SAAMI headspace dim 0.8900" = 22.61 mm
-    // OLD DB had 21.70 mm (hull body tube, not head) — corrected.
+    // OLD DB had 21.70 mm (hull body tube, not head) -- corrected.
     base_diameter = 22.61, case_length = 78.99, case_head_thickness = 1.78,
     rim_diameter = 23.70, rim_thickness = 1.78,
     bullet_diameter = 19.69, bullet_nose_profile = "FP", col = 78.99),
@@ -1322,10 +1386,10 @@ cartridge(name = ["12 Gauge 3.5in", "12ga 3-1/2"], headspace_type = "rimmed",
 cartridge(name = ["16 Gauge 2.75in", "16ga 2-3/4"], headspace_type = "rimmed",
     // SAAMI Z299.2 verified
     // base_diameter: SAAMI headspace dim 0.7850" = 19.94 mm
-    // OLD DB had 20.80 mm — that is the RIM diameter, not the base. Corrected.
+    // OLD DB had 20.80 mm -- that is the RIM diameter, not the base. Corrected.
     // rim_diameter: SAAMI head diameter 0.819" = 20.80 mm
-    // OLD DB had 22.80 mm — was significantly overstated. Corrected.
-    // bullet_diameter: SAAMI bore 0.665" = 16.89 mm (was 16.82 mm — corrected)
+    // OLD DB had 22.80 mm -- was significantly overstated. Corrected.
+    // bullet_diameter: SAAMI bore 0.665" = 16.89 mm (was 16.82 mm -- corrected)
     base_diameter = 19.94, case_length = 61.98, case_head_thickness = 1.52,
     rim_diameter = 20.80, rim_thickness = 1.57,
     bullet_diameter = 16.89, bullet_nose_profile = "FP", col = 61.98),
@@ -1333,8 +1397,8 @@ cartridge(name = ["16 Gauge 2.75in", "16ga 2-3/4"], headspace_type = "rimmed",
 cartridge(name = ["20 Gauge 2.75in", "20ga 2-3/4"], headspace_type = "rimmed",
     // SAAMI Z299.2 verified
     // base_diameter: SAAMI headspace dim 0.7300" = 18.54 mm
-    // OLD DB had 17.46 mm (hull body tube) — corrected.
-    // col: folded COAL 2.445" = 62.10 mm — confirmed correct.
+    // OLD DB had 17.46 mm (hull body tube) -- corrected.
+    // col: folded COAL 2.445" = 62.10 mm -- confirmed correct.
     base_diameter = 18.54, case_length = 62.10, case_head_thickness = 1.52,
     rim_diameter = 19.46, rim_thickness = 1.47,
     bullet_diameter = 15.62, bullet_nose_profile = "FP", col = 62.10),
@@ -1342,7 +1406,7 @@ cartridge(name = ["20 Gauge 2.75in", "20ga 2-3/4"], headspace_type = "rimmed",
 cartridge(name = ["20 Gauge 3in", "20ga 3"], headspace_type = "rimmed",
     // SAAMI Z299.2 verified
     // base_diameter corrected 17.46 -> 18.54 mm.
-    // col: folded COAL 2.695" = 68.45 mm — confirmed correct.
+    // col: folded COAL 2.695" = 68.45 mm -- confirmed correct.
     base_diameter = 18.54, case_length = 68.45, case_head_thickness = 1.52,
     rim_diameter = 19.68, rim_thickness = 1.47,
     bullet_diameter = 15.62, bullet_nose_profile = "FP", col = 68.45),
@@ -1350,9 +1414,9 @@ cartridge(name = ["20 Gauge 3in", "20ga 3"], headspace_type = "rimmed",
 cartridge(name = ["28 Gauge 2.75in", "28ga 2-3/4"], headspace_type = "rimmed",
     // SAAMI Z299.2 verified
     // base_diameter: SAAMI headspace dim 0.6550" = 16.64 mm
-    // OLD DB had 15.45 mm (hull body tube) — corrected.
-    // bullet_diameter: SAAMI bore 0.545" = 13.84 mm (was 13.97 mm — corrected)
-    // col: folded COAL 2.500" = 63.50 mm — confirmed correct.
+    // OLD DB had 15.45 mm (hull body tube) -- corrected.
+    // bullet_diameter: SAAMI bore 0.545" = 13.84 mm (was 13.97 mm -- corrected)
+    // col: folded COAL 2.500" = 63.50 mm -- confirmed correct.
     base_diameter = 16.64, case_length = 63.50, case_head_thickness = 1.52,
     rim_diameter = 17.45, rim_thickness = 1.55,
     bullet_diameter = 13.84, bullet_nose_profile = "FP", col = 63.50),
@@ -1360,8 +1424,8 @@ cartridge(name = ["28 Gauge 2.75in", "28ga 2-3/4"], headspace_type = "rimmed",
 cartridge(name = [".410 Bore 2.75in", ".410 2-3/4"], headspace_type = "rimmed",
     // SAAMI Z299.2 verified
     // base_diameter: SAAMI headspace dim 0.5050" = 12.83 mm
-    // OLD DB had 11.59 mm (hull body tube) — corrected.
-    // col: folded COAL 2.360" = 59.94 mm — confirmed correct.
+    // OLD DB had 11.59 mm (hull body tube) -- corrected.
+    // col: folded COAL 2.360" = 59.94 mm -- confirmed correct.
     base_diameter = 12.83, case_length = 59.94, case_head_thickness = 1.52,
     rim_diameter = 13.59, rim_thickness = 1.52,
     bullet_diameter = 10.41, bullet_nose_profile = "FP", col = 59.94),
@@ -1369,14 +1433,42 @@ cartridge(name = [".410 Bore 2.75in", ".410 2-3/4"], headspace_type = "rimmed",
 cartridge(name = [".410 Bore 3in", ".410 3"], headspace_type = "rimmed",
     // SAAMI Z299.2 verified
     // base_diameter corrected 11.59 -> 12.83 mm.
-    // col: folded COAL 2.840" = 72.14 mm — confirmed correct.
+    // col: folded COAL 2.840" = 72.14 mm -- confirmed correct.
     base_diameter = 12.83, case_length = 72.14, case_head_thickness = 1.52,
     rim_diameter = 13.72, rim_thickness = 1.52,
     bullet_diameter = 10.41, bullet_nose_profile = "FP", col = 72.14),
 
 
-// ── Add new entries above this line ──
+// -- Add new entries above this line --
 ];
+
+// ============================================================
+//  ammocan_db.scad -- ammunition can interior dimension database
+//  include<> this file; the parent script sees AMMOCAN_DB and
+//  the ammocan() constructor / accessor functions.
+//
+//  All linear dimensions in mm, INTERIOR usable envelope
+//  (wall thickness, gasket lip and weld radii already removed).
+//  Sources: ANSI/MIL-spec surplus data, pdmeasurements.com,
+//  ammoman.com, manufacturer specs, and physical caliper measurements.
+//
+//  Field notes
+//    interior_x       longest interior dimension (run axis at floor)
+//    interior_y       shorter interior dimension (cross axis at floor)
+//    interior_z       interior height; 0 means "no defined height /
+//                     open-top tray" -- packing treats it as single-layer.
+//    trapezoid_x_top  if > interior_x, the can tapers wider towards the
+//                     top along X. Leave undef (or 0) for rectangular cans.
+//    trapezoid_y_top  if > interior_y, the can tapers wider towards the
+//                     top along Y. Leave undef (or 0) for rectangular cans.
+//    wall             nominal steel/plastic wall thickness, mm (mockup only)
+//    hinge_edge       where the lid hinges: "short_back" (-X edge) or
+//                     "long_back" (-Y edge) or "none".
+//    notes            source / confidence annotation
+//
+//  To add a can: copy an ammocan() call into AMMOCAN_DB. No other step.
+//  To use a can in ammo_box.scad: set container_preset to the can's name[0].
+// ============================================================
 
 function ammocan(
     name,
@@ -1394,7 +1486,7 @@ function ammocan(
     notes
 ];
 
-// ── Accessor indices ─────────────────────────────────────────
+// -- Accessor indices -----------------------------------------
 _AC_NAME    = 0;
 _AC_IX      = 1;
 _AC_IY      = 2;
@@ -1405,7 +1497,7 @@ _AC_WALL    = 6;
 _AC_HINGE   = 7;   // "short_back", "long_back"
 _AC_NOTES   = 8;
 
-// ── Accessor functions ────────────────────────────────────────
+// -- Accessor functions ----------------------------------------
 function can_name(ac)         = ac[_AC_NAME];
 function can_interior_x(ac)   = ac[_AC_IX];
 function can_interior_y(ac)   = ac[_AC_IY];
@@ -1437,7 +1529,7 @@ function can_y_at_z(ac, z) =
 // Interior envelope [x, y, z] at a given height z
 function can_dim_at_z(ac, z) = [can_x_at_z(ac, z), can_y_at_z(ac, z), can_interior_z(ac)];
 
-// ── Orientation helpers ───────────────────────────────────────
+// -- Orientation helpers ---------------------------------------
 // Orientations:
 // 0: Upright  -> dimensions [interior_x, interior_y, interior_z]
 // 1: On Side  -> dimensions [interior_x, interior_z, interior_y] (resting on wide side)
@@ -1470,7 +1562,7 @@ function ammocan_get(search_name, db = AMMOCAN_DB, i = 0) =
 
 AMMOCAN_DB = [
 
-// ── Steel military (US MIL-SPEC) ────────────────────────────
+// -- Steel military (US MIL-SPEC) ----------------------------
 //
 //  Interior dimensions verified against:
 //    pdmeasurements.com (6286d0) and ammoman.com (25dec2).
@@ -1478,7 +1570,7 @@ AMMOCAN_DB = [
 
 ammocan(
     name  = [".30 Cal (M19A1)", "M19A1", "30 Cal"],
-    // Interior 10" x 3.5" x 6.5" — pdmeasurements, ammoman
+    // Interior 10" x 3.5" x 6.5" -- pdmeasurements, ammoman
     interior_x = 254, interior_y = 89, interior_z = 165,
     wall  = 1.5,
     hinge_edge = "short_back",
@@ -1487,7 +1579,7 @@ ammocan(
 
 ammocan(
     name  = [".50 Cal (M2A1)", "M2A1", "50 Cal"],
-    // Interior 11" x 5.5" x 7.0" — pdmeasurements, ammoman
+    // Interior 11" x 5.5" x 7.0" -- pdmeasurements, ammoman
     interior_x = 279, interior_y = 140, interior_z = 178,
     wall  = 2.0,
     hinge_edge = "short_back",
@@ -1496,7 +1588,7 @@ ammocan(
 
 ammocan(
     name  = [".50 Cal Tall (M2A2)", "M2A2", "50 Cal Tall"],
-    // Interior 11" x 5.5" x 7.5" — 0.5" taller than M2A1
+    // Interior 11" x 5.5" x 7.5" -- 0.5" taller than M2A1
     interior_x = 279, interior_y = 140, interior_z = 190,
     wall  = 2.0,
     hinge_edge = "short_back",
@@ -1505,7 +1597,7 @@ ammocan(
 
 ammocan(
     name  = ["Fat 50 (PA-108)", "PA-108", "Fat 50", "SAW Can"],
-    // Interior 11.75" x 6.75" x 8.25" — pdmeasurements
+    // Interior 11.75" x 6.75" x 8.25" -- pdmeasurements
     interior_x = 298, interior_y = 171, interior_z = 210,
     wall  = 2.0,
     hinge_edge = "short_back",
@@ -1514,7 +1606,7 @@ ammocan(
 
 ammocan(
     name  = ["40mm (M116A2)", "M116A2", "40mm"],
-    // Interior 17.25" x 5.5" x 9.5" — pdmeasurements, ammoman
+    // Interior 17.25" x 5.5" x 9.5" -- pdmeasurements, ammoman
     interior_x = 438, interior_y = 140, interior_z = 241,
     wall  = 2.0,
     hinge_edge = "short_back",
@@ -1523,7 +1615,7 @@ ammocan(
 
 ammocan(
     name  = ["20mm (M548)", "M548", "20mm"],
-    // Interior 17.25" x 7.5" x 14.0" — pdmeasurements, ammoman
+    // Interior 17.25" x 7.5" x 14.0" -- pdmeasurements, ammoman
     interior_x = 438, interior_y = 191, interior_z = 356,
     wall  = 2.5,
     hinge_edge = "short_back",
@@ -1548,7 +1640,7 @@ ammocan(
     notes = "~estimate from surplus data; measure yours"
 ),
 
-// ── Plastic / civilian (with trapezoidal taper specifications) ────
+// -- Plastic / civilian (with trapezoidal taper specifications) ----
 
 ammocan(
     name  = ["Plastic 50 Cal", "MTM 50 Cal", "MTM AC50C"],
@@ -1600,11 +1692,24 @@ ammocan(
     notes = "Harbor Freight #63136 50 Cal plastic can"
 )
 
-// ── Add new entries above this line ──
+// -- Add new entries above this line --
 ];
 
 
+//required special variables: 
 $print_wall_thickness = 0.4;
+
+/**
+  Generates a honeycomb hole pattern.
+ 
+  @param length -- The length of the area to fill with the honeycomb pattern.
+  @param width -- The width of the area to fill with the honeycomb pattern.
+  @param depth -- The depth of the area to fill with the honeycomb pattern.
+  @param edge_length -- The length of each edge of the hexagon.
+  @param wall_count -- (optional) how many walls thick the pattern should be (default=2)
+  @param wall_thickness -- (optional) Use this if you want to override the wall thickness calculation and set it explicitly. Not required otherwise.
+  @param tolerance -- (optional) how much extra height to add to prevent rendering issues (default=0.01).
+ */
 
 module honeycomb_pattern(
     width=undef,
@@ -1657,7 +1762,47 @@ module honeycomb_pattern(
     }
 }
 
-// QR code generator - scadqr (MIT License, Darwin Schuppan)
+ 
+
+
+//
+// Automatically generated by generate.py.
+// DO NOT EDIT!!!
+// Source files are in the src/ directory.
+//
+
+//
+//   ########                        ##   #######    #######  
+//  ##//////                        /##  ##/////##  /##////## 
+// /##         #####   ######       /## ##     //## /##   /## 
+// /######### ##///## //////##   ######/##      /## /#######  
+// ////////##/##  //   #######  ##///##/##    ##/## /##///##  
+//        /##/##   ## ##////## /##  /##//##  // ##  /##  //## 
+//  ######## //##### //########//###### //####### ##/##   //##
+// ////////   /////   ////////  //////   /////// // //     // 
+//
+// Effortlessly generate QR codes directly in OpenSCAD
+// https://github.com/xypwn/scadqr
+//
+// Copyright (c) 2024 Darwin Schuppan and contributors. All rights reserved.
+//
+// This work is licensed under the terms of the MIT license.  
+// For a copy, see <https://opensource.org/licenses/MIT>.
+
+// BEGIN src/qr.scad
+
+//
+// Public API
+//
+
+//@PUBLIC
+
+// Generates a QR code encoding plain text.
+// error_correction: options: "L" (~7%), "M" (~15%), "Q" (~25%) or "H" (~30%)
+// thickness: thickness, or 0 for 2D
+// mask_pattern: range: 0-7
+// encoding: options: "UTF-8" (Unicode) or "Shift_JIS" (Shift Japanese International Standards)
+// convexity: only affects preview; set this when faces are drawn incorrectly (see [OpenSCAD FAQ](https://en.wikibooks.org/wiki/OpenSCAD_User_Manual/FAQ#Why_are_some_parts_(e.g._holes)_of_the_model_not_rendered_correctly?)) [does nothing if thickness=0]
 module qr(message, error_correction="M", width=100, height=100, thickness=1, center=false, mask_pattern=0, encoding="UTF-8", convexity=undef) 
     qr_custom(message, error_correction, width, height, thickness, center, mask_pattern, encoding, convexity=convexity) {
         _qr_default_module();
@@ -1665,6 +1810,16 @@ module qr(message, error_correction="M", width=100, height=100, thickness=1, cen
         _qr_default_alignment_pattern();
 }
 
+// Generates a QR code using custom elements.
+// Child elements (2D, origin: [0,0], must extend into positive XY, 1 module = 1mm):
+// - `children(0)`: Module (black pixel)
+// - `children(1)`: Position pattern
+// - `children(2)`: Alignment pattern
+// error_correction: options: "L" (~7%), "M" (~15%), "Q" (~25%) or "H" (~30%)
+// thickness: thickness, or 0 for 2D
+// mask_pattern: range: 0-7
+// encoding: options: "UTF-8" (Unicode) or "Shift_JIS" (Shift Japanese International Standards)
+// convexity: only affects preview; set this when faces are drawn incorrectly (see [OpenSCAD FAQ](https://en.wikibooks.org/wiki/OpenSCAD_User_Manual/FAQ#Why_are_some_parts_(e.g._holes)_of_the_model_not_rendered_correctly?)) [does nothing if thickness=0]
 module qr_custom(message, error_correction="M", width=100, height=100, thickness=1, center=false, mask_pattern=0, encoding="UTF-8", convexity=undef) {
     ec_lvl =
         error_correction == "L" ? _qr_EC_L :
@@ -1672,13 +1827,13 @@ module qr_custom(message, error_correction="M", width=100, height=100, thickness
         error_correction == "Q" ? _qr_EC_Q :
         error_correction == "H" ? _qr_EC_H :
         undef;
-    if (ec_lvl == undef || ec_lvl < _qr_EC_L || ec_lvl > _qr_EC_H) echo("ERROR: error_correction must be \"L\", \"M\", \"Q\" or \"H\"");
+    if (!(ec_lvl >= _qr_EC_L && ec_lvl <= _qr_EC_H)) echo("ERROR: error_correction must be L, M, Q or H");
 
     enc =
         encoding == "Shift_JIS" ? _qr_ENC_SJIS :
         encoding == "UTF-8" ? _qr_ENC_UTF8 :
         undef;
-    if (enc == undef || enc < _qr_ENC_SJIS || enc > _qr_ENC_UTF8) echo("ERROR: encoding must be \"UTF-8\" or \"Shift_JIS\"");
+    if (!(enc >= _qr_ENC_SJIS && enc <= _qr_ENC_UTF8)) echo("ERROR: encoding must be UTF-8 or Shift_JIS");
 
     message_bytes = _qr_str2bytes(message);
 
@@ -1776,10 +1931,12 @@ function qr_version(message, error_correction="M", encoding="UTF-8") =
         error_correction == "Q" ? _qr_EC_Q :
         error_correction == "H" ? _qr_EC_H :
         undef)
+    
     let(enc =
         encoding == "Shift_JIS" ? _qr_ENC_SJIS :
         encoding == "UTF-8" ? _qr_ENC_UTF8 :
         undef)
+    
     _qr_get_version(_qr_str_num_bytes(message), ec_lvl, enc);
 
 // Generates a 'connect to wifi' message which can be input into qr().
@@ -2218,6 +2375,13 @@ function _qr_next_module_position(prev, size, depth=0) =
     ) :
     [x, y];
 
+
+// END src/qr.scad
+// BEGIN src/bits.scad
+
+//
+// Bit operation utils (not specific to QR)
+//
 _qr_pow2=[1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768];
 _qr_char_nums = [[0,0],["\x01",1],["\x02",2],["\x03",3],["\x04",4],["\x05",5],["\x06",6],["\x07",7],["\x08",8],["\x09",9],["\x0a",10],["\x0b",11],["\x0c",12],["\x0d",13],["\x0e",14],["\x0f",15],["\x10",16],["\x11",17],["\x12",18],["\x13",19],["\x14",20],["\x15",21],["\x16",22],["\x17",23],["\x18",24],["\x19",25],["\x1a",26],["\x1b",27],["\x1c",28],["\x1d",29],["\x1e",30],["\x1f",31],["\x20",32],["\x21",33],["\x22",34],["\x23",35],["\x24",36],["\x25",37],["\x26",38],["\x27",39],["\x28",40],["\x29",41],["\x2a",42],["\x2b",43],["\x2c",44],["\x2d",45],["\x2e",46],["\x2f",47],["\x30",48],["\x31",49],["\x32",50],["\x33",51],["\x34",52],["\x35",53],["\x36",54],["\x37",55],["\x38",56],["\x39",57],["\x3a",58],["\x3b",59],["\x3c",60],["\x3d",61],["\x3e",62],["\x3f",63],["\x40",64],["\x41",65],["\x42",66],["\x43",67],["\x44",68],["\x45",69],["\x46",70],["\x47",71],["\x48",72],["\x49",73],["\x4a",74],["\x4b",75],["\x4c",76],["\x4d",77],["\x4e",78],["\x4f",79],["\x50",80],["\x51",81],["\x52",82],["\x53",83],["\x54",84],["\x55",85],["\x56",86],["\x57",87],["\x58",88],["\x59",89],["\x5a",90],["\x5b",91],["\x5c",92],["\x5d",93],["\x5e",94],["\x5f",95],["\x60",96],["\x61",97],["\x62",98],["\x63",99],["\x64",100],["\x65",101],["\x66",102],["\x67",103],["\x68",104],["\x69",105],["\x6a",106],["\x6b",107],["\x6c",108],["\x6d",109],["\x6e",110],["\x6f",111],["\x70",112],["\x71",113],["\x72",114],["\x73",115],["\x74",116],["\x75",117],["\x76",118],["\x77",119],["\x78",120],["\x79",121],["\x7a",122],["\x7b",123],["\x7c",124],["\x7d",125],["\x7e",126],["\x7f",127],["\u0080",128],["\u0081",129],["\u0082",130],["\u0083",131],["\u0084",132],["\u0085",133],["\u0086",134],["\u0087",135],["\u0088",136],["\u0089",137],["\u008a",138],["\u008b",139],["\u008c",140],["\u008d",141],["\u008e",142],["\u008f",143],["\u0090",144],["\u0091",145],["\u0092",146],["\u0093",147],["\u0094",148],["\u0095",149],["\u0096",150],["\u0097",151],["\u0098",152],["\u0099",153],["\u009a",154],["\u009b",155],["\u009c",156],["\u009d",157],["\u009e",158],["\u009f",159],["\u00a0",160],["\u00a1",161],["\u00a2",162],["\u00a3",163],["\u00a4",164],["\u00a5",165],["\u00a6",166],["\u00a7",167],["\u00a8",168],["\u00a9",169],["\u00aa",170],["\u00ab",171],["\u00ac",172],["\u00ad",173],["\u00ae",174],["\u00af",175],["\u00b0",176],["\u00b1",177],["\u00b2",178],["\u00b3",179],["\u00b4",180],["\u00b5",181],["\u00b6",182],["\u00b7",183],["\u00b8",184],["\u00b9",185],["\u00ba",186],["\u00bb",187],["\u00bc",188],["\u00bd",189],["\u00be",190],["\u00bf",191],["\u00c0",192],["\u00c1",193],["\u00c2",194],["\u00c3",195],["\u00c4",196],["\u00c5",197],["\u00c6",198],["\u00c7",199],["\u00c8",200],["\u00c9",201],["\u00ca",202],["\u00cb",203],["\u00cc",204],["\u00cd",205],["\u00ce",206],["\u00cf",207],["\u00d0",208],["\u00d1",209],["\u00d2",210],["\u00d3",211],["\u00d4",212],["\u00d5",213],["\u00d6",214],["\u00d7",215],["\u00d8",216],["\u00d9",217],["\u00da",218],["\u00db",219],["\u00dc",220],["\u00dd",221],["\u00de",222],["\u00df",223],["\u00e0",224],["\u00e1",225],["\u00e2",226],["\u00e3",227],["\u00e4",228],["\u00e5",229],["\u00e6",230],["\u00e7",231],["\u00e8",232],["\u00e9",233],["\u00ea",234],["\u00eb",235],["\u00ec",236],["\u00ed",237],["\u00ee",238],["\u00ef",239],["\u00f0",240],["\u00f1",241],["\u00f2",242],["\u00f3",243],["\u00f4",244],["\u00f5",245],["\u00f6",246],["\u00f7",247],["\u00f8",248],["\u00f9",249],["\u00fa",250],["\u00fb",251],["\u00fc",252],["\u00fd",253],["\u00fe",254],["\u00ff",255]];
 
@@ -2316,6 +2480,9 @@ function _qr_do_strjoin(strs, delim, idx=0, acc="") =
 
 function _qr_strjoin(strs, delim="") =
 	_qr_do_strjoin(strs, delim);
+
+// END src/bits.scad
+// BEGIN src/data.scad
 
 // Galois field 256 exponentiation table
 _qr_gf256_exp = [
@@ -2713,6 +2880,8 @@ _qr_ectab = [
     ]
 ];
 
+// END src/data.scad
+
 
 // ============================================================
 //  SECTION 1: DERIVED VALUES
@@ -2720,7 +2889,7 @@ _qr_ectab = [
 
 _CART = cart_get(selected_cartridge_name);
 
-// ── Cartridge Dimensions ──
+// -- Cartridge Dimensions --
 _pocket_clearance = cartridge_hole_clearance  + global_print_clearance;
 _rim_clearance    = rim_counterbore_clearance + global_print_clearance;
 _length_clearance = cartridge_hole_clearance  + global_print_clearance;
@@ -2732,7 +2901,7 @@ _bullet_r   = cart_bullet_diameter(_CART) / 2;
 _bullet_h   = _cart_col - _case_len;
 _seat_depth = _bullet_r * 2;
 
-// ── Bullet Nose Profile ──
+// -- Bullet Nose Profile --
 _cart_fn = $preview ? 16 : 48;
 _rifle = cart_is_bottleneck(_CART) || _case_len >= 40;
 
@@ -2751,7 +2920,7 @@ _nose = (bullet_profile == "auto") ? _nose_auto() : bullet_profile;
 _nose_extra = [for (n = [["rn_pistol", include_rn_pistol], ["rn_rifle", include_rn_rifle], ["fn", include_fn], ["wc", include_wc], ["swc", include_swc], ["hp_pistol", include_hp_pistol], ["hp_rifle", include_hp_rifle]]) if (n[1]) n[0]];
 _noses = concat([_nose], _nose_extra);
 
-// ── Case Profile & Bottleneck Geometry ──
+// -- Case Profile & Bottleneck Geometry --
 _bottleneck = cart_is_bottleneck(_CART);
 _neck_d = cart_neck_diameter(_CART);
 _neck_l = cart_neck_length(_CART);
@@ -2761,7 +2930,7 @@ _shld_a = cart_shoulder_angle(_CART);
 _shld_axial = _bottleneck ? (_shld_d - _neck_d) / 2 / tan(_shld_a) : 0;
 _body_l     = _bottleneck ? _case_len - _neck_l - _shld_axial : _case_len;
 
-// ── Grid & Stripper Clip Layout ──
+// -- Grid & Stripper Clip Layout --
 _hole_r      = cart_base_diameter(_CART) / 2 + _pocket_clearance;
 _rim_r       = cart_is_rimmed(_CART) ? cart_rim_diameter(_CART) / 2 + _rim_clearance : _hole_r;
 _governing_r = max(_hole_r, _rim_r);
@@ -2787,8 +2956,9 @@ function _sc_dim(preset, c_name) =
 
 _sc_spec = _sc_dim(stripper_clip_preset, cart_name(_CART)[0]);
 
-// Always ensure inner wall thickness between widest points of cartridges
-_cell_insc_r = _governing_r + box_inner_wall_thickness / 2;
+// Web between bores is set by the bore, not the rim: a rim wider than the
+// base already spaces the pockets, so don't charge for it twice.
+_cell_insc_r = max(_governing_r, _hole_r + box_inner_wall_thickness / 2);
 _cell_circ_r = _cell_insc_r / cos(30);
 
 // Stripper clip clearances: room before 1st column, and column-to-column spacing
@@ -2807,7 +2977,7 @@ _clip_first_row_gap = _clip_active ? max(3.5, stripper_clip_row_clearance + 3.5)
 // Overhead space for stored clips mode so lid closes over clips
 _clip_overhead = (stripper_clip_mode == "stored_clips") ? (_sc_spec[1] + 1.2) : 0;
 
-// ── Outer Footprint Dimensions ──
+// -- Outer Footprint Dimensions --
 _wall_side = box_outer_side_wall_thickness;
 _wall_end  = box_outer_end_wall_thickness;
 _wall      = _wall_side;
@@ -2824,7 +2994,7 @@ function _bd_of(rows) = (rows - 1) * _row_pitch_y + 2 * _halo_y + _clip_first_ro
 _base_bw = _bw_of(box_columns, box_rows);
 _base_bd = _bd_of(box_rows);
 
-// ── Vertical Height Stack ──
+// -- Vertical Height Stack --
 function _snap(z) = layer_height <= 0 ? z : first_layer_height + ceil((z - first_layer_height) / layer_height - 1e-6) * layer_height;
 
 _seam_z       = _snap(box_bottom_thickness + _cart_col * (1 - percent_cartridge_exposed / 100));
@@ -2836,7 +3006,7 @@ _box_total_height = _ceiling_z + lid_panel_thickness;
 _exposed_height   = _cart_col - _pocket_depth;
 _lid_wall_height  = _ceiling_z - _seam_z - box_lid_clearance;
 
-// ── Container Database Lookup & Usable Envelope ──
+// -- Container Database Lookup & Usable Envelope --
 _ctr_can = ammocan_get(container_preset, AMMOCAN_DB);
 _ctr_use_base = (container_preset == "Custom" || is_undef(_ctr_can))
     ? [container_x, container_y, container_z]
@@ -2877,11 +3047,11 @@ function _can_layer_y(k) =
     ? _ctr_y
     : _ctr_use_base[1] + (ty - _ctr_use_base[1]) * min(1, (k * _box_total_height) / _ctr_iz) - 2 * container_gap;
 
-// ── End-to-End Nesting (Hex Packing) ──
+// -- End-to-End Nesting (Hex Packing) --
 function _nest_limit(dy) = 2 * _halo_x - sqrt(max(0, 4 * _halo_x * _halo_x - dy * dy));
 _nest_depth = _square ? 0 : max(0, min(_col_pitch_x / 2, _nest_limit(_row_pitch_y), _nest_limit(2 * _row_pitch_y)) - nest_clearance);
 
-// ── Packing Engine ──
+// -- Packing Engine --
 function _pk_fx(rot) = (rot == 0) ? _base_bw : _base_bd;
 function _pk_fy(rot) = (rot == 0) ? _base_bd : _base_bw;
 function _pk_px(rot) = (rot == 0) ? _base_bw - _nest_depth + container_gap : _base_bd + container_gap;
@@ -2917,8 +3087,8 @@ _pk_layer0 = _ctr_fits_z ? _eval_layer_pack(_can_layer_x(0), _can_layer_y(0)) : 
 _pk_rot    = _pk_layer0[1];
 _pk_main   = [_pk_layer0[2], _pk_layer0[3]];
 
-// ── Ideal Ammo Can Fill Evaluation for Upright Trapezoidal Cans ──
-function _tier_test_fit(c, r, k) =
+// -- Ideal Ammo Can Fill Evaluation for Upright Trapezoidal Cans --
+function _tier_test_fit(r, c, k) =
     let(W = _bw_of(c, r),
         D = _bd_of(r),
         rot = _pk_rot,
@@ -2932,51 +3102,61 @@ function _tier_test_fit(c, r, k) =
     (span_x <= Lx + 0.01 && span_y <= Ly + 0.01);
 
 function _tier_candidates(k) =
-    let(c0 = box_columns,
-        r0 = box_rows,
-        max_c = min(container_max_columns, 40),
+    let(r0 = box_rows,
+        c0 = box_columns,
         max_r = min(container_max_rows, 40),
+        max_c = min(container_max_columns, 40),
         lim_rds = container_max_rounds_per_box)
-    [ for (c = [c0 : max_c], r = [r0 : max_r])
-        if ((lim_rds <= 0 || c * r <= lim_rds) && _tier_test_fit(c, r, k))
-            [c * r, c, r]
+    [ for (r = [r0 : max_r], c = [c0 : max_c])
+        if ((lim_rds <= 0 || r * c <= lim_rds) && _tier_test_fit(r, c, k))
+            [r * c, r, c]
     ];
 
 function _find_max_entry(list, i = 0, best = undef) =
     i >= len(list) ? best :
     _find_max_entry(list, i + 1, (is_undef(best) || list[i][0] > best[0]) ? list[i] : best);
 
-function _ideal_tier_cr(k) =
+function _ideal_tier_rc(k) =
     (!container_ideal_fill_enable || container_orientation != 0 || !can_is_trapezoidal(_ctr_can))
-    ? [box_columns, box_rows]
+    ? [box_rows, box_columns]
     : (k == 0)
-    ? [box_columns, box_rows]
+    ? [box_rows, box_columns]
     : let(cand = _tier_candidates(k),
           best = _find_max_entry(cand))
-      is_undef(best) ? [box_columns, box_rows] : [best[1], best[2]];
+      is_undef(best) ? [box_rows, box_columns] : [best[1], best[2]];
+
+// Backward-compatibility alias
+function _ideal_tier_cr(k) = let(rc = _ideal_tier_rc(k)) [rc[1], rc[0]];
 
 function _find_prev_diff_tier(j, target) =
     (j < 0) ? target :
-    let(t = _ideal_tier_cr(j))
+    let(t = _ideal_tier_rc(j))
     (t[0] != target[0] || t[1] != target[1]) ? t :
     _find_prev_diff_tier(j - 1, target);
 
-function _tier_below_cr(k) =
-    (k <= 0) ? _ideal_tier_cr(0) :
-    let(curr = _ideal_tier_cr(k))
+function _tier_below_rc(k) =
+    (k <= 0) ? _ideal_tier_rc(0) :
+    let(curr = _ideal_tier_rc(k))
     _find_prev_diff_tier(k - 1, curr);
+
+function _tier_below_cr(k) = let(rc = _tier_below_rc(k)) [rc[1], rc[0]];
 
 // Resolve active generation tier
 _tier_sel   = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? ideal_fill_tier : 0;
-_curr_cr    = _ideal_tier_cr(_tier_sel);
-_use_cols   = _curr_cr[0];
-_use_rows   = _curr_cr[1];
-_below_cr   = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? _tier_below_cr(_tier_sel) : _curr_cr;
-_below_cols = _below_cr[0];
-_below_rows = _below_cr[1];
-_prev_cr    = _below_cr;
-_prev_cols  = _below_cols;
+_curr_rc    = _ideal_tier_rc(_tier_sel);
+_use_rows   = _curr_rc[0];
+_use_cols   = _curr_rc[1];
+_below_rc   = (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) ? _tier_below_rc(_tier_sel) : _curr_rc;
+_below_rows = _below_rc[0];
+_below_cols = _below_rc[1];
+_prev_rc    = _below_rc;
 _prev_rows  = _below_rows;
+_prev_cols  = _below_cols;
+
+// Aliases for legacy references
+_curr_cr    = [_use_cols, _use_rows];
+_below_cr   = [_below_cols, _below_rows];
+_prev_cr    = _below_cr;
 
 _boxes_along_box_x = (_pk_rot == 0) ? max(1, _pk_main[0]) : max(1, _pk_main[1]);
 _boxes_along_box_y = (_pk_rot == 0) ? max(1, _pk_main[1]) : max(1, _pk_main[0]);
@@ -3001,11 +3181,11 @@ _box_width     = _bw_of(_use_cols, _use_rows);
 _box_depth     = _bd_of(_use_rows);
 _nest_pitch    = _box_width - _nest_depth;
 
-// ── Part Split & Clearances ──
+// -- Part Split & Clearances --
 _seam_x = _wall_end + _row_stagger_x;
 _lid_travel   = _box_width * lid_open_fraction;
 
-// ── Rail & Rail Detent Sizing ──
+// -- Rail & Rail Detent Sizing --
 _skin_lid  = (lid_rail_style == "half") ? _wall - lid_rail_width - lid_rail_flare - lid_rail_clearance : (_wall - lid_rail_width) / 2 - lid_rail_flare - lid_rail_clearance;
 _skin_base = (lid_rail_style == "half") ? lid_rail_width : _skin_lid;
 
@@ -3042,7 +3222,7 @@ _detent_x_list = (lid_detent_count == 2)
     ? [_detent_x_closed, _detent_x_open]
     : [_detent_x_closed, _detent_x_mid, _detent_x_open];
 
-// ── Captive Sliding Dovetail Latch Dimensions ──
+// -- Captive Sliding Dovetail Latch Dimensions --
 _latch_t_auto  = max(1.2, _wall_side - locking_latch_web_thickness);
 _latch_t_req   = (locking_latch_thickness > 0) ? locking_latch_thickness : _latch_t_auto;
 _latch_t       = min(_latch_t_req, _wall_side - 0.2);
@@ -3053,7 +3233,7 @@ _latch_h       = max(6.0, (_ceiling_z - _seam_z - box_lid_clearance) - 1.2);
 _latch_sh_w    = 1.0; // Captive shoulder tab width on each side
 _latch_sh_h    = min(1.6, max(1.0, _latch_h * 0.15)); // Thin shoulder tab near top edge
 
-// ── Closure Detents & Anti-Lift Interlocks ──
+// -- Closure Detents & Anti-Lift Interlocks --
 _min_printable = 0.38;
 _cd_d_max = max(0.5, _wall_end - _min_printable);
 _cd_d     = min(closure_detent_diameter, _cd_d_max);
@@ -3070,15 +3250,15 @@ _cd_ys = _square
 
 _el_ys = [_wall_side / 2, _box_depth - _wall_side / 2];
 
-// ── Rail Buttress Shoring ──
+// -- Rail Buttress Shoring --
 _shore_r = (rail_shore_radius > 0) ? rail_shore_radius : abs(_halo_y - _wall_side);
 
-// ── Stacking Rim Dimensions ──
+// -- Stacking Rim Dimensions --
 _lip_lead_in  = stacking_lip_height * tan(stacking_lip_lead_in);
 _lip_lead_out = stacking_lip_height * tan(stacking_lip_lead_in);
 _lip_inset    = max(min(_wall_end, _wall_side) / 2 - stacking_lip_width / 2, stacking_lip_outer_min);
 
-// ── Labels & Watermark Dimensions ──
+// -- Labels & Watermark Dimensions --
 _label_t      = 0.4;
 _wm_on        = (watermark_art != "none" && watermark_enable);
 _wm_svg       = (watermark_art == "svg") && (watermark_svg_file != "");
@@ -3087,7 +3267,7 @@ _wm_art_h     = _wm_gfx_h + watermark_gap + watermark_text_size;
 _wm_box_min_d = min(_box_width - 2 * _wall_end, _box_depth - 2 * _wall_side);
 _wm_scale     = (_wm_art_h > _wm_box_min_d && _wm_art_h > 0) ? (_wm_box_min_d * 0.9) / _wm_art_h : 1.0;
 
-// ── Print Bed Footprint ──
+// -- Print Bed Footprint --
 _box_bed_x = _box_width;
 _box_bed_y = _box_depth;
 _box_bed_diag = sqrt(_box_width * _box_width + _box_depth * _box_depth);
@@ -3106,20 +3286,20 @@ _pl_a = (plate_layout == "rows_y") ? true : (plate_layout == "rows_x") ? false :
 _pk_layer_counts = _ctr_fits_z ? [for (k = [0 : _ctr_levels - 1]) _eval_layer_pack(_can_layer_x(k), _can_layer_y(k))[0]] : [0];
 function _sum_vec(v, i = 0) = i >= len(v) ? 0 : v[i] + _sum_vec(v, i + 1);
 _pk_boxes  = _ctr_fits_z ? _sum_vec(_pk_layer_counts) : 0;
-_pk_rounds = _pk_boxes * (box_columns * box_rows);
+_pk_rounds = _pk_boxes * (box_rows * box_columns);
 
-_pk_base_total_rds = _pk_rounds;
+_pk_base_total_rds = _ctr_fits_z ? (_pk_layer0[0] * _ctr_levels * (box_rows * box_columns)) : 0;
 _pk_ideal_tier_counts = _ctr_fits_z ? [
     for (k = [0 : _ctr_levels - 1])
-        let(cr = _ideal_tier_cr(k),
+        let(rc = _ideal_tier_rc(k),
             bx = _pk_main[0] * _pk_main[1])
-        bx * cr[0] * cr[1]
+        bx * rc[0] * rc[1]
 ] : [0];
 _pk_ideal_total_rds = _sum_vec(_pk_ideal_tier_counts);
 _pk_ideal_gain = _pk_ideal_total_rds - _pk_base_total_rds;
 _pk_palette = ["#B4694A", "#D9C38B", "#6E8CA0"];
 
-// ── Multi-Orientation Container Fitment Calculations ──
+// -- Multi-Orientation Container Fitment Calculations --
 function _dyn_row_pitch(pat) =
     (pat == "hex") ? (1.5 * (_cell_insc_r / cos(30))) : (2 * _cell_insc_r);
 function _dyn_nest_depth(pat) =
@@ -3155,7 +3335,7 @@ function _dyn_eval_tuple(orient_idx, orient_name, pat, o, nx, ny) =
           rds_per_box = c * r,
           tot_rds = nx * ny * lvls * rds_per_box)
       (r >= 1 && c >= 1 && tot_rds > 0 && (container_max_rounds_per_box <= 0 || rds_per_box <= container_max_rounds_per_box))
-      ? [tot_rds, orient_name, c, r, nx, ny, lvls, pat, rds_per_box, o, orient_idx]
+      ? [tot_rds, orient_name, r, c, nx, ny, lvls, pat, rds_per_box, o, orient_idx]
       : undef;
 
 _orient_specs = [ [0, "upright"], [1, "side stack"], [2, "end stack"] ];
@@ -3192,28 +3372,28 @@ module _warn(ok, msg) {
     }
 }
 
-// ── Fatal ──
+// -- Fatal --
 if (is_undef(_CART)) echo(str("
 
   !! CARTRIDGE NOT FOUND: '", selected_cartridge_name, "'
   Must match name[0] in cartridge_db.scad.
 "));
 if (percent_cartridge_exposed <= 0 || percent_cartridge_exposed >= 100) echo("ERROR: percent_cartridge_exposed must be 0-100 (exclusive).");
-if (_seam_z <= box_bottom_thickness) echo("ERROR: Pocket depth <= 0 — reduce percent_cartridge_exposed.");
+if (_seam_z <= box_bottom_thickness) echo("ERROR: Pocket depth <= 0 -- reduce percent_cartridge_exposed.");
 if (_bottleneck && _body_l <= 0.5) echo(str("ERROR: Bottleneck geometry does not close: neck (", _neck_l, ") + shoulder cone (", _shld_axial, ") >= case length (", _case_len, "). The case polygon would self-intersect."));
 
-// ── Height stack ──
+// -- Height stack --
 _is_shotshell = (cart_headspace_type(_CART) == "rimmed" && cart_bullet_nose(_CART) == "FP" && _case_len == _cart_col && _bullet_r > 5);
-_warn(_is_shotshell || _bullet_h > 0.5, str("Exposed bullet length is ", _bullet_h, " mm — check col vs case_length in the DB."));
+_warn(_is_shotshell || _bullet_h > 0.5, str("Exposed bullet length is ", _bullet_h, " mm -- check col vs case_length in the DB."));
 _warn(_pocket_depth < _cart_col + _length_clearance - _rim_t, str("Rim buried in pocket block (depth ", _pocket_depth, " vs rim seat ", _cart_col + _length_clearance - _rim_t, ")."));
-_warn(_lid_wall_height > lid_rail_height + lid_rail_clearance, str("Lid wall (", _lid_wall_height, ") shorter than rail (", lid_rail_height + lid_rail_clearance, ") — groove will breach the ceiling."));
+_warn(_lid_wall_height > lid_rail_height + lid_rail_clearance, str("Lid wall (", _lid_wall_height, ") shorter than rail (", lid_rail_height + lid_rail_clearance, ") -- groove will breach the ceiling."));
 
-// ── Rail joint ──
+// -- Rail joint --
 _warn(lid_rail_flare > 0, "lid_rail_flare = 0: the lid will lift straight off.");
 _warn(min(_skin_lid, _skin_base) >= lid_rail_skin, str("Joint leaves only ", min(_skin_lid, _skin_base), " mm (want ", lid_rail_skin, "). lid skin=", _skin_lid, " base tongue=", _skin_base, "."));
 _warn(lid_rail_style != "half" || atan(lid_rail_flare / lid_rail_height) <= 45, str("Tongue overhang ", atan(lid_rail_flare / lid_rail_height), " deg from vertical."));
 
-// ── Printability & Feature Size Checks (0.38mm minimum, 0.76mm strength recommendation) ──
+// -- Printability & Feature Size Checks (0.38mm minimum, 0.76mm strength recommendation) --
 _pocket_web_min = box_inner_wall_thickness;
 _warn(_pocket_web_min >= 0.76, str("Inter-pocket web thickness (", round(_pocket_web_min * 100) / 100, " mm) is below 0.76 mm strength recommendation."));
 _warn(_pocket_web_min >= 0.38, str("Inter-pocket web thickness (", round(_pocket_web_min * 100) / 100, " mm) is below 0.38 mm minimum printable size."));
@@ -3233,7 +3413,7 @@ if (locking_latch_enable) {
     // Latch dovetail engagement in lid sidewall
     _latch_lip = (_latch_t - _latch_c_y) * tan(_latch_ang);
     _warn(_latch_lip >= 0.60, str("Latch dovetail retaining undercut (", round(_latch_lip * 100) / 100, " mm) is below 0.60 mm strength recommendation for lid wall engagement. Increase locking_latch_thickness or locking_latch_angle."));
-    _warn(_latch_lip >= 0.38, str("Latch dovetail retaining undercut (", round(_latch_lip * 100) / 100, " mm) is below 0.38 mm minimum printable feature size — latch risks pulling free from lid wall."));
+    _warn(_latch_lip >= 0.38, str("Latch dovetail retaining undercut (", round(_latch_lip * 100) / 100, " mm) is below 0.38 mm minimum printable feature size -- latch risks pulling free from lid wall."));
     _warn(_latch_t >= 1.0, str("Latch penetration depth into lid wall (", round(_latch_t * 100) / 100, " mm) is insufficient for secure engagement."));
 
     // Print-in-place latch thickness checks
@@ -3247,58 +3427,61 @@ if (locking_latch_enable) {
     }
 }
 
-// ── Summary ──
-echo("════════════════════════════════════════");
+// -- Summary --
+echo("========================================");
 echo("Cartridge:", cart_name(_CART), " Base dia:", cart_base_diameter(_CART), " Rim dia:", _rim_r * 2, " Case:", _case_len, " COL:", _cart_col);
 if (_clip_active) echo("Stripper clip mode:", stripper_clip_mode, " Preset:", stripper_clip_preset, " Col gap:", stripper_clip_col_gap);
-echo("Packing:", packing_pattern, _use_cols, "x", _use_rows, "=", _num_rnds, " Pitch X:", _col_pitch_x, " Y:", _row_pitch_y, " stagger:", _row_stagger_x);
+echo("Packing:", packing_pattern, str(_use_rows, "rx", _use_cols, "c"), "=", _num_rnds, " Pitch X:", _col_pitch_x, " Y:", _row_pitch_y, " stagger:", _row_stagger_x);
 echo("Box WxDxH:", _box_width, "x", _box_depth, "x", _box_total_height, " Halo r:", _halo_r);
 echo("Seam z:", _seam_z, "(", _seam_z / layer_height, "layers)  Ceiling z:", _ceiling_z, " Lid wall h:", _lid_wall_height, " Exposed:", _exposed_height);
 echo("Rail:", lid_rail_style, " lid skin:", _skin_lid, " base tongue:", _skin_base, " detents:", len(_detent_x_list), " pre-tension bow:", lid_flex_pretension, "mm");
 if (locking_latch_enable) echo("Active locking latch: dovetail slider width", locking_latch_width, "travel", locking_latch_travel, "clearance X:", _latch_c_x, "Y:", _latch_c_y);
 if (rail_end_interlock_enable) echo("Horizontal anti-lift interlock: forward (+X) pin dia", rail_end_interlock_diameter, "len", rail_end_interlock_length);
 if (rear_interlock_enable) echo("Horizontal anti-lift interlock: rear (-X) pin dia", rear_interlock_diameter, "len", rear_interlock_length);
-echo("──────────────── PRINT BED REQUIRED ────────────────");
+echo("---------------- PRINT BED REQUIRED ----------------");
 echo(str("  BOX BODY only:  ", _box_bed_x, " x ", _box_bed_y, " mm  (diagonal: ", round(_box_bed_diag * 10) / 10, " mm)"));
 echo(str("  LID only:       ", _lid_bed_x, " x ", _lid_bed_y, " mm  (diagonal: ", round(_lid_bed_diag * 10) / 10, " mm)"));
 echo(str("  Plated combined (", _pl_a ? "rows_y" : "rows_x", "): ", _pl_a ? _pl_a_x : _pl_b_x, " x ", _pl_a ? _pl_a_y : _pl_b_y, " mm"));
-echo("════════════════════════════════════════");
+echo("========================================");
 
 if (container_check) {
-    echo(str("──────── Container: ", container_preset, " (", can_orientation_name(container_orientation), ") ────────"));
+    echo(str("-------- Container: ", container_preset, " (", can_orientation_name(container_orientation), ") --------"));
     echo(str("  Interior envelope: ", _ctr_ix, " x ", _ctr_iy, " x ", _ctr_iz, " mm  (usable: ", _ctr_x, " x ", _ctr_y, " x ", _ctr_z, " mm)"));
     if (can_is_trapezoidal(_ctr_can)) {
         echo(str("  Trapezoidal drafted can: top expands to ", _ctr_can_tx, " x ", _ctr_can_ty, " mm"));
     }
-    echo(str("  AS BUILT CONFIGURATION: ", _pk_boxes, " boxes (", box_columns, "x", box_rows, " pockets each = ", box_columns * box_rows, " rds/box), ", _pk_rounds, " rounds total across ", _ctr_levels, " level(s)."));
+    echo(str("  AS BUILT CONFIGURATION: ", _pk_boxes, " boxes (", box_rows, "rx", box_columns, "c pockets each = ", box_rows * box_columns, " rds/box), ", _pk_rounds, " rounds total across ", _ctr_levels, " level(s)."));
     
     if (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) {
-        echo("────── IDEAL TRAPEZOIDAL FILL TIER BREAKDOWN ──────");
+        echo("------ IDEAL TRAPEZOIDAL FILL TIER BREAKDOWN ------");
         for (k = [0 : _ctr_levels - 1]) {
-            t_cr = _ideal_tier_cr(k);
-            t_rds = t_cr[0] * t_cr[1];
+            t_rc = _ideal_tier_rc(k);
+            t_rds = t_rc[0] * t_rc[1];
             t_bx = _pk_main[0] * _pk_main[1];
             t_tot = t_bx * t_rds;
-            echo(str("  Tier ", k, " (Z = ", k * _box_total_height, " mm): ", t_cr[0], "x", t_cr[1], " pockets = ", t_rds, " rds/box, ", t_bx, " boxes = ", t_tot, " rounds"));
+            echo(str("  Tier ", k, " (Z = ", k * _box_total_height, " mm): ", t_rc[0], "rx", t_rc[1], "c pockets = ", t_rds, " rds/box, ", t_bx, " boxes = ", t_tot, " rounds"));
         }
         echo(str("  Base capacity (Tier 0 only): ", _pk_base_total_rds, " rounds"));
         echo(str("  Ideal Tiered capacity:       ", _pk_ideal_total_rds, " rounds"));
         echo(str("  Capacity gained:             +", _pk_ideal_gain, " rounds (+", (_pk_base_total_rds > 0 ? round(_pk_ideal_gain * 1000 / _pk_base_total_rds) / 10 : 0), "%)"));
-        echo(str("  ACTIVE GENERATION: Producing TIER ", _tier_sel, " box (", _use_cols, "x", _use_rows, " pockets = ", _use_cols * _use_rows, " rds/box)"));
-        if (_use_cols != _below_cols || _use_rows != _below_rows) {
-            echo(str("  Stacking base recess: compatible with ", _use_cols, "x", _use_rows, " and lower tier ", _below_cols, "x", _below_rows, " (", len(_stack_x_offsets) * len(_stack_y_offsets), " position(s))"));
+        echo(str("  ACTIVE GENERATION: Producing TIER ", _tier_sel, " box (", _use_rows, "rx", _use_cols, "c pockets = ", _use_rows * _use_cols, " rds/box)"));
+        if (_use_rows != _below_rows || _use_cols != _below_cols) {
+            echo(str("  Stacking base recess: compatible with ", _use_rows, "rx", _use_cols, "c and lower tier ", _below_rows, "rx", _below_cols, "c (", len(_stack_x_offsets) * len(_stack_y_offsets), " position(s))"));
         }
-        echo("───────────────────────────────────────────────────");
+        if (_pk_main[0] * _pk_main[1] == 0) {
+            echo("  WARNING: Box footprint exceeds usable container floor at Tier 0 (Z=0). Adjust box_outer_end_wall_thickness, cavity clearances, or arrangement to fit the can floor.");
+        }
+        echo("---------------------------------------------------");
     }
 
-    echo("────── TOP AMMO CAN FITMENT LEADERBOARD (by capacity) ──────");
+    echo("------ TOP AMMO CAN FITMENT LEADERBOARD (by capacity) ------");
     max_rank_idx = min(container_top_results_count - 1, len(_fit_ranked) - 1);
     if (max_rank_idx >= 0) for (idx = [0 : max_rank_idx]) {
         res = _fit_ranked[idx];
-        // Format: <total_rounds> = <orientation> <nx>x<ny>x<levels> <pattern> boxes (<cols>x<rows> pockets = <rds_per_box> rds/box)
-        echo(str("  ", res[0], " rds = ", res[1], " ", res[4], "x", res[5], "x", res[6], " ", res[7], " boxes (", res[2], "x", res[3], " pockets = ", res[8], " rds/box)"));
+        // Format: <total_rounds> = <orientation> <nx>x<ny>x<levels> <pattern> boxes (<rows>rx<cols>c pockets = <rds_per_box> rds/box)
+        echo(str("  ", res[0], " rds = ", res[1], " ", res[4], "x", res[5], "x", res[6], " ", res[7], " boxes (", res[2], "rx", res[3], "c pockets = ", res[8], " rds/box)"));
     }
-    echo("────────────────────────────────────────────────────────────");
+    echo("------------------------------------------------------------");
 }
 
 
@@ -3682,6 +3865,9 @@ module lid_closure_chamfer() {
     }
 }
 
+// 45 deg Printable Horizontal Anti-Lift Pin
+// Flat base resting at z=0, 45 deg gable roof at the top, and 45 deg lead-in wedge nose.
+// Completely self-supporting in FDM without supports.
 // Conical horizontal anti-lift pin for printable self-centering engagement
 module _conical_interlock_pin(L, r_base, r_tip = 0.4) {
     rotate([0, 90, 0])
@@ -3813,7 +3999,7 @@ module locking_latch_recess(grow = 0) {
     }
 }
 
-// ── Hexagonal Honeycomb Grip Texture Modules ──
+// -- Hexagonal Honeycomb Grip Texture Modules --
 module hex_grip_panel(w, h, s = grip_pattern_size, d = grip_pattern_depth, lw = grip_pattern_line_width) {
     e_len = max(0.8, (s > 0 ? s : grip_pattern_size) / sqrt(3));
     min_w = 2 * e_len;
@@ -4564,9 +4750,11 @@ module _pack_current_boxes_mockup(Lx, Ly, Lz) {
         
         if (tot_boxes > 0 && lvls > 0) {
             for (k = [0 : lvls - 1]) {
-                cr = _ideal_tier_cr(k);
-                bw_k = _bw_of(cr[0], cr[1]);
-                bd_k = _bd_of(cr[1]);
+                rc = _ideal_tier_rc(k);
+                rows_k = rc[0];
+                cols_k = rc[1];
+                bw_k = _bw_of(cols_k, rows_k);
+                bd_k = _bd_of(rows_k);
                 px_k = (rot == 0) ? bw_k - nd + container_gap : bd_k + container_gap;
                 py_k = (rot == 0) ? bd_k + container_gap : bw_k - nd + container_gap;
                 fx_k = (rot == 0) ? bw_k : bd_k;
@@ -4581,7 +4769,7 @@ module _pack_current_boxes_mockup(Lx, Ly, Lz) {
                     for (i = [0 : nx - 1], j = [0 : ny - 1])
                         color(_pk_palette[(i + j + k) % 3])
                             _pack_place(i * px_k, j * py_k, k * _box_total_height, rot, bd_k)
-                                linear_extrude(_box_total_height) profile_outer_gen(cr[0], cr[1]);
+                                linear_extrude(_box_total_height) profile_outer_gen(cols_k, rows_k);
             }
         }
     } else {
@@ -4734,8 +4922,8 @@ module cartridge_list() {
 }
 
 module assembly_preview() {
-    n_col = min(preview_cartridge_count, box_columns);
     n_row = min(preview_cartridge_count, box_rows);
+    n_col = min(preview_cartridge_count, box_columns);
 
     color("SaddleBrown", 0.9) render(convexity = 4) box_body();
     color("RoyalBlue") side_labels(true);
@@ -4802,7 +4990,8 @@ _lc_hex_d    = (hex_shank_af + 2 * hex_shank_clearance) / cos(30);
 _lc_hex_cr   = _lc_hex_d / 2;
 
 _lc_eff_hex_depth = min(hex_socket_depth, max(6, _case_len - 4.0));
-function _lc_slot_d(r) = min(lapping_slot_depth, max(0.4, r - _lc_hex_cr - 0.3));
+//function _lc_slot_d(r) = min(lapping_slot_depth, max(0.4, r - _lc_hex_cr - 0.3));
+function _lc_slot_d(r) = lapping_slot_depth;
 
 module _lc_kerf(z0, z1, r, angles) {
     d = _lc_slot_d(r);
@@ -4813,7 +5002,7 @@ module _lc_kerf(z0, z1, r, angles) {
 
 module lapping_cartridge() {
     _warn(_lc_eff_hex_depth <= _case_len - 4, str("hex_socket_depth (", _lc_eff_hex_depth, ") leaves under 4 mm of solid ahead of the socket in a ", _case_len, " mm case."));
-    _warn(_lc_body_r - _lc_hex_cr >= 0.6, "Small caliber cartridge leaves thin wall between hex socket and outer radius — consider hand sanding or smaller shank.");
+    _warn(_lc_body_r - _lc_hex_cr >= 0.6, "Small caliber cartridge leaves thin wall between hex socket and outer radius -- consider hand sanding or smaller shank.");
     if (_bottleneck)
         _warn(_lc_neck_r - _lc_slot_d(_lc_neck_r) > _lc_hex_cr + 0.8, str("Neck of this cartridge (r ", _lc_neck_r, ") is too small for a kerf beside the ", hex_shank_af, " mm socket."));
     _warn(lapping_slot_width >= 3 * sandpaper_thickness, "lapping_slot_width is narrow for a creased double-thickness sandpaper end.");
