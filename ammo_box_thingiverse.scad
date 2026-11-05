@@ -73,8 +73,14 @@ grip_pattern_enable = true;
 // Enclosed internal contrast plaque in lid (requires multi-material; for transparent shells)
 text_backing_lid = true;
 
+// Inset lid contrast plaque beneath outer shell (uncheck to express on outer surface)
+inset_text_backing_lid = true;
+
 // Enclosed internal contrast plaque in box front wall (requires multi-material; for transparent shells)
 text_backing_box = false;
+
+// Inset box contrast plaque beneath outer shell (uncheck to express on outer surface)
+inset_text_backing_box = true;
 
 // Display round count line below cartridge name
 label_show_count = true;
@@ -1452,39 +1458,111 @@ cartridge(name = [".410 Bore 3in", ".410 3"], headspace_type = "rimmed",
 //  Sources: ANSI/MIL-spec surplus data, pdmeasurements.com,
 //  ammoman.com, manufacturer specs, and physical caliper measurements.
 //
-//  Field notes
-//    interior_x       longest interior dimension (run axis at floor)
-//    interior_y       shorter interior dimension (cross axis at floor)
-//    interior_z       interior height; 0 means "no defined height /
-//                     open-top tray" -- packing treats it as single-layer.
-//    trapezoid_x_top  if > interior_x, the can tapers wider towards the
-//                     top along X. Leave undef (or 0) for rectangular cans.
-//    trapezoid_y_top  if > interior_y, the can tapers wider towards the
-//                     top along Y. Leave undef (or 0) for rectangular cans.
-//    wall             nominal steel/plastic wall thickness, mm (mockup only)
-//    hinge_edge       where the lid hinges: "short_back" (-X edge) or
-//                     "long_back" (-Y edge) or "none".
-//    notes            source / confidence annotation
+//  Standard Measurement Nomenclature (Trapezoidal / Drafted Cans):
+//    bottom_length          Floor length from wall to wall along long axis (X)
+//    bottom_width           Floor width from wall to wall along short axis (Y)
+//    top_length             Top lip/rim length from wall to wall along long axis (X)
+//    top_width              Top lip/rim width from wall to wall along short axis (Y)
+//    height_wall_length_end Slant height (hypotenuse) measured along the inside
+//                           face of the length end wall from floor to rim lip
+//    height_wall_width_side Slant height (hypotenuse) measured along the inside
+//                           face of the width side wall from floor to rim lip
+//    height                 True vertical interior height (perpendicular floor to rim).
+//                           If omitted, calculated automatically from slant heights:
+//                             hx = sqrt(H_end^2 - ((top_len - bot_len)/2)^2)
+//                             hy = sqrt(H_side^2 - ((top_wid - bot_wid)/2)^2)
+//                             height = (hx + hy) / 2
+//    draft_angle_x          Wall draft angle (deg) on length end walls: atan(delta_x / (2*H))
+//    draft_angle_y          Wall draft angle (deg) on width side walls: atan(delta_y / (2*H))
+//    wall                   Nominal steel/plastic wall thickness, mm (mockup only)
+//    hinge_edge             Lid hinge edge: "short_back" (-X edge) or "long_back" (-Y edge)
+//    notes                  Source / SKU / confidence annotation
 //
-//  To add a can: copy an ammocan() call into AMMOCAN_DB. No other step.
-//  To use a can in ammo_box.scad: set container_preset to the can's name[0].
+//  Legacy parameter aliases (fully supported for backward compatibility):
+//    interior_x, interior_y, interior_z, trapezoid_x_top, trapezoid_y_top,
+//    height_wall_length_side (= height_wall_length_end)
+//
+//  To add a can: copy any trapezoidal ammocan() call below as a template.
 // ============================================================
+
+// Compute vertical height from slant wall hypotenuse and total taper delta across both walls
+function can_calc_h(slant_h, delta) =
+    (is_undef(slant_h) || slant_h <= 0) ? undef :
+    let(run = abs(delta) / 2)
+    (slant_h > run) ? sqrt(slant_h * slant_h - run * run) : slant_h;
+
+// Resolve true vertical height from direct height and/or calculated slant wall heights
+function can_resolve_height(h_direct, h_end_calc, h_side_calc) =
+    (!is_undef(h_direct) && h_direct > 0) ? h_direct :
+    (!is_undef(h_end_calc) && !is_undef(h_side_calc)) ? (h_end_calc + h_side_calc) / 2 :
+    (!is_undef(h_end_calc)) ? h_end_calc :
+    (!is_undef(h_side_calc)) ? h_side_calc : 0;
 
 function ammocan(
     name,
-    interior_x, interior_y, interior_z = 0,
-    trapezoid_x_top = undef, trapezoid_y_top = undef,
-    wall = 2.0,
-    hinge_edge = "short_back",
-    notes = ""
-) = [
-    name,
-    interior_x, interior_y, interior_z,
-    trapezoid_x_top, trapezoid_y_top,
-    wall,
-    hinge_edge,
-    notes
-];
+    // Positional / legacy parameters
+    interior_x             = undef,
+    interior_y             = undef,
+    interior_z             = undef,
+    trapezoid_x_top        = undef,
+    trapezoid_y_top        = undef,
+    // Standard measurement parameters
+    bottom_length          = undef,
+    bottom_width           = undef,
+    top_length             = undef,
+    top_width              = undef,
+    height_wall_length_end = undef,
+    height_wall_length_side = undef,
+    height_wall_width_side = undef,
+    height                 = undef,
+    draft_angle_x          = undef,
+    draft_angle_y          = undef,
+    wall                   = 2.0,
+    hinge_edge             = "short_back",
+    notes                  = ""
+) =
+    let(
+        // Resolve bottom / floor dimensions
+        _bx = !is_undef(bottom_length) ? bottom_length : (!is_undef(interior_x) ? interior_x : 0),
+        _by = !is_undef(bottom_width)  ? bottom_width  : (!is_undef(interior_y) ? interior_y : 0),
+
+        // Resolve top dimensions if directly specified
+        _raw_tx = !is_undef(top_length) ? top_length : trapezoid_x_top,
+        _raw_ty = !is_undef(top_width)  ? top_width  : trapezoid_y_top,
+
+        // Resolve slant heights (supporting length_end and length_side aliases)
+        _h_slant_x = !is_undef(height_wall_length_end) ? height_wall_length_end : height_wall_length_side,
+        _h_slant_y = height_wall_width_side,
+
+        // Calculate vertical heights from slant wall hypotenuses if provided
+        _hx_calc = !is_undef(_h_slant_x) && !is_undef(_raw_tx)
+            ? can_calc_h(_h_slant_x, _raw_tx - _bx)
+            : (!is_undef(_h_slant_x) ? _h_slant_x : undef),
+        _hy_calc = !is_undef(_h_slant_y) && !is_undef(_raw_ty)
+            ? can_calc_h(_h_slant_y, _raw_ty - _by)
+            : (!is_undef(_h_slant_y) ? _h_slant_y : undef),
+
+        // Resolve true vertical height (direct height takes precedence, or average of slants)
+        _dir_h  = !is_undef(height) ? height : interior_z,
+        _h_true = can_resolve_height(_dir_h, _hx_calc, _hy_calc),
+
+        // Compute top dimensions if angles were specified instead of top widths
+        _tx = !is_undef(_raw_tx) ? _raw_tx :
+              (!is_undef(draft_angle_x) && _h_true > 0 ? _bx + 2 * _h_true * tan(draft_angle_x) : undef),
+        _ty = !is_undef(_raw_ty) ? _raw_ty :
+              (!is_undef(draft_angle_y) && _h_true > 0 ? _by + 2 * _h_true * tan(draft_angle_y) : undef)
+    )
+    [
+        name,
+        _bx,
+        _by,
+        _h_true,
+        _tx,
+        _ty,
+        wall,
+        hinge_edge,
+        notes
+    ];
 
 // -- Accessor indices -----------------------------------------
 _AC_NAME    = 0;
@@ -1507,6 +1585,15 @@ function can_trap_y_top(ac)   = ac[_AC_TRAP_Y];
 function can_wall(ac)         = ac[_AC_WALL];
 function can_hinge_edge(ac)   = is_undef(ac[_AC_HINGE]) ? "short_back" : ac[_AC_HINGE];
 function can_notes(ac)        = ac[_AC_NOTES];
+
+// Draft angle accessors (degrees from vertical)
+function can_draft_angle_x(ac) =
+    let(x0 = can_interior_x(ac), xt = can_trap_x_top(ac), iz = can_interior_z(ac))
+    (is_undef(xt) || xt <= x0 || iz <= 0) ? 0 : atan(((xt - x0) / 2) / iz);
+
+function can_draft_angle_y(ac) =
+    let(y0 = can_interior_y(ac), yt = can_trap_y_top(ac), iz = can_interior_z(ac))
+    (is_undef(yt) || yt <= y0 || iz <= 0) ? 0 : atan(((yt - y0) / 2) / iz);
 
 // Returns [x, y, z] interior floor vector
 function can_interior(ac) = [can_interior_x(ac), can_interior_y(ac), can_interior_z(ac)];
@@ -1643,53 +1730,82 @@ ammocan(
 // -- Plastic / civilian (with trapezoidal taper specifications) ----
 
 ammocan(
-    name  = ["Plastic 50 Cal", "MTM 50 Cal", "MTM AC50C"],
-    // Slightly less interior at floor than steel M2A1 due to thicker plastic walls & draft
-    interior_x = 270, interior_y = 130, interior_z = 168,
-    trapezoid_x_top = 285, trapezoid_y_top = 142,
-    wall  = 3.5,
-    hinge_edge = "short_back",
-    notes = "MTM/Plano style plastic 50 cal; tapers wider towards top"
+    name                   = ["Plastic 50 Cal", "MTM 50 Cal", "MTM AC50C"],
+    bottom_length          = 270,
+    bottom_width           = 130,
+    top_length             = 285,
+    top_width              = 142,
+    height                 = 168,
+    // height_wall_length_end = undef, // measured slant hypotenuse on length end
+    // height_wall_width_side = undef, // measured slant hypotenuse on width side
+    // draft_angle_x       = 2.56,    // computed from top_length and height
+    // draft_angle_y       = 2.05,    // computed from top_width and height
+    wall                   = 3.5,
+    hinge_edge             = "short_back",
+    notes                  = "MTM/Plano style plastic 50 cal; tapers wider towards top"
 ),
 
 ammocan(
-    name  = ["Sportsman Dry Box", "Plano 1312"],
-    // Common Plano/MTM sportsman box; hinges along the long back side
-    interior_x = 330, interior_y = 165, interior_z = 140,
-    trapezoid_x_top = 348, trapezoid_y_top = 180,
-    wall  = 3.5,
-    hinge_edge = "long_back",
-    notes = "Plano 1312 style dry box; long-side hinge; tapers wider at top"
+    name                   = ["Sportsman Dry Box", "Plano 1312"],
+    bottom_length          = 330,
+    bottom_width           = 165,
+    top_length             = 348,
+    top_width              = 180,
+    height                 = 140,
+    // height_wall_length_end = undef, // measured slant hypotenuse on length end
+    // height_wall_width_side = undef, // measured slant hypotenuse on width side
+    // draft_angle_x       = 3.68,    // computed from top_length and height
+    // draft_angle_y       = 3.07,    // computed from top_width and height
+    wall                   = 3.5,
+    hinge_edge             = "long_back",
+    notes                  = "Plano 1312 style dry box; long-side hinge; tapers wider at top"
 ),
 
 ammocan(
-    name  = ["HF Plastic 30 Cal", "Harbor Freight 30 Cal"],
-    // Harbor Freight item #63135: 80x225 floor, 92x235 top, 150h
-    interior_x = 225, interior_y = 80, interior_z = 150,
-    trapezoid_x_top = 235, trapezoid_y_top = 92,
-    wall  = 3.5,
-    hinge_edge = "short_back",
-    notes = "Harbor Freight #63135 30 Cal plastic; floor 225x80, top 235x92"
+    name                   = ["HF Plastic 30 Cal", "Harbor Freight 30 Cal", "63135"],
+    bottom_length          = 232,
+    bottom_width           = 96,
+    top_length             = 242,
+    top_width              = 106,
+    height_wall_length_end = 152.5,
+    height_wall_width_side = 152.5,
+    // height              = 152.42,  // calculated from slant heights: avg(152.42, 152.42) = 152.42
+    // draft_angle_x       = 1.88,    // calculated: atan((242-232)/(2*152.42))
+    // draft_angle_y       = 1.88,    // calculated: atan((106-96)/(2*152.42))
+    wall                   = 3.5,
+    hinge_edge             = "short_back",
+    notes                  = "Harbor Freight #63135 30 Cal plastic; measured wall-to-wall"
 ),
 
 ammocan(
-    name  = ["HF Plastic 30 Cal (on its side)", "Harbor Freight 30 Cal Side"],
-    // Same box resting on its side
-    interior_x = 225, interior_y = 150, interior_z = 80,
-    trapezoid_x_top = 235, trapezoid_y_top = 150,
-    wall  = 3.5,
-    hinge_edge = "short_back",
-    notes = "Harbor Freight #63135 rotated onto side"
+    name                   = ["HF Plastic 30 Cal (on its side)", "Harbor Freight 30 Cal Side"],
+    bottom_length          = 232,
+    bottom_width           = 152.4,
+    top_length             = 242,
+    top_width              = 152.4,
+    height                 = 96,
+    // height_wall_length_end = undef,
+    // height_wall_width_side = undef,
+    wall                   = 3.5,
+    hinge_edge             = "short_back",
+    notes                  = "Harbor Freight #63135 rotated onto side"
 ),
 
 ammocan(
-    name  = ["HF Plastic 50 Cal", "Harbor Freight 50 Cal"],
-    // Harbor Freight item #63136: floor 275x130, top 295x145, height 180
-    interior_x = 275, interior_y = 130, interior_z = 180,
-    trapezoid_x_top = 295, trapezoid_y_top = 145,
-    wall  = 3.5,
-    hinge_edge = "short_back",
-    notes = "Harbor Freight #63136 50 Cal plastic can"
+    name                   = ["HF Plastic 50 Cal", "Harbor Freight 50 Cal", "57766", "63136"],
+    bottom_length          = 280,
+    bottom_width           = 140,
+    top_length             = 290,
+    top_width              = 153,
+    height_wall_length_side = 181,    // length end wall slant hypotenuse
+    height_wall_width_side = 180,    // width side wall slant hypotenuse
+    // height_wall_length_end = 181,  // alias for height_wall_length_side
+    // height              = 180.41,  // calculated from slant heights: avg(180.93, 179.88) = 180.41
+    // draft_angle_x       = 1.59,    // calculated: atan((290-280)/(2*180.41))
+    // draft_angle_y       = 2.06,    // calculated: atan((153-140)/(2*180.41))
+    wall                   = 3.5,
+    hinge_edge             = "short_back",
+    notes                  = "Harbor Freight #57766 / #63136 50 Cal plastic; measured wall-to-wall"
 )
 
 // -- Add new entries above this line --
@@ -3259,7 +3375,7 @@ _lip_lead_out = stacking_lip_height * tan(stacking_lip_lead_in);
 _lip_inset    = max(min(_wall_end, _wall_side) / 2 - stacking_lip_width / 2, stacking_lip_outer_min);
 
 // -- Labels & Watermark Dimensions --
-_label_t      = 0.4;
+_label_t      = label_depth;
 _wm_on        = (watermark_art != "none" && watermark_enable);
 _wm_svg       = (watermark_art == "svg") && (watermark_svg_file != "");
 _wm_gfx_h     = _wm_svg ? watermark_svg_size : watermark_qr_size;
@@ -3393,6 +3509,11 @@ _warn(lid_rail_flare > 0, "lid_rail_flare = 0: the lid will lift straight off.")
 _warn(min(_skin_lid, _skin_base) >= lid_rail_skin, str("Joint leaves only ", min(_skin_lid, _skin_base), " mm (want ", lid_rail_skin, "). lid skin=", _skin_lid, " base tongue=", _skin_base, "."));
 _warn(lid_rail_style != "half" || atan(lid_rail_flare / lid_rail_height) <= 45, str("Tongue overhang ", atan(lid_rail_flare / lid_rail_height), " deg from vertical."));
 
+// -- Lid pre-tension / inward cant advisory for long or tall boxes --
+if ((_box_width >= 180 || _lid_wall_height >= 20 || _is_shotshell) && lid_flex_pretension < 0.15) {
+    echo(str("ADVISORY: Long box span (", round(_box_width * 10) / 10, " mm) or tall lid walls (", round(_lid_wall_height * 10) / 10, " mm) are prone to cooling shrinkage/splay. Consider increasing lid_flex_pretension to 0.15 - 0.25 mm for a snug lid fit."));
+}
+
 // -- Printability & Feature Size Checks (0.38mm minimum, 0.76mm strength recommendation) --
 _pocket_web_min = box_inner_wall_thickness;
 _warn(_pocket_web_min >= 0.76, str("Inter-pocket web thickness (", round(_pocket_web_min * 100) / 100, " mm) is below 0.76 mm strength recommendation."));
@@ -3449,6 +3570,7 @@ if (container_check) {
     echo(str("  Interior envelope: ", _ctr_ix, " x ", _ctr_iy, " x ", _ctr_iz, " mm  (usable: ", _ctr_x, " x ", _ctr_y, " x ", _ctr_z, " mm)"));
     if (can_is_trapezoidal(_ctr_can)) {
         echo(str("  Trapezoidal drafted can: top expands to ", _ctr_can_tx, " x ", _ctr_can_ty, " mm"));
+        echo(str("  Trapezoidal draft angles: length end = ", can_draft_angle_x(_ctr_can), " deg, width side = ", can_draft_angle_y(_ctr_can), " deg"));
     }
     echo(str("  AS BUILT CONFIGURATION: ", _pk_boxes, " boxes (", box_rows, "rx", box_columns, "c pockets each = ", box_rows * box_columns, " rds/box), ", _pk_rounds, " rounds total across ", _ctr_levels, " level(s)."));
     
@@ -3495,8 +3617,16 @@ function _label_lines(v) = is_string(v) ? [v] : v;
 function _sum(v, i = 0, e = undef) = let (n = is_undef(e) ? len(v) : e) i >= n ? 0 : v[i] + _sum(v, i + 1, n);
 function _cart_label_lines() = concat(_label_lines(cart_name(_CART)), label_show_count ? [str(_num_rnds, label_count_suffix)] : []);
 function _face_size(face) = (face == "lid_top") ? label_size_lid : label_size_side;
-function _face_avail(face) = (face == "lid_top") ? lid_panel_thickness : _wall_end;
-function _tb_t(face) = min(text_backing_thickness, _face_avail(face) - text_backing_inset - 0.4);
+_line_width = 0.42;
+function _is_box_face(face) = (face == "box_front" || face == "box_back");
+_inset_tb_lid = !is_undef(inset_text_backing_lid) ? inset_text_backing_lid : (!is_undef(text_backing_inset_lid) ? text_backing_inset_lid : (!is_undef(text_backing_lid_inset) ? text_backing_lid_inset : true));
+_inset_tb_box = !is_undef(inset_text_backing_box) ? inset_text_backing_box : (!is_undef(text_backing_inset_box) ? text_backing_inset_box : (!is_undef(text_backing_box_inset) ? text_backing_box_inset : true));
+function _tb_is_inset(face) = _is_box_face(face) ? _inset_tb_box : _inset_tb_lid;
+function _tb_inset(face) = !_tb_is_inset(face) ? 0 : (_is_box_face(face) ? max(text_backing_inset, _line_width) : text_backing_inset);
+function _face_avail(face) = (face == "lid_top") ? lid_panel_thickness : _wall_side;
+function _tb_req_t(face) = _is_box_face(face) ? max(text_backing_thickness, 2 * _line_width) : text_backing_thickness;
+function _tb_t(face) = min(_tb_req_t(face), _face_avail(face) - _tb_inset(face) - _line_width);
+function _label_t(face) = max(label_depth, _tb_inset(face) + _tb_t(face));
 
 
 // ============================================================
@@ -3772,6 +3902,27 @@ module profile_cavity_2d() {
                         translate([_halo_x + col * _col_pitch_x + (((row + 1) % 2 == 1) ? s : 0), _halo_y + (row + 1) * _row_pitch_y])
                             circle(r = r_c);
                 }
+            }
+        }
+        // Squared and rounded inner corner at +Y / -X when last row is offset (even row count)
+        // Matches profile_outer_gen squaring so side wall maintains uniform _wall_side thickness
+        // and remains flat on the inside so lid can slide freely over rails and cartridges
+        s_last = ((_use_rows - 1) % 2 == 1) ? s : 0;
+        if (s_last > 0) {
+            D = _bd_of(_use_rows);
+            cr = min(box_corner_radius, _wall_end);
+            cr_in = max(0, cr - min(_wall_end, _wall_side));
+            X_p = _halo_x + s_last;
+            Y_p = _halo_y + (_use_rows - 1) * _row_pitch_y;
+            X_in = s_last + _wall_end;
+            Y_in = D - _wall_side;
+            if (cr_in > 0.1) {
+                hull() {
+                    translate([X_in + cr_in, Y_in - cr_in]) circle(r = cr_in);
+                    polygon([[X_in, Y_p], [X_p, Y_p], [X_p, Y_in], [X_in + cr_in, Y_in]]);
+                }
+            } else {
+                polygon([[X_in, Y_p], [X_p, Y_p], [X_p, Y_in], [X_in, Y_in]]);
             }
         }
     }
@@ -4226,7 +4377,7 @@ module rail_shoring() {
             _shore_bar(0, false, _seam_x, _rail_x_limit);
             _shore_bar(_box_depth, true, _seam_x, _rail_x_limit);
         }
-        translate([0, 0, _seam_z - 1]) linear_extrude(_shore_r + rail_shore_land + 2) profile_cavity_2d();
+        translate([0, 0, _seam_z - 1]) linear_extrude(_shore_r + rail_shore_land + 2) profile_outer_2d();
     }
 }
 
@@ -4322,8 +4473,13 @@ module _face_xform(face) {
 module label_solid(lines_in, face, proud = true) {
     lines = _label_lines(lines_in);
     eff_sz = _auto_label_size(lines, _face_size(face), face);
-    hz = _label_t + (proud ? 0.01 : 0);
-    _face_xform(face) translate([0, 0, -_label_t]) linear_extrude(hz) _label_stack(lines, eff_sz, label_show_count ? label_count_scale : 1);
+    lt = _label_t(face);
+    is_inset = _tb_is_inset(face);
+    has_backing = (face == "lid_top") ? text_backing_lid : text_backing_box;
+    // When backing is on surface (not inset) and proud preview, stand lettering 0.01 above plaque (0.02 above substrate)
+    e_extra = (!is_inset && has_backing && proud) ? 0.02 : (proud ? 0.01 : 0);
+    hz = lt + e_extra;
+    _face_xform(face) translate([0, 0, -lt]) linear_extrude(hz) _label_stack(lines, eff_sz, label_show_count ? label_count_scale : 1);
 }
 
 module side_labels(proud = true) {
@@ -4359,25 +4515,36 @@ module text_backing_pocket(face) {
     lines = _cart_label_lines();
     sz = _auto_label_size(lines, _face_size(face), face);
     t = _tb_t(face);
-    if (t > 0.1) _face_xform(face)
-        translate([0, 0, -(text_backing_inset + t)]) linear_extrude(t) _text_backing_2d(lines, sz);
+    inset = _tb_inset(face);
+    is_inset = _tb_is_inset(face);
+    if (t > 0.1) _face_xform(face) {
+        if (is_inset) {
+            translate([0, 0, -(inset + t)]) linear_extrude(t) _text_backing_2d(lines, sz);
+        } else {
+            // Cut through exterior surface to express backing on surface
+            translate([0, 0, -t]) linear_extrude(t + 0.02) _text_backing_2d(lines, sz);
+        }
+    }
 }
 
 module box_backing_pockets() { if (text_backing_box) { text_backing_pocket("box_front"); text_backing_pocket("box_back"); } }
 module lid_backing_pockets() { if (text_backing_lid) text_backing_pocket("lid_top"); }
 
-module text_backing_solid(face) {
+module text_backing_solid(face, proud = false) {
     lines = _cart_label_lines();
     sz = _auto_label_size(lines, _face_size(face), face);
     t = _tb_t(face);
+    inset = _tb_inset(face);
+    is_inset = _tb_is_inset(face);
+    e = (!is_inset && proud) ? 0.01 : 0;
     if (t > 0.1) render(convexity = 4) _face_xform(face) difference() {
-        translate([0, 0, -(text_backing_inset + t)]) linear_extrude(t) _text_backing_2d(lines, sz);
-        if (text_backing_punch) translate([0, 0, -(text_backing_inset + t) - 0.01]) linear_extrude(text_backing_inset + t + 0.02) _label_stack(lines, sz, label_show_count ? label_count_scale : 1);
+        translate([0, 0, -(inset + t)]) linear_extrude(t + e) _text_backing_2d(lines, sz);
+        if (text_backing_punch) translate([0, 0, -(inset + t) - 0.01]) linear_extrude(inset + t + e + 0.02) _label_stack(lines, sz, label_show_count ? label_count_scale : 1);
     }
 }
 
-module box_backings() { if (text_backing_box) { text_backing_solid("box_front"); text_backing_solid("box_back"); } }
-module lid_backings() { if (text_backing_lid) text_backing_solid("lid_top"); }
+module box_backings(proud = false) { if (text_backing_box) { text_backing_solid("box_front", proud); text_backing_solid("box_back", proud); } }
+module lid_backings(proud = false) { if (text_backing_lid) text_backing_solid("lid_top", proud); }
 
 // Built-in Digital Front Vector Logo
 module digital_front_logo_2d(sz = 30) {
@@ -4469,19 +4636,6 @@ module lid_body(cut_backing = undef) {
     do_cut = is_undef(cut_backing) ? text_backing_lid : cut_backing;
     difference() {
         intersection() { box_shell_monolithic(); split_lid_keep(); }
-        // Ensure sliding hood interior is completely hollow from seam backwards
-        // Corner rounding matching square packing to ensure consistent inner wall transition
-        cr_in = min(box_corner_radius, _wall_end);
-        w_cut = _wall_end + 2;
-        d_cut = _box_depth - 2 * _wall_side + 0.02;
-        h_cut = _ceiling_z - _seam_z + 0.1;
-        translate([_seam_x - 1, _wall_side - 0.01, _seam_z])
-            linear_extrude(h_cut)
-                if (cr_in > 0.1) {
-                    translate([cr_in, cr_in]) offset(r = cr_in) square([w_cut - 2 * cr_in, d_cut - 2 * cr_in]);
-                } else {
-                    square([w_cut, d_cut]);
-                }
         lid_rails(lid_rail_clearance, true);
         lid_detents(lid_detent_clearance);
         rail_end_interlocks(rail_end_interlock_clearance);
@@ -4927,7 +5081,7 @@ module assembly_preview() {
 
     color("SaddleBrown", 0.9) render(convexity = 4) box_body();
     color("RoyalBlue") side_labels(true);
-    color("Ivory") box_backings();
+    color("Ivory") box_backings(true);
     color("DarkSlateGray") watermark_solid(true);
     if (stacking_lip_side == "bottom") color("Peru", 0.85) stacking_lip_insert();
 
@@ -4959,7 +5113,7 @@ module assembly_preview() {
     translate([_lid_travel, 0, 0]) {
         color("Peru", 0.7) render(convexity = 4) lid();
         color("RoyalBlue") lid_label(true);
-        color("Ivory") lid_backings();
+        color("Ivory") lid_backings(true);
         if (stacking_lip_side == "top") color("Peru", 0.85) stacking_lip_insert();
         // Latch rendered in UP / unlocked position on open lid
         if (locking_latch_enable) locking_latch("preview");

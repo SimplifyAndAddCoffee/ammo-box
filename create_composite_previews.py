@@ -58,18 +58,21 @@ def render_composite(
     caliber_title: str,
     accent_color: tuple,
     main_img_path: str,
-    left_img_paths: list,
-    bottom_img_paths: list,
+    left_img_paths: list = None,
+    bottom_img_paths: list = None,
     canvas_w=2400,
     canvas_h=1350
 ):
     """
     Renders an uncluttered composite hero image:
     - Minimal title header: "<Caliber> Ammo Boxes"
-    - Prominent main card in upper-right
-    - 2 smaller peripheral cards stacked on left
-    - 4 smaller peripheral cards lined up across bottom
+    - If 7 cards provided (1 main + 2 left + 4 bottom): standard layout
+    - If 2 cards provided: side-by-side dual hero cards
+    - If 1 card provided: large centered hero card
     """
+    left_img_paths = left_img_paths or []
+    bottom_img_paths = bottom_img_paths or []
+
     canvas = Image.new("RGB", (canvas_w, canvas_h), (20, 24, 33)) # Dark Slate
     draw = ImageDraw.Draw(canvas)
 
@@ -81,29 +84,44 @@ def render_composite(
     header_text = f"{caliber_title} Ammo Boxes"
     draw.text((canvas_w // 2, 55), header_text, fill=(255, 255, 255), font=f_title, anchor="mm")
 
-    # Geometry layout
-    # Main Card (Upper Right)
-    draw_card(canvas, (570, 130, 2370, 960), main_img_path, accent_color, 4, is_main=True)
+    # Collect all unique valid images in order
+    all_imgs = []
+    if main_img_path and Path(main_img_path).is_file():
+        all_imgs.append(main_img_path)
+    for p in (left_img_paths + bottom_img_paths):
+        if p and Path(p).is_file() and p not in all_imgs:
+            all_imgs.append(p)
 
     c_border = (180, 185, 170)
 
-    # Left Column (2 peripheral cards)
-    left_boxes = [
-        (30, 130, 550, 535),
-        (30, 555, 550, 960),
-    ]
-    for i, path in enumerate(left_img_paths[:2]):
-        draw_card(canvas, left_boxes[i], path, c_border, 2)
+    if len(all_imgs) == 1:
+        # Single centered grand hero card
+        draw_card(canvas, (180, 150, 2220, 1300), all_imgs[0], accent_color, 4, is_main=True)
+    elif len(all_imgs) == 2:
+        # Dual side-by-side hero cards
+        draw_card(canvas, (50, 150, 1180, 1300), all_imgs[0], accent_color, 4, is_main=True)
+        draw_card(canvas, (1220, 150, 2350, 1300), all_imgs[1], accent_color, 4, is_main=True)
+    else:
+        # Standard multi-card layout (1 main + peripherals)
+        draw_card(canvas, (570, 130, 2370, 960), main_img_path, accent_color, 4, is_main=True)
 
-    # Bottom Row (4 peripheral cards)
-    bottom_boxes = [
-        (30, 980, 600, 1320),
-        (620, 980, 1190, 1320),
-        (1210, 980, 1780, 1320),
-        (1800, 980, 2370, 1320),
-    ]
-    for i, path in enumerate(bottom_img_paths[:4]):
-        draw_card(canvas, bottom_boxes[i], path, c_border, 2)
+        left_boxes = [
+            (30, 130, 550, 535),
+            (30, 555, 550, 960),
+        ]
+        for i, path in enumerate(left_img_paths[:2]):
+            if path and Path(path).is_file():
+                draw_card(canvas, left_boxes[i], path, c_border, 2)
+
+        bottom_boxes = [
+            (30, 980, 600, 1320),
+            (620, 980, 1190, 1320),
+            (1210, 980, 1780, 1320),
+            (1800, 980, 2370, 1320),
+        ]
+        for i, path in enumerate(bottom_img_paths[:4]):
+            if path and Path(path).is_file():
+                draw_card(canvas, bottom_boxes[i], path, c_border, 2)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(output_path, "PNG", quality=95)
@@ -117,17 +135,11 @@ def main():
         output_path=base_dir / "stl/45_Colt/45_Colt_composite_preview.png",
         caliber_title=".45 Colt",
         accent_color=(235, 175, 55), # Amber Gold
-        main_img_path=str(base_dir / "stl/45_Colt/hex_5rx10c/45_Colt_hex_5rx10c_with_latches.png"),
+        main_img_path=str(base_dir / "stl/45_Colt/45_Colt_hex_11rx12c.png"),
         left_img_paths=[
-            str(base_dir / "stl/45_Colt/square_5rx5c/45_Colt_square_5rx5c_with_latches.png"),
-            str(base_dir / "stl/45_Colt/hex_4rx5c/45_Colt_hex_4rx5c_no_latches.png"),
+            str(base_dir / "stl/45_Colt/45_Colt_hex_9rx10c.png"),
         ],
-        bottom_img_paths=[
-            str(base_dir / "stl/45_Colt/square_5rx10c/45_Colt_square_5rx10c_no_latches.png"),
-            str(base_dir / "stl/45_Colt/hex_10rx10c/45_Colt_hex_10rx10c_with_latches.png"),
-            str(base_dir / "stl/45_Colt/hex_6rx16c/45_Colt_hex_6rx16c_with_latches.png"),
-            str(base_dir / "stl/45_Colt/with_latches/45_Colt_hex_ideal_pack_45LC_ideal_HF50_with_latches_layer0_10rx19c.png"),
-        ]
+        bottom_img_paths=[]
     )
 
     # 2. .454 Casull
@@ -135,17 +147,9 @@ def main():
         output_path=base_dir / "stl/454_Casull/454_Casull_composite_preview.png",
         caliber_title=".454 Casull",
         accent_color=(229, 57, 53), # Crimson Red
-        main_img_path=str(base_dir / "stl/454_Casull/hex_5rx10c/454_Casull_hex_5rx10c_with_latches.png"),
-        left_img_paths=[
-            str(base_dir / "stl/454_Casull/square_5rx5c/454_Casull_square_5rx5c_with_latches.png"),
-            str(base_dir / "stl/454_Casull/hex_4rx5c/454_Casull_hex_4rx5c_no_latches.png"),
-        ],
-        bottom_img_paths=[
-            str(base_dir / "stl/454_Casull/square_5rx10c/454_Casull_square_5rx10c_no_latches.png"),
-            str(base_dir / "stl/454_Casull/hex_10rx10c/454_Casull_hex_10rx10c_with_latches.png"),
-            str(base_dir / "stl/454_Casull/hex_10rx12c/454_Casull_hex_10rx12c_with_latches.png"),
-            str(base_dir / "stl/454_Casull/with_latches/454_Casull_hex_ideal_pack_454_ideal_HF50_with_latches_layer0_10rx19c.png"),
-        ]
+        main_img_path=str(base_dir / "stl/454_Casull/454_Casull_hex_11rx12c.png"),
+        left_img_paths=[],
+        bottom_img_paths=[]
     )
 
     # 3. .460 S&W Magnum
@@ -153,17 +157,11 @@ def main():
         output_path=base_dir / "stl/460_S_W_Magnum/460_S_W_Magnum_composite_preview.png",
         caliber_title=".460 S&W Magnum",
         accent_color=(41, 182, 246), # Cobalt Blue
-        main_img_path=str(base_dir / "stl/460_S_W_Magnum/hex_5rx10c/460_S_W_Magnum_hex_5rx10c_with_latches.png"),
+        main_img_path=str(base_dir / "stl/460_S_W_Magnum/460_S_W_Magnum_hex_11rx12c.png"),
         left_img_paths=[
-            str(base_dir / "stl/460_S_W_Magnum/square_5rx5c/460_S_W_Magnum_square_5rx5c_with_latches.png"),
-            str(base_dir / "stl/460_S_W_Magnum/hex_4rx5c/460_S_W_Magnum_hex_4rx5c_no_latches.png"),
+            str(base_dir / "stl/460_S_W_Magnum/460_S_W_Magnum_hex_5rx6c.png"),
         ],
-        bottom_img_paths=[
-            str(base_dir / "stl/460_S_W_Magnum/square_5rx10c/460_S_W_Magnum_square_5rx10c_no_latches.png"),
-            str(base_dir / "stl/460_S_W_Magnum/hex_10rx10c/460_S_W_Magnum_hex_10rx10c_with_latches.png"),
-            str(base_dir / "stl/460_S_W_Magnum/square_10rx10c/460_S_W_Magnum_square_10rx10c_no_latches.png"),
-            str(base_dir / "stl/460_S_W_Magnum/hex_10rx12c/460_S_W_Magnum_hex_10rx12c_with_latches.png"),
-        ]
+        bottom_img_paths=[]
     )
 
     # 4. 9x19mm
