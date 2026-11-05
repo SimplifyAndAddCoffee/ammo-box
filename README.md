@@ -17,13 +17,19 @@ A fully parametric, high-density ammunition storage box system designed in OpenS
    - [Dual-Color Lettering & Enclosed Backing Plaques](#dual-color-lettering--enclosed-backing-plaques)
    - [Modular Stacking Rings](#modular-stacking-rings)
    - [Bore Lapping Tool](#bore-lapping-tool)
-   - [Ammo Can Fitment Engine & Tri-Can Preview](#ammo-can-fitment-engine--tri-can-preview)
+   - [Desiccant Canister & Filling Funnel System](#desiccant-canister--filling-funnel-system)
+   - [Skeletonized Modular Loading Tray System](#skeletonized-modular-loading-tray-system)
+   - [Ammo Can Fitment Engine, Dynamic Orientation & Tri-Can Preview](#ammo-can-fitment-engine-dynamic-orientation--tri-can-preview)
 3. [Complete Parameter Reference](#complete-parameter-reference)
    - [Basic Parameters](#basic-parameters)
    - [Advanced Parameters](#advanced-parameters)
 4. [Batch Export CLI Tools](#batch-export-cli-tools)
+   - [Available Part Keys](#available-part-keys---only---only)
    - [Python Batch Exporter (`export_ammoboxes.py`)](#python-batch-exporter-export_ammoboxespy)
    - [PowerShell Batch Exporter (`export-ammoboxes.ps1`)](#powershell-batch-exporter-export-ammoboxesps1)
+   - [Automated Retries & Failure Recovery (`.last_failed.json`)](#automated-retries--failure-recovery-last_failedjson)
+   - [Configuration Files & Batch Workflows (`--config` / `-Config`)](#configuration-files--batch-workflows---config---config)
+   - [Manifest Tracking (`manifest.csv`)](#manifest-tracking-manifestcsv)
    - [Creating Custom Presets in `ammo_box.json`](#creating-custom-presets-in-ammo_boxjson)
 5. [3D Printing, Slicing & Calibration Guide](#3d-printing-slicing--calibration-guide)
 6. [Comprehensive Troubleshooting Guide](#comprehensive-troubleshooting-guide)
@@ -123,14 +129,33 @@ For rapid range loading, the box can be configured to hold cartridges organized 
 ### Bore Lapping Tool
 - **`render_part = "lapping_cartridge"`**: Generates a 3D-printable dummy cartridge mandrel matching your selected chambering with a standard 1/4" hex shank for drill chucks and an axial kerf slot. Wrap a strip of 400–800 grit wet/dry sandpaper around the mandrel to quickly burnish and smooth cartridge pocket bores for frictionless drop-in and drop-out action.
 
-### Ammo Can Fitment Engine & Tri-Can Preview
-- **Multi-Orientation Evaluation**: Calculates exact box fitments across all 3 spatial orientations:
+### Desiccant Canister & Filling Funnel System
+- **Automated Space & Placement Optimization**: When container packing is enabled, the fitment engine calculates exact leftover volume inside the ammo can across three potential candidate zones:
+  1. **Side X (End Space)**: Lengthwise space between the box array ends and the can wall.
+  2. **Side Y (Side Space)**: Widthwise space between the box array sides and the can wall.
+  3. **Top (Above Boxes)**: Vertical headroom between upper ammo box lids and the can ceiling.
+  The engine compares internal usable volume (accounting for 1.6 mm walls and 1.0 mm boundary safety clearance on all sides) and automatically directs `render_part = "dessicant_can"` (or `dessicant_holder`) to size itself to the winning location.
+- **Top Lid Stacking Lip Boundary Compliance**: When top placement wins, canisters sit directly on upper ammo box lids. The system automatically sizes and subdivides canisters so each one nests strictly within the perimeter of the box lid's outer stacking lip, preventing overhangs or interference with the can lid.
+- **Print Bed Segmentation (`dessicant_max_size`)**: If available space exceeds typical medium FDM print volumes, large canisters are automatically partitioned into multiple equal-sized smaller units (default max dimension: 180 mm).
+- **Honeycomb Airflow & Bead Retention**: All sidewalls feature a high-strength hexagonal honeycomb vent mesh (`dessicant_vent_slot_width = 1.2 mm`). The 1.2 mm aperture reliably retains standard 2–4 mm silica gel desiccant beads while maximizing airflow exposure and maintaining high vertical crush strength.
+- **Captive Dovetail Sliding Lid**: Slides smoothly into an open-ended dovetail track across the top narrow face, featuring positive snap-fit detents that lock the lid shut and an ergonomic thumb-traction grip for effortless opening.
+- **Dedicated Filling Funnel (`render_part = "dessicant_funnel"`)**: Parametrically generated alongside the canister with a small rectangular spout that keys directly into the open canister track, flaring out to a generous >2-inch (>50 mm) wide hopper for quick, spill-free filling.
+
+### Skeletonized Modular Loading Tray System
+- **Upright Ammo Can Loading (`loading_tray_enable = true`)**: For upright ammo can packing configurations, boxes can be placed into a lightweight, high-strength drop-in loading tray with integrated vertical lift handles, allowing the entire stack of ammo boxes to be smoothly lifted out of the can simultaneously.
+- **Embossed Base Plate with X-Brace Trusses**: Features a thin 1.6 mm base floor embossed with the ammo box stacking lip registration footprint, securely interlocking the bottom layer of boxes against shifting. Base pockets incorporate 4.5 mm diagonal X-brace trusses beneath each box footprint for lightweight rigidity.
+- **Skeletonized Side Handles**: Full-width ergonomic handles feature rounded top grip bars and skeletonized weight-relief bays reinforced with 4.5 mm diagonal truss struts, resisting bending and shear forces when hoisting heavy lead ammo loads.
+- **Ultra-Thin 1.6mm Mortise-and-Tenon Assembly**: The bottom perimeter wall below the handle mortise slots is restricted to 1.6 mm (no more than 4 perimeters) and mates with tenon tabs on the base plate for glue assembly, minimizing the vertical clearance required under the boxes to fit inside tight military cans.
+
+### Ammo Can Fitment Engine, Dynamic Orientation & Tri-Can Preview
+- **Automatic 3-Way Orientation Optimization**: The fitment engine calculates box fitments across all 3 spatial orientations:
   1. **Upright**: Can resting on its base (L × W × H).
   2. **On Side**: Can on its side (L × H × W).
   3. **On End**: Can standing on its end (W × H × L).
-- **Console Leaderboard**: Evaluates box dimensions against can interior envelopes and outputs a ranked leaderboard of up to 20 top packing configurations sorted from highest round capacity to lowest.
-- **Tri-Can Preview (`render_part = "tri_can_preview"`)**: Renders realistic 3D mockups of military ammo cans in all 3 orientations simultaneously, complete with open lids and packed box arrays.
-- **Ideal Ammo Can Fill (`container_ideal_fill_enable`)**: In tapered/trapezoidal cans (such as plastic dry boxes with draft angles), the fitment engine scales upper tier box capacities outward to exploit widening top envelopes while preserving stacking alignment.
+  Instead of defaulting strictly to upright stacking, the engine evaluates total round capacity across all 3 orientations and automatically selects the most space-efficient orientation as the active "As-Built" configuration. If multiple orientations tie in capacity, all winning methods are reported in the console.
+- **Console Fitment Leaderboard & Desiccant Report**: Outputs a ranked leaderboard of up to 20 top packing configurations, exact clearance gaps, loading tray compatibility, and a full desiccant container volume analysis showing candidate volumes and the winning placement.
+- **Tri-Can Preview (`render_part = "tri_can_preview"`)**: Renders 3D mockups of ammo cans in all 3 orientations simultaneously with packed box arrays, rendering the desiccant canister specifically inside the winning can.
+- **Ideal Ammo Can Fill (`container_ideal_fill_enable`)**: In tapered/trapezoidal cans, the engine automatically scales upper tier box capacities outward to exploit widening top envelopes while preserving stacking lip alignment.
 
 ---
 
@@ -143,7 +168,7 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 #### `[Basic: Part & Cartridge]`
 | Parameter | Default | Type / Range | Description |
 | :--- | :--- | :--- | :--- |
-| `render_part` | `"assembly_preview"` | Choice | Part to render: `assembly_preview`, `tri_can_preview`, `lid_pip`, `lid_with_backing`, `lid_no_backing`, `lid_labels`, `lid_backing`, `latches_multimaterial`, `latches_plated`, `box_with_backing`, `box_no_backing`, `box_labels`, `box_backing`, `stacking_lip`, `lapping_cartridge`, `nest_check`, `detent_check`, `cartridge_list`. |
+| `render_part` | `"assembly_preview"` | Choice | Part to render: `assembly_preview`, `tri_can_preview`, `lid_pip`, `lid_with_backing`, `lid_no_backing`, `lid_labels`, `lid_backing`, `latches_multimaterial`, `latches_plated`, `box_with_backing`, `box_no_backing`, `box_labels`, `box_backing`, `stacking_lip`, `lapping_cartridge`, `dessicant_can`, `dessicant_funnel`, `loading_tray`, `nest_check`, `detent_check`, `cartridge_list`. (Aliases: `dessicant_holder`, `funnel`, `tray`). |
 | `selected_cartridge_name` | `"9x19mm"` | Choice | Cartridge chambering name matching `cartridge_db.scad` (110+ calibers available). |
 | `packing_pattern` | `"hex"` | Choice | Pocket array grid pattern: `hex` (staggered rows, highest density) or `square` (aligned grid). |
 | `box_rows` | `7` | Integer [1..40] | Number of cartridge pocket rows along the Y axis. |
@@ -155,9 +180,26 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 | :--- | :--- | :--- | :--- |
 | `container_check` | `true` | Boolean | Enables ammo can envelope calculations and console fitment reports. |
 | `container_preset` | `"HF Plastic 30 Cal"` | Choice | Ammo can model: `.30 Cal (M19A1)`, `.50 Cal (M2A1)`, `.50 Cal Tall (M2A2)`, `Fat 50 (PA-108)`, `40mm (M116A2)`, `20mm (M548)`, `81mm Mortar (PA-156)`, `120mm Mortar (PA-154)`, `Plastic 50 Cal`, `Sportsman Dry Box`, `HF Plastic 30 Cal`, `HF Plastic 50 Cal`, `Custom`. |
-| `container_orientation` | `0` | Choice | Can orientation: `0` = Upright, `1` = On Side, `2` = On End. |
+| `container_orientation` | `0` | Choice | Can orientation: `0` = Upright, `1` = On Side, `2` = On End. (Note: The fitment engine auto-selects the most efficient orientation by default for as-built reports and preview). |
 | `container_preview` | `true` | Boolean | Renders transparent/wireframe ammo can mockup behind the box in preview. |
 | `container_show_tri_preview`| `true` | Boolean | Displays all 3 can orientations side-by-side in preview mode. |
+
+#### `[Basic: Desiccant Canister & Funnel]`
+| Parameter | Default | Type / Range | Description |
+| :--- | :--- | :--- | :--- |
+| `dessicant_wall_thickness` | `1.6` | Float [1.0..3.0] mm | Canister body, floor, and sliding lid solid wall thickness. |
+| `dessicant_vent_slot_width` | `1.2` | Float [0.8..2.0] mm | Honeycomb vent aperture width (< 2.0 mm retains standard silica gel beads). |
+| `dessicant_max_size` | `180` | Integer [60..300] mm | Maximum canister dimension before dividing space into multiple equal-sized units. |
+| `dessicant_lid_clearance` | `0.20` | Float [0.10..0.40] mm | Sliding dovetail lid track clearance per side. |
+| `dessicant_custom_dims` | `[0, 0, 0]` | Vector [W, D, H] mm | Manual override dimensions (0 = auto-derive from can leftover space). |
+
+#### `[Basic: Loading Tray (Upright Ammo Cans)]`
+| Parameter | Default | Type / Range | Description |
+| :--- | :--- | :--- | :--- |
+| `loading_tray_enable` | `false` | Boolean | Enables drop-in loading tray with skeletonized handles for upright ammo cans. |
+| `tray_bottom_thickness` | `1.6` | Float [1.0..4.0] mm | Thickness of bottom tray base plate. |
+| `tray_handle_thickness` | `1.6` | Float [1.0..4.0] mm | Thickness of vertical skeletonized handle straps. |
+| `tray_clearance` | `1.0` | Float [0.5..3.0] mm | Clearance gap between handles and can wall / boxes. |
 
 #### `[Basic: Stripper Clips]`
 | Parameter | Default | Type / Range | Description |
@@ -372,9 +414,9 @@ All parameters in `ammo_box.scad` are exposed in the OpenSCAD Customizer GUI and
 For batch exporting hundreds of ammo box variations across multiple calibers and arrangements, two automated scripts are provided. Both tools support parallel rendering, auto-detection of the OpenSCAD Manifold engine, and export of all 17 distinct part types.
 
 ### Available Part Keys (`--only` / `-Only`)
-Both CLI tools export 13 printable parts by default, supporting single-material, multi-material, and tooling workflows:
+Both CLI tools export 15 printable parts by default, supporting single-material, multi-material, desiccant containment, and tooling workflows:
 
-#### Default Printable Part Suite (13 Parts)
+#### Default Printable Part Suite (15 Parts)
 - `box_no_backing`: Base shell without backing cavity (single-filament or plain prints).
 - `box_with_backing`: Base shell with internal cavity for enclosed contrast plaque in transparent prints (requires `text_backing_box = true`).
 - `box_labels`: Front/rear embossed text glyph solids and watermark for multi-material color assignment.
@@ -388,15 +430,18 @@ Both CLI tools export 13 printable parts by default, supporting single-material,
 - `latches_multimaterial`: Dual locking latch sliders positioned in 3D lid location for multi-material slicer grouping.
 - `stacking_lip`: Modular glue-in stacking rim insert.
 - `lapping_cartridge`: Dummy cartridge pocket bore lapping tool with 1/4" hex shank and sandpaper kerf slots.
+- `dessicant_can`: Custom-fit airflow-optimized desiccant container body and sliding dovetail lid sized to fill leftover can volume.
+- `dessicant_funnel`: Filling funnel keyed to mate with the rectangular desiccant canister opening for spill-free bead loading.
 
-#### Additional Diagnostic & Preview Targets
+#### Additional Diagnostic, Fitment & Preview Targets
+- `loading_tray`: Drop-in skeletonized loading tray base and handle straps for upright ammo can packing configurations.
 - `tri_can_preview`: 3D multi-orientation ammo can mockup preview.
 - `nest_check`: 2D multi-box nesting footprint visualizer.
 - `detent_check`: Localized cross-section of rear closure detent engagement.
 - `cartridge_list`: Console report of all supported cartridges.
 
-*Legacy Aliases (Preserved for backwards compatibility)*:
-- `box`, `box_backed`, `box_body`, `lid`, `lid_backed`, `lid_only`, `lid_only_backed`, `lid_with_latches`, `lid_without_latches`, `latches_only`, `latches_in_lid_position`, `lip`, `plated_main`, `plated_all`.
+*Convenience & Legacy Aliases (Preserved for backwards compatibility)*:
+- `dessicant_holder`, `funnel`, `tray`, `box`, `box_backed`, `box_body`, `lid`, `lid_backed`, `lid_only`, `lid_only_backed`, `lid_with_latches`, `lid_without_latches`, `latches_only`, `latches_in_lid_position`, `lip`, `plated_main`, `plated_all`.
 
 ---
 
@@ -426,29 +471,39 @@ python3 export_ammoboxes.py --preset "5.56 NATO 100rd Stripper Clip Single Colum
 
 # Override specific OpenSCAD parameters on the command line
 python3 export_ammoboxes.py -c "9x19mm" -a 5x10 -D layer_height=0.16 locking_latch_enable=false
+
+# Re-try only the exports that failed from the last batch
+python3 export_ammoboxes.py --retry
+
+# Export with automatic in-batch retries and pure-Python 2-manifold validation
+python3 export_ammoboxes.py --preset "9mm ideal hf30" --max-retries 2 --check-manifold
 ```
 
 #### Python CLI Flags Reference
-- `-config`: Path to iterative export configuration text file (e.g. `export_config.txt`). Supports multi-valued combination blocks, scalar overrides, and strict precedence.
-- `-c`, `--cartridge`, `--shell-type`: One or more cartridge names matching `cartridge_db.scad`.
-- `-a`, `--arrangement`, `--layout`: One or more `ROWSxCOLS` strings (e.g. `5x10`, `8x12`).
+- `-config`, `--config`: Path to iterative export configuration text file (e.g. `export_config.txt`). Supports multi-valued combination blocks, scalar overrides, and strict precedence.
+- `-c`, `--cartridge`, `--cartridges`, `--shell-type`: One or more cartridge names matching `cartridge_db.scad`.
+- `-a`, `--arrangement`, `--arrangements`, `--layout`: One or more `ROWSxCOLS` strings (e.g. `5x10`, `8x12`).
 - `-p`, `--pattern`: Packing pattern (`hex`, `square`, or `both`). Default: `both`.
 - `--preset`: One or more preset names from `ammo_box.json`. Permutes across combinations defined in `-config`.
 - `--preset-file`: Path to presets JSON file (default: `./ammo_box.json`).
-- `--only`: Export only specific part keys from the part table.
-- `--all-parts`: Export all 17 part keys including standalone latches, previews, and lapping tools.
+- `--only`, `--output`: Export only specific part keys from the part table.
+- `--all-parts`: Export all part keys including standalone latches, previews, desiccant cans, and lapping tools.
 - `--preview`: Render 1080p 3D assembly preview image (`<config_stem>.png`) placed alongside the `.zip` archive in the parent directory.
+- `--no-preview`: Explicitly disable preview image generation.
 - `--crop-preview`: Automatically crop excess background whitespace around 1080p preview PNG renders, framing the model tightly with clean margins (default: enabled). Use `--no-crop-preview` to disable.
 - `--crop-padding`: Margin padding in pixels around the model bounding box during auto-cropping (default: `30`).
 - `--zip`: Bundle each exported configuration into a standalone `<config_stem>.zip` archive. For ideal packing form boxes, all tier layers (`layer0_7rx10c/`, `layers1-3_8rx10c/`) are packaged into a single unified archive per configuration, with corresponding tier preview PNGs placed outside the archive.
 - `-overwrite`, `--overwrite`, `-f`, `--force`: Overwrite existing files on disk instead of skipping them.
+- `-retry`, `--retry`: Re-try only the exports that failed from the last batch. Can run standalone (reloading failed jobs from `.last_failed.json` or `manifest.csv`) or filtered against specified targets.
+- `--max-retries`: Number of times to retry failed exports within a batch before giving up (default: `2`).
+- `--check-manifold`: Perform pure-Python 2-manifold topology verification on exported STL files, calculating face count, boundary edges (holes), non-manifold edges, inverted winding, and genus (default: enabled). Use `--no-check-manifold` to disable.
 - `-delete-after-zip`, `--delete-after-zip`: In zip mode, delete uncompressed output folder and STL files after verifying archive integrity with `testzip()`. Leaves only `<config_stem>.zip` and `<config_stem>*.png` previews.
 - `-j`, `--jobs`: Concurrent worker processes (default: `4`).
 - `-D`, `--define`: Key-value OpenSCAD variable overrides (e.g. `-D wall_thickness=3.0`).
 - `-o`, `--output-dir`: Output directory root (default: `./stl`).
 - `--backend`: OpenSCAD backend (`auto`, `Manifold`, `enable`, `none`). Default: `auto`.
 - `--format`: Mesh format (`binstl`, `asciistl`, `stl`, `3mf`, `off`, `amf`). Default: `binstl`.
-- `--manifold-only`, `--require-manifold`: Abort immediately with an error exit code if the detected OpenSCAD binary lacks Manifold engine support (prevents accidental fallback to slow legacy CGAL rendering). Can also be enabled via `manifold_only = true` in config files or `OPENSCAD_MANIFOLD_ONLY=1` environment variable.
+- `--manifold-only`, `--require-manifold`: Abort immediately with an error exit code if the detected OpenSCAD binary lacks Manifold engine support (prevents accidental fallback to slow legacy CGAL rendering). Can also be enabled via `manifold_only = true` in config files.
 - `--repair`, `--repair-mesh`: Automatically repair and seal non-manifold or defective meshes using `pymeshfix` (`MeshFix` / `PyTMesh`). Can also be toggled via `repair = true` in config files.
 - `--clean-manifest`: Prune records from `manifest.csv` whose corresponding `.stl` files or `.zip` packages no longer exist on disk.
 - `--dry-run`: Display commands without executing renders.
@@ -480,6 +535,12 @@ The PowerShell script provides complete feature parity on Windows with asynchron
 
 # Pass custom parameters via hashtable
 .\export-ammoboxes.ps1 -ShellType "9x19mm" -Arrangement 5x10 -Define @{ layer_height = 0.16; box_outer_side_wall_thickness = 3.2; box_outer_end_wall_thickness = 1.6 }
+
+# Re-try only the exports that failed from the last batch
+.\export-ammoboxes.ps1 -Retry
+
+# Export with automatic in-batch retries and pure C# 2-manifold validation
+.\export-ammoboxes.ps1 -Preset "9mm ideal hf30" -MaxRetries 2 -CheckManifold
 ```
 
 #### PowerShell CLI Parameters Reference
@@ -490,13 +551,19 @@ The PowerShell script provides complete feature parity on Windows with asynchron
 - `-Preset` (Aliases: `-p`, `-presets`): Array of preset names from `ammo_box.json`. Permutes across combinations defined in `-Config`.
 - `-PresetFile`: Path to presets JSON file (default: `.\ammo_box.json`).
 - `-Only` (Aliases: `-output`, `-parts`): Array of specific part keys to export.
-- `-AllParts`: Export all 17 distinct part types including diagnostic previews and standalone latches.
+- `-AllParts`: Export all distinct part types including diagnostic previews, latches, desiccant cans, and trays.
 - `-Preview`: Render 1080p 3D assembly preview image (`<config_stem>.png`) placed alongside the `.zip` archive in the parent directory.
+- `-NoPreview`: Disable preview image generation.
 - `-CropPreview` (Alias: `-croppreview`): Automatically crop excess background whitespace around 1080p preview PNG renders, framing the model tightly with clean margins (default: enabled).
 - `-NoCropPreview`: Disable automatic cropping of preview PNG renders.
 - `-CropPadding` (Aliases: `-croppadding`, `-PreviewPadding`): Margin padding in pixels around the model bounding box during auto-cropping (default: `30`).
 - `-Zip`: Bundle each exported configuration into a standalone `<config_stem>.zip` archive. For ideal packing form boxes, all tier layers (`layer0_7rx10c/`, `layers1-3_8rx10c/`) are packaged into a single unified archive per configuration, with corresponding tier preview PNGs placed outside the archive.
 - `-Force` (Aliases: `-Overwrite`, `-f`): Overwrite existing files on disk instead of skipping them.
+- `-Retry` (Aliases: `-retry`, `-retry_failed`): Re-try only the exports that failed from the last batch. Can run standalone (reloading failed jobs from `.last_failed.json` or `manifest.csv`) or filtered against specified targets.
+- `-MaxRetries` (Aliases: `-max_retries`, `-retries`): Number of times to retry failed exports within a batch before giving up (default: `2`).
+- `-CheckManifold`: Perform pure C# 2-manifold topology verification on exported STL files, calculating face count, boundary edges (holes), non-manifold edges, and genus (default: enabled).
+- `-NoCheckManifold`: Disable manifold topology verification.
+- `-Repair` (Alias: `-repair_mesh`): Attempt automated mesh repair when non-manifold geometry is detected.
 - `-DeleteAfterZip` (Alias: `-delete_after_zip`): In zip mode, delete uncompressed output folder and STL files after verifying archive integrity. Leaves only `<config_stem>.zip` and `<config_stem>*.png` previews.
 - `-Jobs` (Alias: `-j`): Number of concurrent OpenSCAD processes (1 to 64, default: `4`).
 - `-Define` (Alias: `-D`): Hashtable of extra OpenSCAD variable overrides (`@{ layer_height = 0.20 }`).
@@ -509,6 +576,22 @@ The PowerShell script provides complete feature parity on Windows with asynchron
 - `-Strict`: Enable strict assertion checks (`strict_checks = true`).
 - `-HardWarnings`: Pass `--hardwarnings` to OpenSCAD so built-in warnings abort the render.
 - `-DryRun`: Print command lines without running renders.
+
+---
+
+### Automated Retries & Failure Recovery (`.last_failed.json`)
+
+Both the Python and PowerShell exporters feature an integrated resilience engine designed for long-running batch exports:
+- **In-Batch Automatic Retries (`--max-retries` / `-MaxRetries`)**: If an export fails due to a transient process error, OpenSCAD timeout, or missing font glyph lock, the exporter automatically retries the failed job up to 2 times (configurable via `--max-retries N` or `max_retries = N` in config) before moving on.
+- **Persistent Failure State (`.last_failed.json`)**: If any jobs still fail after all retry attempts, their complete invocation command lines, output paths, and packaging metadata are serialized into a `.last_failed.json` file in the output root (`stl/.last_failed.json`).
+- **Standalone Failure Re-Run (`--retry` / `-Retry`)**: To re-run only the failed exports without re-rendering the hundreds of successful STLs, simply execute:
+  ```bash
+  python3 export_ammoboxes.py --retry
+  # or in PowerShell:
+  .\export-ammoboxes.ps1 -Retry
+  ```
+- **Automatic State Cleanup**: Once all previously failed exports render successfully, the exporter automatically clears `.last_failed.json`.
+- **Target-Filtered Retries**: You can also supply target flags alongside `--retry` (e.g. `python3 export_ammoboxes.py --preset "9mm ideal hf30" --retry`); the exporter filters the planned job list down to only the jobs that failed in the last batch.
 
 ---
 
@@ -565,6 +648,9 @@ preview = true
 zip = true
 # delete_after_zip = true
 # overwrite = true
+# retry = true
+# max_retries = 2
+# check_manifold = true
 
 # Direct OpenSCAD parameter overrides
 layer_height = 0.20

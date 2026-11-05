@@ -2,68 +2,25 @@
 //  ammo_box.scad — parametric ammunition box with a sliding lid
 //
 // Supports large library of cartridge types, arbitrary sizes, 
-// square or hex (tight) packing, rimmed, rimless, belted, and 
+// square or hex (tight) packing, rimmed, rimless, and 
 // necked cartridges, shotshells, and stripper clips.
 //
 // Supports automatic text labeling for round count, text 
 // background color option for printing in clear box/lid materials.
 //
-// Includes fitment tests, multi-orientation packing, and 
+// Includes fitment tests, multi-orientation packing, and packing 
 // efficiency rankings for military and civilian ammo cans 
 // (including trapezoidal drafted cans).
 //
 // ============================================================
 
-// Architecture overview:
-// - Positive anti-lift geometry: rail tongues, conical end pins, rear wall interlocks
-// - Captive print-in-place sliding dovetail locks on lid sidewalls
-// - Parametric cartridge pocket clearance and guaranteed wall spacing
-// - Multi-orientation container packing preview and efficiency calculations
 
 /*
-
-        Issues to fix:
-        
+    current to-do/fix:
     
-*/
-
-/*
-PRINT PROFILE & SLICER RECOMMENDATIONS (To minimize stringing, blobs, & fit issues):
-
-1. RETRACTION & WIPING:
-   - Direct Drive: 0.6–0.8 mm retraction length, 35–45 mm/s retract speed.
-   - Bowden: 3.0–5.0 mm retraction length, 40–50 mm/s retract speed.
-   - "Wipe while retracting" (OrcaSlicer / Bambu Studio) or "Wipe on loops": ENABLE.
-     Set wipe distance to 1.5–2.0 mm. This cleans the nozzle tip inside the wall
-     before crossing open air, completely eliminating stringing between pocket bores.
-   - "Retract on layer change": ENABLE.
-   - "Avoid crossing perimeters / Combing": Set to "Within infill" so travel moves
-     never track loose strings across the open cartridge pockets or rail tongues.
-
-2. SEAM PLACEMENT:
-   - Crucial: Set Seam Position to "Rear" or manually paint the seam along the 
-     fixed rear wall (X = 0) or the back outer corner.
-   - NEVER allow seams on the sliding dovetail/tongue rail surfaces (Y = 0 or 
-     Y = box_depth) or on detent studs; seam zits on rails will bind the lid!
-
-3. TEMPERATURE & COOLING:
-   - Run a temperature tower: print at the lowest nozzle temperature that achieves
-     strong layer bonding (e.g., 200–205°C for PLA, 235–240°C for PETG). A 5°C
-     reduction dramatically reduces oozing and whisker strings.
-   - Part Cooling Fan: 100% on bridges, overhangs, and small rail detent studs.
-
-4. WALL ORDERING & DIMENSIONAL ACCURACY:
-   - Set Wall Ordering to "Inner / Outer / Inner" or "Inner walls first".
-     This ensures the inner bore diameter and rail tongue dimensions are printed
-     with exact dimensional fidelity without outer wall push-out.
-   - Slicer Horizontal Expansion (X-Y Hole Compensation): If your printer tends
-     to print holes slightly small, set XY hole compensation to +0.05 to +0.10 mm,
-     or use the built-in "cartridge_hole_clearance" parameter.
-
-5. RAILS & POSITIVE LID RETENTION:
-   - Print with layer height <= 0.2 mm (0.16–0.20 mm recommended) so the 45°
-     rail overhangs and horizontal anti-lift pins form crisp, clean overhangs.
-*/
+    1. make sure funnel mouth small enough to fit into opening of dessicant can. 
+ 
+*/ 
 
 include <cartridge_db.scad>
 include <ammocan_db.scad>
@@ -80,7 +37,7 @@ $fs = $preview ? 1.0 : 0.3;
 /* [Basic Setup] */
 
 // What to render, oriented for print or preview
-render_part = "assembly_preview"; // [assembly_preview, tri_can_preview, lid_pip, lid_with_backing, lid_no_backing, lid_labels, lid_backing, latches_multimaterial, latches_plated, box_with_backing, box_no_backing, box_labels, box_backing, stacking_lip, lapping_cartridge, nest_check, detent_check, cartridge_list]
+render_part = "assembly_preview"; // [assembly_preview, tri_can_preview, lid_pip, lid_with_backing, lid_no_backing, lid_labels, lid_backing, latches_multimaterial, latches_plated, box_with_backing, box_no_backing, box_labels, box_backing, stacking_lip, lapping_cartridge, dessicant_can, dessicant_funnel, loading_tray, nest_check, detent_check, cartridge_list]
 
 // Chambering; matches cartridge database entry
 selected_cartridge_name = "9x19mm"; // [".17 HM2", ".17 HMR", ".17 Remington", ".204 Ruger", ".218 Bee", ".22 Hornet", ".22 LR", ".22 Short", ".22 WMR", ".22 WRF", ".22-250 Remington", ".220 Swift", ".222 Remington", ".223 Remington", ".224 Valkyrie", ".243 Winchester", ".25 ACP", ".25-06 Remington", ".25-20 Winchester", ".270 Winchester", ".277 SIG Fury", ".30 Carbine", ".30 Luger", ".30 Super Carry", ".30-06 Springfield", ".30-30 Winchester", ".30-40 Krag", ".300 Blackout", ".300 PRC", ".300 Win Mag", ".303 British", ".308 Winchester", ".32 ACP", ".32 H&R Magnum", ".32 S&W Long", ".32 Winchester Special", ".32-20 Winchester", ".327 Federal Magnum", ".338 Lapua Magnum", ".338 Win Mag", ".348 Winchester", ".35 Remington", ".35 Whelen", ".350 Legend", ".357 Magnum", ".357 Maximum", ".357 SIG", ".375 H&H Magnum", ".38 S&W", ".38 Special", ".38 Super Auto", ".38-40 Winchester", ".38-55 Winchester", ".380 ACP", ".40 S&W", ".400 Legend", ".405 Winchester", ".41 Remington Magnum", ".416 Rigby", ".44 Magnum", ".44 Special", ".44-40 Winchester", ".444 Marlin", ".45 ACP", ".45 Auto Rim", ".45 Colt", ".45 GAP", ".45 Schofield", ".45 Win Mag", ".45-70 Government", ".450 Bushmaster", ".454 Casull", ".458 SOCOM", ".458 Win Mag", ".460 S&W Magnum", ".470 Nitro Express", ".475 Linebaugh", ".480 Ruger", ".50 AE", ".50 Beowulf", ".50-70 Government", ".50-140 Sharps", ".500 Linebaugh", ".500 S&W Magnum", ".577 Nitro Express", "4.6x30mm", "5.56x45mm", "5.7x28mm", "6mm ARC", "6mm Creedmoor", "6.5 Creedmoor", "6.5 Grendel", "6.5 PRC", "6.5x52 Carcano", "6.5x55 Swedish", "6.8 SPC", "7mm Rem Mag", "7mm-08 Remington", "7x57mm Mauser", "7.5x55mm Swiss", "7.62x25 Tokarev", "7.62x39mm", "7.62x54mmR", "7.65x53mm Argentine", "7.92x33mm Kurz", "8mm Lebel", "8x57mm IS", "9x18 Makarov", "9x19mm", "10mm Auto", "12.7x99mm", "10 Gauge 3.5in", "12 Gauge 2.75in", "12 Gauge 3in", "12 Gauge 3.5in", "16 Gauge 2.75in", "20 Gauge 2.75in", "20 Gauge 3in", "28 Gauge 2.75in", ".410 Bore 2.75in", ".410 Bore 3in"]
@@ -89,7 +46,7 @@ selected_cartridge_name = "9x19mm"; // [".17 HM2", ".17 HMR", ".17 Remington", "
 packing_pattern = "hex"; // [hex, square]
 
 // Pockets along Y axis (rows)
-box_rows = 7; // [1:1:40]
+box_rows = 9; // [1:1:40]
 
 // Pockets along X axis (columns)
 box_columns = 10; // [1:1:40]
@@ -112,7 +69,7 @@ container_check = true;
 // Pre-measured container model
 container_preset = "HF Plastic 30 Cal"; // [".30 Cal (M19A1)", ".50 Cal (M2A1)", ".50 Cal Tall (M2A2)", "Fat 50 (PA-108)", "40mm (M116A2)", "20mm (M548)", "81mm Mortar (PA-156)", "120mm Mortar (PA-154)", "Plastic 50 Cal", "Sportsman Dry Box", "HF Plastic 30 Cal", "HF Plastic 50 Cal", "Custom"]
 
-// Spatial container orientation
+// Spatial container orientation for single-can preview (fitment analysis automatically selects the most efficient of Upright, On Side, and On End)
 container_orientation = 0; // [0: Upright, 1: On Side, 2: On End]
 
 // Display packed ammo can mockup in assembly preview
@@ -148,8 +105,14 @@ grip_pattern_enable = true;
 // Enclosed internal contrast plaque in lid (requires multi-material; for transparent shells)
 text_backing_lid = true;
 
+// Inset lid contrast plaque beneath outer shell (uncheck to express on outer surface)
+inset_text_backing_lid = true;
+
 // Enclosed internal contrast plaque in box front wall (requires multi-material; for transparent shells)
 text_backing_box = false;
+
+// Inset box contrast plaque beneath outer shell (uncheck to express on outer surface)
+inset_text_backing_box = true;
 
 // Display round count line below cartridge name
 label_show_count = true;
@@ -162,6 +125,39 @@ stripper_clip_preset = "auto"; // [auto, "5.56mm NATO (10-rd)", "7.62x39mm (10-r
 
 // Which face glue-in stacking ring is bonded to
 stacking_lip_side = "top"; // [top, bottom]
+
+
+/* [Desiccant Canister & Funnel] */
+
+// Desiccant canister wall thickness (mm)
+dessicant_wall_thickness = 1.6; // [1.0:0.2:3.0]
+
+// Desiccant airflow slot width (mm; <2mm retains standard silica gel beads)
+dessicant_vent_slot_width = 1.2; // [0.8:0.1:2.0]
+
+// Maximum canister dimension before dividing into smaller canisters (mm)
+dessicant_max_size = 180; // [60:10:300]
+
+// Sliding dovetail lid fit clearance (mm)
+dessicant_lid_clearance = 0.20; // [0.10:0.02:0.40]
+
+// Manual override for desiccant container dimensions [W, D, H] (0 = auto-derive from can leftover space)
+dessicant_custom_dims = [0, 0, 0];
+
+
+/* [Loading Tray (Upright Ammo Cans)] */
+
+// Enable drop-in loading tray with handles for upright ammo cans
+loading_tray_enable = false;
+
+// Bottom tray base plate thickness (mm)
+tray_bottom_thickness = 1.6; // [1.0:0.2:4.0]
+
+// Upright handle strap thickness (mm)
+tray_handle_thickness = 1.6; // [1.0:0.2:4.0]
+
+// Clearance between handles and can wall / boxes (mm)
+tray_clearance = 1.0; // [0.5:0.1:3.0]
 
 
 /* [Labels & Typography] */
@@ -353,7 +349,7 @@ closure_detent_clearance = 0.18; // [0:0.01:0.5]
 locking_latch_width = 15.0; // [6:1:20]
 
 // Latch panel vertical travel distance (mm)
-locking_latch_travel = 3.0; // [2:0.5:6]
+locking_latch_travel = 4.0; // [2:0.5:6]
 
 // Latch dovetail angle from vertical (degrees)
 locking_latch_angle = 45; // [10:1:55]
@@ -365,7 +361,7 @@ locking_latch_thickness = 2.0; // [0:0.1:4.0]
 locking_latch_web_thickness = 0.8; // [0.4:0.05:2.0]
 
 // Sliding fit clearance on latch dovetail flanks along X axis (mm)
-locking_latch_clearance_x = 0.14; // [0.02:0.01:0.4]
+locking_latch_clearance_x = 0.18; // [0.02:0.01:0.4]
 
 // Sliding fit clearance across sidewall track thickness along Y axis (mm)
 locking_latch_clearance_y = 0.2; // [0.05:0.01:0.5]
@@ -497,7 +493,7 @@ container_max_columns = 30; // [2:1:40]
 container_max_rounds_per_box = 250; // [0:5:500]
 
 // Slack between ammo can walls and adjacent boxes (mm)
-container_gap = 1.0; // [0:0.5:10]
+container_gap = 0.5; // [0:0.1:10]
 
 // Fill leftover space with cross-turned boxes in search
 container_pack_remainder = true;
@@ -552,6 +548,18 @@ global_print_clearance = 0.0; // [0:0.01:0.5]
 
 // Rear wall closure detent setback distance (mm, retained for preset compatibility)
 closure_detent_setback = 1.4; // [0.4:0.1:4]
+
+// ── Consolidated CSG Micro-Offsets & Overlaps ──
+// Base parameters in GUI/presets should use clean nominal dimensions without artificial epsilons.
+// All CSG boolean overlaps and coplanar clearance offsets are consolidated here.
+_csg_eps             = 0.01;  // Single-sided CSG through-cut overlap to prevent coplanar/non-manifold faces (mm)
+_csg_eps2            = 0.02;  // Dual-sided CSG through-cut expansion (2 * _csg_eps, mm)
+_csg_preview_emboss  = 0.01;  // Micro-emboss offset to prevent coplanar z-fighting in previews (mm)
+
+// Consolidated base parameter fine-tuning offsets (applied downstream in Section 1)
+_wall_thickness_offset = 0.0; // Micro-offset applied to outer wall thicknesses (mm)
+_lid_clearance_offset  = 0.0; // Micro-offset applied to lid sliding clearance (mm)
+_latch_travel_offset   = 0.0; // Micro-offset applied to locking latch travel (mm)
 
 // Deboss art into bottom of base
 watermark_enable = true;
@@ -696,8 +704,8 @@ _clip_first_row_gap = _clip_active ? max(3.5, stripper_clip_row_clearance + 3.5)
 _clip_overhead = (stripper_clip_mode == "stored_clips") ? (_sc_spec[1] + 1.2) : 0;
 
 // ── Outer Footprint Dimensions ──
-_wall_side = box_outer_side_wall_thickness;
-_wall_end  = box_outer_end_wall_thickness;
+_wall_side = box_outer_side_wall_thickness + _wall_thickness_offset;
+_wall_end  = box_outer_end_wall_thickness  + _wall_thickness_offset;
 _wall      = _wall_side;
 
 _halo_x    = _governing_r + cavity_side_clearance + _wall_end;
@@ -722,7 +730,7 @@ _ceiling_z    = _snap(_rim_z + cartridge_headroom + box_cavity_overhead_clearanc
 
 _box_total_height = _ceiling_z + lid_panel_thickness;
 _exposed_height   = _cart_col - _pocket_depth;
-_lid_wall_height  = _ceiling_z - _seam_z - box_lid_clearance;
+_lid_wall_height  = _ceiling_z - _seam_z - (box_lid_clearance + _lid_clearance_offset);
 
 // ── Container Database Lookup & Usable Envelope ──
 _ctr_can = ammocan_get(container_preset, AMMOCAN_DB);
@@ -910,7 +918,7 @@ _skin_base = (lid_rail_style == "half") ? lid_rail_width : _skin_lid;
 // Rails stop a lid minimum skin thickness + anti-liftoff interlock length + engagement clearance from the box end
 _lid_skin_min = max(_wall_end, _skin_lid);
 _interlock_stop_margin = (rail_end_interlock_enable ? (rail_end_interlock_length + rail_end_interlock_clearance) : 0);
-_rail_end_margin = _lid_skin_min + _interlock_stop_margin;
+_rail_end_margin = _lid_skin_min + _interlock_stop_margin + _hole_r/2;
 _rail_wall_end_x = _box_width - (_square ? 0 : _row_stagger_x);
 _rail_x_limit = _rail_wall_end_x - _rail_end_margin;
 
@@ -946,6 +954,7 @@ _latch_t_req   = (locking_latch_thickness > 0) ? locking_latch_thickness : _latc
 _latch_t       = min(_latch_t_req, _wall_side - 0.2);
 _remaining_web = _wall_side - _latch_t;
 _latch_w       = locking_latch_width;
+_latch_travel  = locking_latch_travel + _latch_travel_offset;
 _latch_ang     = locking_latch_angle;
 _latch_h       = max(6.0, (_ceiling_z - _seam_z - box_lid_clearance) - 1.2);
 _latch_sh_w    = 1.0; // Captive shoulder tab width on each side
@@ -977,7 +986,7 @@ _lip_lead_out = stacking_lip_height * tan(stacking_lip_lead_in);
 _lip_inset    = max(min(_wall_end, _wall_side) / 2 - stacking_lip_width / 2, stacking_lip_outer_min);
 
 // ── Labels & Watermark Dimensions ──
-_label_t      = 0.4;
+_label_t      = label_depth;
 _wm_on        = (watermark_art != "none" && watermark_enable);
 _wm_svg       = (watermark_art == "svg") && (watermark_svg_file != "");
 _wm_gfx_h     = _wm_svg ? watermark_svg_size : watermark_qr_size;
@@ -1000,11 +1009,60 @@ _pl_b_x = max(2 * _box_width + plate_gap, _box_depth);
 _pl_b_y = _box_depth + plate_gap + _box_width;
 _pl_a = (plate_layout == "rows_y") ? true : (plate_layout == "rows_x") ? false : max(_pl_a_x, _pl_a_y) <= max(_pl_b_x, _pl_b_y);
 
-// Packing counts and placements
-_pk_layer_counts = _ctr_fits_z ? [for (k = [0 : _ctr_levels - 1]) _eval_layer_pack(_can_layer_x(k), _can_layer_y(k))[0]] : [0];
 function _sum_vec(v, i = 0) = i >= len(v) ? 0 : v[i] + _sum_vec(v, i + 1);
-_pk_boxes  = _ctr_fits_z ? _sum_vec(_pk_layer_counts) : 0;
-_pk_rounds = _pk_boxes * (box_rows * box_columns);
+
+// Evaluate fitment of CURRENT AS-BUILT BOX in container dimensions [Lx, Ly, Lz]
+function _fit_current_box_in_dims(Lx, Ly, Lz) =
+    let(ux = Lx - 2 * container_gap,
+        uy = Ly - 2 * container_gap,
+        uz = (Lz > 0) ? Lz - container_gap : 0,
+        lvls = (uz > 0) ? floor(uz / _box_total_height) : 0)
+    (lvls < 1 || ux <= 0 || uy <= 0) ? [0, 0, 0, 0, 0, 0]
+    : let(
+        // Rot = 0: box width along X, box depth along Y
+        nx0 = _pk_n(ux, _box_width, _box_width - _nest_depth + container_gap),
+        ny0 = _pk_n(uy, _box_depth, _box_depth + container_gap),
+        cnt0 = nx0 * ny0,
+        
+        // Rot = 90: box depth along X, box width along Y
+        nx90 = _pk_n(ux, _box_depth, _box_depth + container_gap),
+        ny90 = _pk_n(uy, _box_width, _box_width - _nest_depth + container_gap),
+        cnt90 = nx90 * ny90,
+        
+        best_rot = (cnt90 > cnt0) ? 90 : 0,
+        best_nx  = (best_rot == 0) ? nx0 : nx90,
+        best_ny  = (best_rot == 0) ? ny0 : ny90,
+        best_cnt = best_nx * best_ny,
+        tot_rds  = best_cnt * lvls * _num_rnds
+    )
+    [best_cnt * lvls, tot_rds, best_nx, best_ny, lvls, best_rot];
+
+// ── Multi-Orientation Evaluation for As-Built Box ──
+_d0_base = _ctr_use_base;
+_u_z_base = (_d0_base[2] > 0) ? _d0_base[2] - container_gap : 0;
+_u_lvls_base = (_u_z_base > 0) ? floor(_u_z_base / _box_total_height) : 0;
+_u_layer_cnts = (_u_lvls_base >= 1) ? [for (k = [0 : _u_lvls_base - 1]) _eval_layer_pack(_can_layer_x(k), _can_layer_y(k))[0]] : [0];
+_u_tot_bxs = (_u_lvls_base >= 1) ? _sum_vec(_u_layer_cnts) : 0;
+_u_l0_res = (_u_lvls_base >= 1) ? _eval_layer_pack(_can_layer_x(0), _can_layer_y(0)) : [0, 0, 0, 0, 0, 0, "none"];
+
+_as_built_f0 = [_u_tot_bxs, _u_tot_bxs * _num_rnds, _u_l0_res[2], _u_l0_res[3], _u_lvls_base, _u_l0_res[1], 0];
+
+_as_built_f1_raw = _fit_current_box_in_dims(_d0_base[0], _d0_base[2], _d0_base[1]);
+_as_built_f1 = [_as_built_f1_raw[0], _as_built_f1_raw[1], _as_built_f1_raw[2], _as_built_f1_raw[3], _as_built_f1_raw[4], _as_built_f1_raw[5], 1];
+
+_as_built_f2_raw = _fit_current_box_in_dims(_d0_base[1], _d0_base[2], _d0_base[0]);
+_as_built_f2 = [_as_built_f2_raw[0], _as_built_f2_raw[1], _as_built_f2_raw[2], _as_built_f2_raw[3], _as_built_f2_raw[4], _as_built_f2_raw[5], 2];
+
+_best_as_built_boxes = max(_as_built_f0[0], max(_as_built_f1[0], _as_built_f2[0]));
+_eff_orient = (_as_built_f0[0] == _best_as_built_boxes && _as_built_f0[0] > 0) ? 0
+            : ((_as_built_f1[0] == _best_as_built_boxes && _as_built_f1[0] > 0) ? 1
+            : (_as_built_f2[0] > 0 ? 2 : 0));
+_eff_fit = (_eff_orient == 0) ? _as_built_f0 : ((_eff_orient == 1) ? _as_built_f1 : _as_built_f2);
+
+// Packing counts and placements for as-built configuration
+_pk_layer_counts = _u_layer_cnts;
+_pk_boxes  = _eff_fit[0];
+_pk_rounds = _eff_fit[1];
 
 _pk_base_total_rds = _ctr_fits_z ? (_pk_layer0[0] * _ctr_levels * (box_rows * box_columns)) : 0;
 _pk_ideal_tier_counts = _ctr_fits_z ? [
@@ -1016,6 +1074,122 @@ _pk_ideal_tier_counts = _ctr_fits_z ? [
 _pk_ideal_total_rds = _sum_vec(_pk_ideal_tier_counts);
 _pk_ideal_gain = _pk_ideal_total_rds - _pk_base_total_rds;
 _pk_palette = ["#B4694A", "#D9C38B", "#6E8CA0"];
+
+// ── Loading Tray & Desiccant Space Calculations ──
+_eff_can_dims = (_eff_orient == 1) ? [_d0_base[0], _d0_base[2], _d0_base[1]]
+              : ((_eff_orient == 2) ? [_d0_base[1], _d0_base[2], _d0_base[0]]
+              : [_d0_base[0], _d0_base[1], _d0_base[2]]);
+_eff_can_x = _eff_can_dims[0];
+_eff_can_y = _eff_can_dims[1];
+_eff_can_z = _eff_can_dims[2];
+
+_eff_nx   = _eff_fit[2];
+_eff_ny   = _eff_fit[3];
+_eff_lvls = _eff_fit[4];
+_eff_rot  = _eff_fit[5];
+
+_eff_span_x = (_eff_rot == 0)
+    ? _box_width + max(0, _eff_nx - 1) * (_box_width - _nest_depth + container_gap)
+    : _box_depth + max(0, _eff_nx - 1) * (_box_depth + container_gap);
+_eff_span_y = (_eff_rot == 0)
+    ? _box_depth + max(0, _eff_ny - 1) * (_box_depth + container_gap)
+    : _box_width + max(0, _eff_ny - 1) * (_box_width - _nest_depth + container_gap);
+_eff_span_z = _eff_lvls * _box_total_height;
+
+// Loading tray fitment (upright orientation only)
+_u_span_x = (_as_built_f0[5] == 0)
+    ? _box_width + max(0, _as_built_f0[2] - 1) * (_box_width - _nest_depth + container_gap)
+    : _box_depth + max(0, _as_built_f0[2] - 1) * (_box_depth + container_gap);
+_u_span_z = _as_built_f0[4] * _box_total_height;
+
+tray_avail_end_x  = max(0, (_d0_base[0] - _u_span_x) / 2);
+tray_req_end_x    = tray_handle_thickness + tray_clearance;
+tray_avail_top_z  = max(0, _d0_base[2] - _u_span_z);
+tray_req_bottom_z = tray_bottom_thickness + tray_clearance;
+_tray_compatible  = (_eff_orient == 0) && (tray_avail_end_x >= tray_req_end_x) && (tray_avail_top_z >= tray_req_bottom_z);
+_tray_active      = loading_tray_enable && (_eff_orient == 0);
+
+_eff_span_z_with_tray   = _eff_span_z + (_tray_active ? tray_bottom_thickness : 0);
+_eff_tray_handle_take_x = _tray_active ? 2 * (tray_handle_thickness + tray_clearance) : 0;
+
+// Desiccant remaining space & winning placement evaluation
+_des_c_extra = 1.0;
+_des_w       = dessicant_wall_thickness;
+_des_seg_lim = dessicant_max_size;
+
+// Candidate 1: Side X (along can length end)
+_des_raw_x1 = max(0, _eff_can_x - _eff_span_x - _eff_tray_handle_take_x);
+_des_raw_y1 = _eff_can_y;
+_des_raw_z1 = _eff_can_z;
+_des_cx1    = max(0, _des_raw_x1 - 2 * _des_c_extra);
+_des_cy1    = max(0, _des_raw_y1 - 2 * _des_c_extra);
+_des_cz1    = max(0, _des_raw_z1 - 2 * _des_c_extra);
+_des_segy1  = max(1, ceil(_des_cy1 / _des_seg_lim));
+_des_segz1  = max(1, ceil(_des_cz1 / _des_seg_lim));
+_des_suby1  = (_des_cy1 - (_des_segy1 - 1) * 2 * _des_c_extra) / _des_segy1;
+_des_subz1  = (_des_cz1 - (_des_segz1 - 1) * 2 * _des_c_extra) / _des_segz1;
+_des_ix1    = max(0, _des_cx1 - 2 * _des_w);
+_des_iy1    = max(0, _des_suby1 - 2 * _des_w);
+_des_iz1    = max(0, _des_subz1 - 2 * _des_w);
+_des_vol1   = (_des_ix1 >= 6 && _des_iy1 >= 6 && _des_iz1 >= 6) ? (_des_segy1 * _des_segz1 * _des_ix1 * _des_iy1 * _des_iz1) : 0;
+_des_unit_dims1 = [_des_cx1, _des_suby1, _des_subz1];
+_des_unit_cnt1  = _des_segy1 * _des_segz1;
+
+// Candidate 2: Side Y (along can width side)
+_des_raw_x2 = max(0, _eff_can_x - _eff_tray_handle_take_x);
+_des_raw_y2 = max(0, _eff_can_y - _eff_span_y);
+_des_raw_z2 = _eff_can_z;
+_des_cx2    = max(0, _des_raw_x2 - 2 * _des_c_extra);
+_des_cy2    = max(0, _des_raw_y2 - 2 * _des_c_extra);
+_des_cz2    = max(0, _des_raw_z2 - 2 * _des_c_extra);
+_des_segx2  = max(1, ceil(_des_cx2 / _des_seg_lim));
+_des_segz2  = max(1, ceil(_des_cz2 / _des_seg_lim));
+_des_subx2  = (_des_cx2 - (_des_segx2 - 1) * 2 * _des_c_extra) / _des_segx2;
+_des_subz2  = (_des_cz2 - (_des_segz2 - 1) * 2 * _des_c_extra) / _des_segz2;
+_des_ix2    = max(0, _des_subx2 - 2 * _des_w);
+_des_iy2    = max(0, _des_cy2 - 2 * _des_w);
+_des_iz2    = max(0, _des_subz2 - 2 * _des_w);
+_des_vol2   = (_des_ix2 >= 6 && _des_iy2 >= 6 && _des_iz2 >= 6) ? (_des_segx2 * _des_segz2 * _des_ix2 * _des_iy2 * _des_iz2) : 0;
+_des_unit_dims2 = [_des_subx2, _des_cy2, _des_subz2];
+_des_unit_cnt2  = _des_segx2 * _des_segz2;
+
+// Candidate 3: Top (resting on top of ammo boxes, within stacking lip)
+_des_raw_z3 = max(0, _eff_can_z - _eff_span_z_with_tray);
+_des_cz3    = max(0, _des_raw_z3 - 2 * _des_c_extra);
+_stag_top   = _square ? 0 : _stag_of(_use_rows);
+_box_lip_w  = max(20.0, _box_width - 2 * _stag_top - 2 * (_lip_inset + stacking_lip_width));
+_box_lip_d  = max(20.0, _box_depth - 2 * (_lip_inset + stacking_lip_width));
+_des_lip_x  = (_eff_rot == 0) ? _box_lip_w : _box_lip_d;
+_des_lip_y  = (_eff_rot == 0) ? _box_lip_d : _box_lip_w;
+_des_cx3    = max(0, _des_lip_x - 2 * _des_c_extra);
+_des_cy3    = max(0, _des_lip_y - 2 * _des_c_extra);
+_des_segx3  = max(1, ceil(_des_cx3 / _des_seg_lim));
+_des_segy3  = max(1, ceil(_des_cy3 / _des_seg_lim));
+_des_subx3  = (_des_cx3 - (_des_segx3 - 1) * 2 * _des_c_extra) / _des_segx3;
+_des_suby3  = (_des_cy3 - (_des_segy3 - 1) * 2 * _des_c_extra) / _des_segy3;
+_des_ix3    = max(0, _des_subx3 - 2 * _des_w);
+_des_iy3    = max(0, _des_suby3 - 2 * _des_w);
+_des_iz3    = max(0, _des_cz3 - 2 * _des_w);
+_des_top_units_per_box = _des_segx3 * _des_segy3;
+_des_unit_cnt3  = max(1, _eff_nx * _eff_ny * _des_top_units_per_box);
+_des_vol3   = (_des_ix3 >= 6 && _des_iy3 >= 6 && _des_iz3 >= 6 && _eff_nx * _eff_ny > 0) ? (_des_unit_cnt3 * _des_ix3 * _des_iy3 * _des_iz3) : 0;
+_des_unit_dims3 = [_des_subx3, _des_suby3, _des_cz3];
+
+// Winning desiccant candidate
+_max_des_vol = max(_des_vol1, max(_des_vol2, _des_vol3));
+_des_winner  = (_max_des_vol <= 0) ? "none"
+             : ((_max_des_vol == _des_vol3) ? "top"
+             : ((_max_des_vol == _des_vol1) ? "side_x" : "side_y"));
+
+_des_dims = (dessicant_custom_dims[0] > 0 && dessicant_custom_dims[1] > 0 && dessicant_custom_dims[2] > 0)
+    ? dessicant_custom_dims
+    : ((_des_winner == "top") ? _des_unit_dims3
+    : ((_des_winner == "side_x") ? _des_unit_dims1
+    : ((_des_winner == "side_y") ? _des_unit_dims2 : [35, 45, 60])));
+
+_des_count = (_des_winner == "top") ? _des_unit_cnt3
+           : ((_des_winner == "side_x") ? _des_unit_cnt1
+           : ((_des_winner == "side_y") ? _des_unit_cnt2 : 1));
 
 // ── Multi-Orientation Container Fitment Calculations ──
 function _dyn_row_pitch(pat) =
@@ -1111,6 +1285,11 @@ _warn(lid_rail_flare > 0, "lid_rail_flare = 0: the lid will lift straight off.")
 _warn(min(_skin_lid, _skin_base) >= lid_rail_skin, str("Joint leaves only ", min(_skin_lid, _skin_base), " mm (want ", lid_rail_skin, "). lid skin=", _skin_lid, " base tongue=", _skin_base, "."));
 _warn(lid_rail_style != "half" || atan(lid_rail_flare / lid_rail_height) <= 45, str("Tongue overhang ", atan(lid_rail_flare / lid_rail_height), " deg from vertical."));
 
+// ── Lid pre-tension / inward cant advisory for long or tall boxes ──
+if ((_box_width >= 180 || _lid_wall_height >= 20 || _is_shotshell) && lid_flex_pretension < 0.15) {
+    echo(str("ADVISORY: Long box span (", round(_box_width * 10) / 10, " mm) or tall lid walls (", round(_lid_wall_height * 10) / 10, " mm) are prone to cooling shrinkage/splay. Consider increasing lid_flex_pretension to 0.15 - 0.25 mm for a snug lid fit."));
+}
+
 // ── Printability & Feature Size Checks (0.38mm minimum, 0.76mm strength recommendation) ──
 _pocket_web_min = box_inner_wall_thickness;
 _warn(_pocket_web_min >= 0.76, str("Inter-pocket web thickness (", round(_pocket_web_min * 100) / 100, " mm) is below 0.76 mm strength recommendation."));
@@ -1163,12 +1342,44 @@ echo(str("  Plated combined (", _pl_a ? "rows_y" : "rows_x", "): ", _pl_a ? _pl_
 echo("════════════════════════════════════════");
 
 if (container_check) {
-    echo(str("──────── Container: ", container_preset, " (", can_orientation_name(container_orientation), ") ────────"));
-    echo(str("  Interior envelope: ", _ctr_ix, " x ", _ctr_iy, " x ", _ctr_iz, " mm  (usable: ", _ctr_x, " x ", _ctr_y, " x ", _ctr_z, " mm)"));
+    echo(str("──────── Container: ", container_preset, " (As-Built Best: ", can_orientation_name(_eff_orient), ") ────────"));
+    echo(str("  Interior envelope: ", _eff_can_x, " x ", _eff_can_y, " x ", _eff_can_z, " mm  (usable: ", _eff_can_x - 2 * container_gap, " x ", _eff_can_y - 2 * container_gap, " x ", _eff_can_z - container_gap, " mm)"));
     if (can_is_trapezoidal(_ctr_can)) {
         echo(str("  Trapezoidal drafted can: top expands to ", _ctr_can_tx, " x ", _ctr_can_ty, " mm"));
+        echo(str("  Trapezoidal draft angles: length end = ", can_draft_angle_x(_ctr_can), "°, width side = ", can_draft_angle_y(_ctr_can), "°"));
     }
-    echo(str("  AS BUILT CONFIGURATION: ", _pk_boxes, " boxes (", box_rows, "rx", box_columns, "c pockets each = ", box_rows * box_columns, " rds/box), ", _pk_rounds, " rounds total across ", _ctr_levels, " level(s)."));
+    echo(str("  AS BUILT CONFIGURATION (Most Efficient: ", can_orientation_name(_eff_orient), "): ", _eff_fit[0], " boxes (", box_rows, "rx", box_columns, "c pockets each = ", _num_rnds, " rds/box), ", _eff_fit[1], " rounds total across ", _eff_fit[4], " level(s) (", _eff_fit[2], "x", _eff_fit[3], " boxes/level, rot ", _eff_fit[5], "°)."));
+
+    if (_as_built_f0[0] == _best_as_built_boxes && _eff_orient != 0 && _as_built_f0[0] > 0)
+        echo(str("  Alternative orientation (Upright): ", _as_built_f0[0], " boxes, ", _as_built_f0[1], " rounds total across ", _as_built_f0[4], " level(s) (", _as_built_f0[2], "x", _as_built_f0[3], " boxes/level, rot ", _as_built_f0[5], "°)."));
+
+    if (_as_built_f1[0] == _best_as_built_boxes && _eff_orient != 1 && _as_built_f1[0] > 0)
+        echo(str("  Alternative orientation (On Side): ", _as_built_f1[0], " boxes, ", _as_built_f1[1], " rounds total across ", _as_built_f1[4], " level(s) (", _as_built_f1[2], "x", _as_built_f1[3], " boxes/level, rot ", _as_built_f1[5], "°)."));
+
+    if (_as_built_f2[0] == _best_as_built_boxes && _eff_orient != 2 && _as_built_f2[0] > 0)
+        echo(str("  Alternative orientation (On End): ", _as_built_f2[0], " boxes, ", _as_built_f2[0] * _num_rnds, " rounds total across ", _as_built_f2[4], " level(s) (", _as_built_f2[2], "x", _as_built_f2[3], " boxes/level, rot ", _as_built_f2[5], "°)."));
+
+    if (_eff_orient == 0) {
+        if (_tray_compatible) {
+            echo(str("  Loading Tray Fit: COMPATIBLE in upright can (End gap: ", round(tray_avail_end_x * 10) / 10, " mm >= ", tray_req_end_x, " mm; Top gap: ", round(tray_avail_top_z * 10) / 10, " mm >= ", tray_req_bottom_z, " mm).", _tray_active ? " [ACTIVE]" : " [Set loading_tray_enable=true to generate]"));
+        } else {
+            echo(str("  Loading Tray Fit: INSUFFICIENT SPACE in upright can.",
+                     tray_avail_end_x < tray_req_end_x ? str(" End gap (", round(tray_avail_end_x * 10) / 10, " mm) < ", tray_req_end_x, " mm required for handles.") : "",
+                     tray_avail_top_z < tray_req_bottom_z ? str(" Top gap (", round(tray_avail_top_z * 10) / 10, " mm) < ", tray_req_bottom_z, " mm required for base.") : ""));
+        }
+    }
+
+    echo("────── DESICCANT CONTAINER PLACEMENT ANALYSIS ──────");
+    echo(str("  Candidate Side X (End space):  raw ", round(_des_raw_x1 * 10) / 10, "x", round(_des_raw_y1 * 10) / 10, "x", round(_des_raw_z1 * 10) / 10, " mm -> internal vol: ", round(_des_vol1 / 100) / 10, " cm³ (", _des_unit_cnt1, " unit(s) of ", round(_des_unit_dims1[0] * 10) / 10, "x", round(_des_unit_dims1[1] * 10) / 10, "x", round(_des_unit_dims1[2] * 10) / 10, " mm)"));
+    echo(str("  Candidate Side Y (Side space): raw ", round(_des_raw_x2 * 10) / 10, "x", round(_des_raw_y2 * 10) / 10, "x", round(_des_raw_z2 * 10) / 10, " mm -> internal vol: ", round(_des_vol2 / 100) / 10, " cm³ (", _des_unit_cnt2, " unit(s) of ", round(_des_unit_dims2[0] * 10) / 10, "x", round(_des_unit_dims2[1] * 10) / 10, "x", round(_des_unit_dims2[2] * 10) / 10, " mm)"));
+    echo(str("  Candidate Top (Above boxes):   raw ", round(_des_lip_x * 10) / 10, "x", round(_des_lip_y * 10) / 10, "x", round(_des_raw_z3 * 10) / 10, " mm -> internal vol: ", round(_des_vol3 / 100) / 10, " cm³ (", _des_unit_cnt3, " unit(s) of ", round(_des_unit_dims3[0] * 10) / 10, "x", round(_des_unit_dims3[1] * 10) / 10, "x", round(_des_unit_dims3[2] * 10) / 10, " mm)"));
+    if (_des_winner != "none") {
+        echo(str("  WINNING DESICCANT FIT: ", (_des_winner == "top" ? "TOP (on upper ammo box lids)" : (_des_winner == "side_x" ? "SIDE X (can end wall)" : "SIDE Y (can side wall)")), " -> Total internal volume: ", round(_max_des_vol / 100) / 10, " cm³ across ", _des_count, " canister(s)."));
+        echo(str("  CANISTER DIMENSIONS: ", round(_des_dims[0] * 10) / 10, " x ", round(_des_dims[1] * 10) / 10, " x ", round(_des_dims[2] * 10) / 10, " mm (WxDxH). Render part: 'dessicant_holder' or 'dessicant_funnel'."));
+    } else {
+        echo("  DESICCANT FIT: Ammo boxes occupy entire usable interior envelope with insufficient clearance for desiccant holder (<6mm interior).");
+    }
+    echo("───────────────────────────────────────────────────");
     
     if (container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can)) {
         echo("────── IDEAL TRAPEZOIDAL FILL TIER BREAKDOWN ──────");
@@ -1213,8 +1424,16 @@ function _label_lines(v) = is_string(v) ? [v] : v;
 function _sum(v, i = 0, e = undef) = let (n = is_undef(e) ? len(v) : e) i >= n ? 0 : v[i] + _sum(v, i + 1, n);
 function _cart_label_lines() = concat(_label_lines(cart_name(_CART)), label_show_count ? [str(_num_rnds, label_count_suffix)] : []);
 function _face_size(face) = (face == "lid_top") ? label_size_lid : label_size_side;
-function _face_avail(face) = (face == "lid_top") ? lid_panel_thickness : _wall_end;
-function _tb_t(face) = min(text_backing_thickness, _face_avail(face) - text_backing_inset - 0.4);
+_line_width = 0.42;
+function _is_box_face(face) = (face == "box_front" || face == "box_back");
+_inset_tb_lid = !is_undef(inset_text_backing_lid) ? inset_text_backing_lid : (!is_undef(text_backing_inset_lid) ? text_backing_inset_lid : (!is_undef(text_backing_lid_inset) ? text_backing_lid_inset : true));
+_inset_tb_box = !is_undef(inset_text_backing_box) ? inset_text_backing_box : (!is_undef(text_backing_inset_box) ? text_backing_inset_box : (!is_undef(text_backing_box_inset) ? text_backing_box_inset : true));
+function _tb_is_inset(face) = _is_box_face(face) ? _inset_tb_box : _inset_tb_lid;
+function _tb_inset(face) = !_tb_is_inset(face) ? 0 : (_is_box_face(face) ? max(text_backing_inset, _line_width) : text_backing_inset);
+function _face_avail(face) = (face == "lid_top") ? lid_panel_thickness : _wall_side;
+function _tb_req_t(face) = _is_box_face(face) ? max(text_backing_thickness, 2 * _line_width) : text_backing_thickness;
+function _tb_t(face) = min(_tb_req_t(face), _face_avail(face) - _tb_inset(face) - _line_width);
+function _label_t(face) = max(label_depth, _tb_inset(face) + _tb_t(face));
 
 
 // ============================================================
@@ -1492,6 +1711,27 @@ module profile_cavity_2d() {
                 }
             }
         }
+        // Squared and rounded inner corner at +Y / -X when last row is offset (even row count)
+        // Matches profile_outer_gen squaring so side wall maintains uniform _wall_side thickness
+        // and remains flat on the inside so lid can slide freely over rails and cartridges
+        s_last = ((_use_rows - 1) % 2 == 1) ? s : 0;
+        if (s_last > 0) {
+            D = _bd_of(_use_rows);
+            cr = min(box_corner_radius, _wall_end);
+            cr_in = max(0, cr - min(_wall_end, _wall_side));
+            X_p = _halo_x + s_last;
+            Y_p = _halo_y + (_use_rows - 1) * _row_pitch_y;
+            X_in = s_last + _wall_end;
+            Y_in = D - _wall_side;
+            if (cr_in > 0.1) {
+                hull() {
+                    translate([X_in + cr_in, Y_in - cr_in]) circle(r = cr_in);
+                    polygon([[X_in, Y_p], [X_p, Y_p], [X_p, Y_in], [X_in + cr_in, Y_in]]);
+                }
+            } else {
+                polygon([[X_in, Y_p], [X_p, Y_p], [X_p, Y_in], [X_in, Y_in]]);
+            }
+        }
     }
 }
 
@@ -1643,24 +1883,24 @@ module locking_latch_track(grow = 0) {
         c_poly = _dovetail_poly(_latch_w, _latch_t, _latch_ang, c_x, c_y);
         c_sh_poly = _dovetail_poly(_latch_w + 2 * _latch_sh_w, _latch_t, _latch_ang, c_x, c_y);
         
-        z_start = _seam_z + box_lid_clearance - locking_latch_travel - c_v - 0.2;
-        z_len = _latch_h + locking_latch_travel + 2 * c_v + 0.4;
+        z_start = _seam_z + box_lid_clearance - _latch_travel - c_v - 0.2;
+        z_len = _latch_h + _latch_travel + 2 * c_v + 0.4;
         
         // Stop ledge height: positioned c_v below shoulder in locked position for PIP separability
-        z_locked_sh_bottom = (_seam_z + box_lid_clearance - locking_latch_travel + c_v) + (_latch_h - 2 * c_v - _latch_sh_h);
+        z_locked_sh_bottom = (_seam_z + box_lid_clearance - _latch_travel + c_v) + (_latch_h - 2 * c_v - _latch_sh_h);
         z_stop = z_locked_sh_bottom - c_v;
         z_sh_len = (_seam_z + box_lid_clearance + _latch_h + c_v + 0.2) - z_stop;
         
         // Detents dimples in lid track:
         // Upper dimple at UP/open position, lower dimple at DOWN/locked position
         dz_open = _seam_z + box_lid_clearance + _latch_h * 0.5;
-        dz_lock = dz_open - locking_latch_travel;
+        dz_lock = dz_open - _latch_travel;
 
         // Assembly insertion notch for plated latch installation
         // Cuts open outer retaining dovetail lips so wide shoulder can be pressed into the track
         notch_w = _latch_w + 2 * _latch_sh_w + 2 * (_latch_t + c_y) * tan(_latch_ang) + 0.2;
         notch_h = _latch_sh_h + 2 * c_v + 0.3;
-        z_notch = z_stop + locking_latch_travel * 0.65;
+        z_notch = z_stop + _latch_travel * 0.65;
         
         for (side = [0, 1]) {
             y_tr = (side == 0) ? 0 : _box_depth;
@@ -1706,8 +1946,8 @@ module locking_latch_recess(grow = 0) {
         c_x = _latch_c_x + grow + 0.05;
         c_y = _latch_c_y + grow + 0.05;
         c_poly = _dovetail_poly(_latch_w, _latch_t, _latch_ang, c_x, c_y);
-        z_start = _seam_z - locking_latch_travel - _latch_c_v - 0.2;
-        z_len = (lid_rail_height + locking_latch_travel + _latch_c_v + 0.5);
+        z_start = _seam_z - _latch_travel - _latch_c_v - 0.2;
+        z_len = (lid_rail_height + _latch_travel + _latch_c_v + 0.5);
         for (side = [0, 1]) {
             y_tr = (side == 0) ? 0 : _box_depth;
             m_vec = (side == 0) ? [1, 1, 1] : [1, -1, 1];
@@ -1812,7 +2052,7 @@ module locking_latch(pos = "preview") {
     // When lid is open in preview, render in UP / unlocked position!
     // When pos=="pip" or "locked", render in DOWN / locked position with vertical clearance
     z_off = (pos == "pip" || pos == "locked")
-        ? (_seam_z + box_lid_clearance - locking_latch_travel + c_v)
+        ? (_seam_z + box_lid_clearance - _latch_travel + c_v)
         : (_seam_z + box_lid_clearance + c_v); // UP / unlocked (default for open preview)
     
     color("Crimson") {
@@ -1944,7 +2184,7 @@ module rail_shoring() {
             _shore_bar(0, false, _seam_x, _rail_x_limit);
             _shore_bar(_box_depth, true, _seam_x, _rail_x_limit);
         }
-        translate([0, 0, _seam_z - 1]) linear_extrude(_shore_r + rail_shore_land + 2) profile_cavity_2d();
+        translate([0, 0, _seam_z - 1]) linear_extrude(_shore_r + rail_shore_land + 2) profile_outer_2d();
     }
 }
 
@@ -2040,8 +2280,13 @@ module _face_xform(face) {
 module label_solid(lines_in, face, proud = true) {
     lines = _label_lines(lines_in);
     eff_sz = _auto_label_size(lines, _face_size(face), face);
-    hz = _label_t + (proud ? 0.01 : 0);
-    _face_xform(face) translate([0, 0, -_label_t]) linear_extrude(hz) _label_stack(lines, eff_sz, label_show_count ? label_count_scale : 1);
+    lt = _label_t(face);
+    is_inset = _tb_is_inset(face);
+    has_backing = (face == "lid_top") ? text_backing_lid : text_backing_box;
+    // When backing is on surface (not inset) and proud preview, stand lettering 0.01 above plaque (0.02 above substrate)
+    e_extra = (!is_inset && has_backing && proud) ? 0.02 : (proud ? 0.01 : 0);
+    hz = lt + e_extra;
+    _face_xform(face) translate([0, 0, -lt]) linear_extrude(hz) _label_stack(lines, eff_sz, label_show_count ? label_count_scale : 1);
 }
 
 module side_labels(proud = true) {
@@ -2077,25 +2322,36 @@ module text_backing_pocket(face) {
     lines = _cart_label_lines();
     sz = _auto_label_size(lines, _face_size(face), face);
     t = _tb_t(face);
-    if (t > 0.1) _face_xform(face)
-        translate([0, 0, -(text_backing_inset + t)]) linear_extrude(t) _text_backing_2d(lines, sz);
+    inset = _tb_inset(face);
+    is_inset = _tb_is_inset(face);
+    if (t > 0.1) _face_xform(face) {
+        if (is_inset) {
+            translate([0, 0, -(inset + t)]) linear_extrude(t) _text_backing_2d(lines, sz);
+        } else {
+            // Cut through exterior surface to express backing on surface
+            translate([0, 0, -t]) linear_extrude(t + 0.02) _text_backing_2d(lines, sz);
+        }
+    }
 }
 
 module box_backing_pockets() { if (text_backing_box) { text_backing_pocket("box_front"); text_backing_pocket("box_back"); } }
 module lid_backing_pockets() { if (text_backing_lid) text_backing_pocket("lid_top"); }
 
-module text_backing_solid(face) {
+module text_backing_solid(face, proud = false) {
     lines = _cart_label_lines();
     sz = _auto_label_size(lines, _face_size(face), face);
     t = _tb_t(face);
+    inset = _tb_inset(face);
+    is_inset = _tb_is_inset(face);
+    e = (!is_inset && proud) ? 0.01 : 0;
     if (t > 0.1) render(convexity = 4) _face_xform(face) difference() {
-        translate([0, 0, -(text_backing_inset + t)]) linear_extrude(t) _text_backing_2d(lines, sz);
-        if (text_backing_punch) translate([0, 0, -(text_backing_inset + t) - 0.01]) linear_extrude(text_backing_inset + t + 0.02) _label_stack(lines, sz, label_show_count ? label_count_scale : 1);
+        translate([0, 0, -(inset + t)]) linear_extrude(t + e) _text_backing_2d(lines, sz);
+        if (text_backing_punch) translate([0, 0, -(inset + t) - 0.01]) linear_extrude(inset + t + e + 0.02) _label_stack(lines, sz, label_show_count ? label_count_scale : 1);
     }
 }
 
-module box_backings() { if (text_backing_box) { text_backing_solid("box_front"); text_backing_solid("box_back"); } }
-module lid_backings() { if (text_backing_lid) text_backing_solid("lid_top"); }
+module box_backings(proud = false) { if (text_backing_box) { text_backing_solid("box_front", proud); text_backing_solid("box_back", proud); } }
+module lid_backings(proud = false) { if (text_backing_lid) text_backing_solid("lid_top", proud); }
 
 // Built-in Digital Front Vector Logo
 module digital_front_logo_2d(sz = 30) {
@@ -2187,19 +2443,6 @@ module lid_body(cut_backing = undef) {
     do_cut = is_undef(cut_backing) ? text_backing_lid : cut_backing;
     difference() {
         intersection() { box_shell_monolithic(); split_lid_keep(); }
-        // Ensure sliding hood interior is completely hollow from seam backwards
-        // Corner rounding matching square packing to ensure consistent inner wall transition
-        cr_in = min(box_corner_radius, _wall_end);
-        w_cut = _wall_end + 2;
-        d_cut = _box_depth - 2 * _wall_side + 0.02;
-        h_cut = _ceiling_z - _seam_z + 0.1;
-        translate([_seam_x - 1, _wall_side - 0.01, _seam_z])
-            linear_extrude(h_cut)
-                if (cr_in > 0.1) {
-                    translate([cr_in, cr_in]) offset(r = cr_in) square([w_cut - 2 * cr_in, d_cut - 2 * cr_in]);
-                } else {
-                    square([w_cut, d_cut]);
-                }
         lid_rails(lid_rail_clearance, true);
         lid_detents(lid_detent_clearance);
         rail_end_interlocks(rail_end_interlock_clearance);
@@ -2427,36 +2670,13 @@ module _pack_place(x, y, z, rot, d) {
     translate([x + (rot == 0 ? 0 : d), y, z]) rotate([0, 0, rot]) children();
 }
 
-// Evaluate fitment of CURRENT AS-BUILT BOX in container dimensions [Lx, Ly, Lz]
-function _fit_current_box_in_dims(Lx, Ly, Lz) =
-    let(ux = Lx - 2 * container_gap,
-        uy = Ly - 2 * container_gap,
-        uz = (Lz > 0) ? Lz - container_gap : 0,
-        lvls = (uz > 0) ? floor(uz / _box_total_height) : 0)
-    (lvls < 1 || ux <= 0 || uy <= 0) ? [0, 0, 0, 0, 0, 0]
-    : let(
-        // Rot = 0: box width along X, box depth along Y
-        nx0 = _pk_n(ux, _box_width, _box_width - _nest_depth + container_gap),
-        ny0 = _pk_n(uy, _box_depth, _box_depth + container_gap),
-        cnt0 = nx0 * ny0,
-        
-        // Rot = 90: box depth along X, box width along Y
-        nx90 = _pk_n(ux, _box_depth, _box_depth + container_gap),
-        ny90 = _pk_n(uy, _box_width, _box_width - _nest_depth + container_gap),
-        cnt90 = nx90 * ny90,
-        
-        best_rot = (cnt90 > cnt0) ? 90 : 0,
-        best_nx  = (best_rot == 0) ? nx0 : nx90,
-        best_ny  = (best_rot == 0) ? ny0 : ny90,
-        best_cnt = best_nx * best_ny,
-        tot_rds  = best_cnt * lvls * _num_rnds
-    )
-    [best_cnt * lvls, tot_rds, best_nx, best_ny, lvls, best_rot];
-
 // Render packed grid of CURRENT AS-BUILT BOXES into container dimensions [Lx, Ly, Lz]
-module _pack_current_boxes_mockup(Lx, Ly, Lz) {
+module _pack_current_boxes_mockup(Lx, Ly, Lz, show_desiccant = true) {
     is_ideal = container_ideal_fill_enable && container_orientation == 0 && can_is_trapezoidal(_ctr_can) && (Lx == _ctr_ix || Lx == _ctr_use_base[0]) && (Ly == _ctr_iy || Ly == _ctr_use_base[1]);
     nd = _square ? 0 : _nest_depth;
+    is_upright = (Lx == _ctr_ix || Lx == _ctr_use_base[0]) && (Ly == _ctr_iy || Ly == _ctr_use_base[1]);
+    show_tray = is_upright && _tray_active && _tray_compatible;
+    z_base = show_tray ? tray_bottom_thickness : 0;
 
     if (is_ideal) {
         nx = max(1, _pk_main[0]);
@@ -2466,6 +2686,25 @@ module _pack_current_boxes_mockup(Lx, Ly, Lz) {
         tot_boxes = _pk_main[0] * _pk_main[1] * lvls;
         
         if (tot_boxes > 0 && lvls > 0) {
+            rc0 = _ideal_tier_rc(0);
+            bw0 = _bw_of(rc0[1], rc0[0]);
+            bd0 = _bd_of(rc0[0]);
+            px0 = (rot == 0) ? bw0 - nd + container_gap : bd0 + container_gap;
+            py0 = (rot == 0) ? bd0 + container_gap : bw0 - nd + container_gap;
+            fx0 = (rot == 0) ? bw0 : bd0;
+            fy0 = (rot == 0) ? bd0 : bw0;
+            span_x0 = fx0 + (nx - 1) * px0;
+            span_y0 = fy0 + (ny - 1) * py0;
+            off_x0 = container_gap + (container_center_pack ? (Lx - 2 * container_gap - span_x0) / 2 : 0);
+            off_y0 = container_gap + (container_center_pack ? (Ly - 2 * container_gap - span_y0) / 2 : 0);
+
+            // Optional loading tray in upright orientation
+            if (show_tray) {
+                translate([off_x0, off_y0, 0]) color("DarkOrange", 0.95) loading_tray_base();
+                translate([off_x0, off_y0, 0]) rotate([90, 0, 90]) color("DarkOrange", 0.95) _single_loading_handle();
+                translate([off_x0 + span_x0 + tray_handle_thickness, off_y0, 0]) rotate([90, 0, 90]) mirror([0, 0, 1]) color("DarkOrange", 0.95) _single_loading_handle();
+            }
+
             for (k = [0 : lvls - 1]) {
                 rc = _ideal_tier_rc(k);
                 rows_k = rc[0];
@@ -2483,10 +2722,30 @@ module _pack_current_boxes_mockup(Lx, Ly, Lz) {
                 off_x_k = container_gap + (container_center_pack ? (Lx_k - 2 * container_gap - span_x_k) / 2 : 0);
                 off_y_k = container_gap + (container_center_pack ? (Ly_k - 2 * container_gap - span_y_k) / 2 : 0);
                 translate([off_x_k, off_y_k, 0])
-                    for (i = [0 : nx - 1], j = [0 : ny - 1])
+                    for (i = [0 : nx - 1], j = [0 : ny - 1]) {
                         color(_pk_palette[(i + j + k) % 3])
-                            _pack_place(i * px_k, j * py_k, k * _box_total_height, rot, bd_k)
+                            _pack_place(i * px_k, j * py_k, z_base + k * _box_total_height, rot, bd_k)
                                 linear_extrude(_box_total_height) profile_outer_gen(cols_k, rows_k);
+
+                        // Top-layer desiccant canisters resting on upper ammo boxes
+                        if (k == lvls - 1 && show_desiccant && _des_winner == "top") {
+                            s_sort_k = _sort3(_des_dims);
+                            c_x = (_des_dims[0] < _des_dims[1]) ? s_sort_k[1] : s_sort_k[2];
+                            c_y = (_des_dims[0] < _des_dims[1]) ? s_sort_k[2] : s_sort_k[1];
+                            _pack_place(i * px_k, j * py_k, z_base + lvls * _box_total_height, rot, bd_k)
+                                translate([(rot == 0 ? bw_k : bd_k) / 2 - c_x / 2, (rot == 0 ? bd_k : bw_k) / 2 - c_y / 2, 0])
+                                    color("#8E44AD", 0.9) _place_desiccant_canister("top", _des_dims);
+                        }
+                    }
+            }
+
+            // Desiccant canister in side/end void if winner
+            if (show_desiccant && _des_winner == "side_x") {
+                translate([off_x0 + span_x0 + _eff_tray_handle_take_x + 1.0, off_y0, 0])
+                    color("#8E44AD", 0.9) _place_desiccant_canister("side_x", _des_dims);
+            } else if (show_desiccant && _des_winner == "side_y") {
+                translate([off_x0, off_y0 + span_y0 + 1.0, 0])
+                    color("#8E44AD", 0.9) _place_desiccant_canister("side_y", _des_dims);
             }
         }
     } else {
@@ -2511,15 +2770,44 @@ module _pack_current_boxes_mockup(Lx, Ly, Lz) {
             off_x = container_gap + (container_center_pack ? (Lx - 2 * container_gap - total_span_x) / 2 : 0);
             off_y = container_gap + (container_center_pack ? (Ly - 2 * container_gap - total_span_y) / 2 : 0);
             
-            translate([off_x, off_y, 0])
+            // Optional loading tray in upright orientation
+            if (show_tray) {
+                translate([off_x, off_y, 0]) color("DarkOrange", 0.95) loading_tray_base();
+                translate([off_x, off_y, 0]) rotate([90, 0, 90]) color("DarkOrange", 0.95) _single_loading_handle();
+                translate([off_x + total_span_x + tray_handle_thickness, off_y, 0]) rotate([90, 0, 90]) mirror([0, 0, 1]) color("DarkOrange", 0.95) _single_loading_handle();
+            }
+
+            translate([off_x, off_y, 0]) {
                 for (k = [0 : lvls - 1])
-                    for (i = [0 : nx - 1], j = [0 : ny - 1])
+                    for (i = [0 : nx - 1], j = [0 : ny - 1]) {
                         color(_pk_palette[(i + j + k) % 3])
-                            _pack_place(i * px, j * py, k * _box_total_height, rot, bd)
+                            _pack_place(i * px, j * py, z_base + k * _box_total_height, rot, bd)
                                 linear_extrude(_box_total_height) profile_outer_2d();
+
+                        // Top-layer desiccant canisters resting on upper ammo boxes
+                        if (k == lvls - 1 && show_desiccant && _des_winner == "top") {
+                            s_sort = _sort3(_des_dims);
+                            c_x = (_des_dims[0] < _des_dims[1]) ? s_sort[1] : s_sort[2];
+                            c_y = (_des_dims[0] < _des_dims[1]) ? s_sort[2] : s_sort[1];
+                            _pack_place(i * px, j * py, z_base + lvls * _box_total_height, rot, bd)
+                                translate([(rot == 0 ? bw : bd) / 2 - c_x / 2, (rot == 0 ? bd : bw) / 2 - c_y / 2, 0])
+                                    color("#8E44AD", 0.9) _place_desiccant_canister("top", _des_dims);
+                        }
+                    }
+
+                // Desiccant canister in side/end void if winner
+                if (show_desiccant && _des_winner == "side_x") {
+                    translate([total_span_x + _eff_tray_handle_take_x + 1.0, 0, 0])
+                        color("#8E44AD", 0.9) _place_desiccant_canister("side_x", _des_dims);
+                } else if (show_desiccant && _des_winner == "side_y") {
+                    translate([0, total_span_y + 1.0, 0])
+                        color("#8E44AD", 0.9) _place_desiccant_canister("side_y", _des_dims);
+                }
+            }
         }
     }
 }
+
 
 // Side can lid mockup: top opening faces -Y, hinge at X=0, Y=0, running vertically along Z in [0..W_can]
 module _side_can_lid_mockup(L_can, W_can, open_angle = 25) {
@@ -2546,11 +2834,26 @@ module _end_can_lid_mockup(W_can, L_can, open_angle = 25) {
 
 module container_mockup() {
     if (container_check && container_preview && _ctr_ix > 0 && _ctr_iy > 0) {
-        H = (_ctr_iz > 0) ? _ctr_iz : max(1, _ctr_levels) * _box_total_height;
+        orient = container_orientation;
+        d0 = _ctr_use_base;
         translate([0, _box_depth + container_preview_gap + 30, 0]) render(convexity = 4) {
-            _can_shell_upright(_ctr_ix, _ctr_iy, H, _ctr_can_tx, _ctr_can_ty, _ctr_wall);
-            translate([0, 0, H]) _can_lid_mockup(_ctr_ix, _ctr_iy, _ctr_hinge, 25);
-            _pack_current_boxes_mockup(_ctr_ix, _ctr_iy, H);
+            if (orient == 1) {
+                // On Side: X=L, Y=H, Z=W -> lid at Y=0, swings into -Y
+                _can_shell_side(d0[0], d0[2], d0[1], _ctr_wall);
+                _side_can_lid_mockup(d0[0], d0[1], 25);
+                _pack_current_boxes_mockup(d0[0], d0[2], d0[1]);
+            } else if (orient == 2) {
+                // On End: X=W, Y=H, Z=L -> lid at Y=0, swings into -Y
+                _can_shell_end(d0[1], d0[2], d0[0], _ctr_wall);
+                _end_can_lid_mockup(d0[1], d0[0], 25);
+                _pack_current_boxes_mockup(d0[1], d0[2], d0[0]);
+            } else {
+                // Upright: X=L, Y=W, Z=H
+                H = (_ctr_iz > 0) ? _ctr_iz : max(1, _ctr_levels) * _box_total_height;
+                _can_shell_upright(_ctr_ix, _ctr_iy, H, _ctr_can_tx, _ctr_can_ty, _ctr_wall);
+                translate([0, 0, H]) _can_lid_mockup(_ctr_ix, _ctr_iy, _ctr_hinge, 25);
+                _pack_current_boxes_mockup(_ctr_ix, _ctr_iy, H);
+            }
         }
     }
 }
@@ -2580,7 +2883,7 @@ module tri_can_preview() {
             translate([0, 0, 0]) {
                 _can_shell_upright(d0[0], d0[1], d0[2], _ctr_can_tx, _ctr_can_ty, _ctr_wall);
                 translate([0, 0, d0[2]]) _can_lid_mockup(d0[0], d0[1], _ctr_hinge, 25);
-                _pack_current_boxes_mockup(d0[0], d0[1], d0[2]);
+                _pack_current_boxes_mockup(d0[0], d0[1], d0[2], show_desiccant = (_eff_orient == 0));
                 color("White") translate([0, -35, 0]) linear_extrude(2)
                     text(str("UPRIGHT: ", f0[1], " rds (", f0[2], "x", f0[3], "x", f0[4], " bxs, rot ", f0[5], "°)"), size = 13);
             }
@@ -2589,7 +2892,7 @@ module tri_can_preview() {
             translate([d0[0] + 60, 0, 0]) {
                 _can_shell_side(d0[0], d0[2], d0[1], _ctr_wall);
                 _side_can_lid_mockup(d0[0], d0[1], 25);
-                _pack_current_boxes_mockup(d0[0], d0[2], d0[1]);
+                _pack_current_boxes_mockup(d0[0], d0[2], d0[1], show_desiccant = (_eff_orient == 1));
                 color("White") translate([0, -35, 0]) linear_extrude(2)
                     text(str("ON SIDE: ", f1[1], " rds (", f1[2], "x", f1[3], "x", f1[4], " bxs, rot ", f1[5], "°)"), size = 13);
             }
@@ -2598,7 +2901,7 @@ module tri_can_preview() {
             translate([2 * d0[0] + 120, 0, 0]) {
                 _can_shell_end(d0[1], d0[2], d0[0], _ctr_wall);
                 _end_can_lid_mockup(d0[1], d0[0], 25);
-                _pack_current_boxes_mockup(d0[1], d0[2], d0[0]);
+                _pack_current_boxes_mockup(d0[1], d0[2], d0[0], show_desiccant = (_eff_orient == 2));
                 color("White") translate([0, -35, 0]) linear_extrude(2)
                     text(str("ON END: ", f2[1], " rds (", f2[2], "x", f2[3], "x", f2[4], " bxs, rot ", f2[5], "°)"), size = 13);
             }
@@ -2644,7 +2947,7 @@ module assembly_preview() {
 
     color("SaddleBrown", 0.9) render(convexity = 4) box_body();
     color("RoyalBlue") side_labels(true);
-    color("Ivory") box_backings();
+    color("Ivory") box_backings(true);
     color("DarkSlateGray") watermark_solid(true);
     if (stacking_lip_side == "bottom") color("Peru", 0.85) stacking_lip_insert();
 
@@ -2676,10 +2979,19 @@ module assembly_preview() {
     translate([_lid_travel, 0, 0]) {
         color("Peru", 0.7) render(convexity = 4) lid();
         color("RoyalBlue") lid_label(true);
-        color("Ivory") lid_backings();
+        color("Ivory") lid_backings(true);
         if (stacking_lip_side == "top") color("Peru", 0.85) stacking_lip_insert();
         // Latch rendered in UP / unlocked position on open lid
         if (locking_latch_enable) locking_latch("preview");
+    }
+
+    // Desiccant canister display in assembly preview foreground
+    if (container_check && _des_winner != "none") {
+        s_d = _sort3(_des_dims);
+        translate([-s_d[1] - 18, (_box_depth - s_d[0]) / 2, 0])
+            color("#8E44AD", 0.95)
+                rotate([0, 0, 90])
+                    dessicant_canister_assembled();
     }
 
     // Tri-can preview mockup offset
@@ -2748,6 +3060,468 @@ module lapping_cartridge() {
 
 
 // ============================================================
+//  SECTION 13.1: DESICCANT CANISTER & FUNNEL
+// ============================================================
+
+function _sort3(v) =
+    let(a = v[0], b = v[1], c = v[2],
+        s0 = min(a, min(b, c)),
+        s2 = max(a, max(b, c)),
+        s1 = a + b + c - s0 - s2)
+    [s0, s1, s2];
+
+module dessicant_canister_body(dims = undef) {
+    raw_d = is_undef(dims) ? _des_dims : dims;
+    s = _sort3(raw_d);
+    s0 = max(10.0, s[0]);
+    s1 = max(20.0, s[1]);
+    s2 = max(25.0, s[2]);
+    w = dessicant_wall_thickness;
+    t_lid = 2.4;
+    d_g = 1.2;
+    t_stop = 2.0;
+    t_floor = 1.6;
+    w_ledge = 1.2;
+    r_c = min(2.5, min(s0, s1) / 6);
+    
+    // Usable vent area dimensions
+    vent_h = max(4.0, s2 - t_lid - t_floor - 6.0);
+    vent_y = max(6.0, s1 - 2 * w - 6.0);
+    vent_x = max(6.0, s0 - 2 * w - 6.0);
+    
+    difference() {
+        // Outer solid canister block with rounded vertical corners
+        hull() {
+            translate([r_c, r_c, 0]) cylinder(r = r_c, h = s2, $fn = 20);
+            translate([s0 - r_c, r_c, 0]) cylinder(r = r_c, h = s2, $fn = 20);
+            translate([s0 - r_c, s1 - r_c, 0]) cylinder(r = r_c, h = s2, $fn = 20);
+            translate([r_c, s1 - r_c, 0]) cylinder(r = r_c, h = s2, $fn = 20);
+        }
+        
+        // Inner cavity with supporting ledges at top (lid cannot drop into cavity)
+        translate([w + w_ledge, w, t_floor])
+            cube([s0 - 2 * (w + w_ledge), s1 - 2 * w, s2 - t_lid - t_floor + 0.01]);
+            
+        // Cavity floor recess
+        translate([w, w, t_floor])
+            cube([s0 - 2 * w, s1 - 2 * w, max(1.0, s2 - t_lid - t_floor - 2.0)]);
+            
+        // Top female dovetail track along Y:
+        // Opens at Y = -1.0, stops at Y = s1 - t_stop
+        // Starts at Z = s2 - t_lid and cuts all the way through top surface Z = s2 + 1.0
+        translate([0, s1 - t_stop, s2 - t_lid])
+            rotate([90, 0, 0])
+                linear_extrude(s1 - t_stop + 1.0)
+                    polygon([
+                        [w - 0.01, -0.01],
+                        [s0 - w + 0.01, -0.01],
+                        [s0 - (w + d_g), t_lid + 1.0],
+                        [w + d_g, t_lid + 1.0]
+                    ]);
+        
+        // Retention detent dimples in female track sidewalls near closed position
+        translate([w + 0.1, s1 - t_stop - 3.5, s2 - t_lid / 2])
+            sphere(r = 0.6, $fn = 12);
+        translate([s0 - w - 0.1, s1 - t_stop - 3.5, s2 - t_lid / 2])
+            sphere(r = 0.6, $fn = 12);
+            
+        // Honeycomb ventilation on left wall (-X) and right wall (+X)
+        if (vent_h >= 6.0 && vent_y >= 6.0) {
+            translate([-0.1 + w + 0.2, (s1 - vent_y) / 2, t_floor + 3.0])
+                rotate([0, -90, 0])
+                    honeycomb_pattern(width = vent_h, depth = vent_y, height = w + 0.2, edge_length = 1.1, wall_thickness = 0.8);
+                    
+            translate([s0 - w - 0.1 + w + 0.2, (s1 - vent_y) / 2, t_floor + 3.0])
+                rotate([0, -90, 0])
+                    honeycomb_pattern(width = vent_h, depth = vent_y, height = w + 0.2, edge_length = 1.1, wall_thickness = 0.8);
+        }
+        
+        // Honeycomb ventilation on front wall (-Y) and back wall (+Y)
+        if (vent_h >= 6.0 && vent_x >= 6.0) {
+            translate([(s0 - vent_x) / 2, w + 0.1, t_floor + 3.0])
+                rotate([90, 0, 0])
+                    honeycomb_pattern(width = vent_x, depth = vent_h, height = w + 0.2, edge_length = 1.1, wall_thickness = 0.8);
+                    
+            translate([(s0 - vent_x) / 2, s1 + 0.1, t_floor + 3.0])
+                rotate([90, 0, 0])
+                    honeycomb_pattern(width = vent_x, depth = vent_h, height = w + 0.2, edge_length = 1.1, wall_thickness = 0.8);
+        }
+        
+        // Honeycomb ventilation on floor (-Z)
+        if (vent_x >= 6.0 && vent_y >= 6.0) {
+            translate([(s0 - vent_x) / 2, (s1 - vent_y) / 2, -0.1])
+                honeycomb_pattern(width = vent_x, depth = vent_y, height = t_floor + 0.2, edge_length = 1.1, wall_thickness = 0.8);
+        }
+    }
+}
+
+module dessicant_lid(dims = undef) {
+    raw_d = is_undef(dims) ? _des_dims : dims;
+    s = _sort3(raw_d);
+    s0 = max(10.0, s[0]);
+    s1 = max(20.0, s[1]);
+    w = dessicant_wall_thickness;
+    t_lid = 2.4;
+    d_g = 1.2;
+    t_stop = 2.0;
+    c = dessicant_lid_clearance;
+    
+    len_lid = s1 - t_stop - c;
+    w_bot = s0 - 2 * w - 2 * c;
+    w_top = s0 - 2 * (w + d_g) - 2 * c;
+    h_lid = t_lid - c;
+    
+    difference() {
+        // Dovetail sliding plate prism with positive Z in [0, h_lid]
+        translate([s0 / 2, len_lid, 0])
+            rotate([90, 0, 0])
+                linear_extrude(len_lid)
+                    polygon([
+                        [-w_bot / 2, 0],
+                        [ w_bot / 2, 0],
+                        [ w_top / 2, h_lid],
+                        [-w_top / 2, h_lid]
+                    ]);
+        
+        // Recessed sawtooth thumb grip depression
+        grip_w = max(6.0, w_top - 6.0);
+        grip_l = min(14.0, max(6.0, len_lid - 10.0));
+        grip_d = 0.8;
+        if (grip_l >= 6.0 && grip_w >= 4.0) {
+            translate([s0 / 2 - grip_w / 2, 4.0, h_lid - grip_d]) {
+                cube([grip_w, grip_l, grip_d + 0.1]);
+            }
+            n_teeth = 4;
+            t_pitch = grip_l / n_teeth;
+            for (t = [0 : n_teeth - 1]) {
+                ty = 4.0 + t * t_pitch;
+                // Sawtooth ramp: vertical face at -Y, ramp up towards +Y
+                translate([s0 / 2 - grip_w / 2, ty, h_lid - grip_d - 0.01]) {
+                    linear_extrude(grip_d) {
+                        polygon([[0, 0], [grip_w, 0], [grip_w, t_pitch * 0.75], [0, t_pitch * 0.75]]);
+                    }
+                }
+            }
+        }
+    }
+    
+    // Retention detent bumps on lid edges to lock into canister tracks (at Z = h_lid / 2)
+    translate([s0 / 2 - w_bot / 2 + 0.2, len_lid - 3.5, h_lid / 2])
+        sphere(r = 0.55, $fn = 12);
+    translate([s0 / 2 + w_bot / 2 - 0.2, len_lid - 3.5, h_lid / 2])
+        sphere(r = 0.55, $fn = 12);
+}
+
+module dessicant_canister_assembled(dims = undef) {
+    raw_d = is_undef(dims) ? _des_dims : dims;
+    s = _sort3(raw_d);
+    s2 = max(25.0, s[2]);
+    t_lid = 2.4;
+    dessicant_canister_body(raw_d);
+    translate([0, 0, s2 - t_lid])
+        dessicant_lid(raw_d);
+}
+
+module _place_desiccant_canister(cand, dims = undef) {
+    raw_d = is_undef(dims) ? _des_dims : dims;
+    s = _sort3(raw_d);
+    s0 = max(10.0, s[0]);
+    s1 = max(20.0, s[1]);
+    s2 = max(25.0, s[2]);
+
+    if (cand == "top") {
+        // Lay flat: Z is thickness s0 in [0, s0], X is length s2 in [0, s2], Y is width s1 in [0, s1]
+        if (raw_d[0] < raw_d[1]) {
+            translate([s1, 0, s0]) rotate([0, 90, 90])
+                dessicant_canister_assembled(raw_d);
+        } else {
+            translate([0, 0, s0]) rotate([0, 90, 0])
+                dessicant_canister_assembled(raw_d);
+        }
+    } else if (cand == "side_y") {
+        // Stand upright along side wall: Y is thickness s0 in [0, s0], X is length s1 in [0, s1], Z is height s2 in [0, s2]
+        translate([s1, 0, 0]) rotate([0, 0, 90])
+            dessicant_canister_assembled(raw_d);
+    } else {
+        // Stand upright along end wall (side_x): X is thickness s0 in [0, s0], Y is width s1 in [0, s1], Z is height s2 in [0, s2]
+        dessicant_canister_assembled(raw_d);
+    }
+}
+
+module plate_dessicant_holder(dims = undef) {
+    raw_d = is_undef(dims) ? _des_dims : dims;
+    s = _sort3(raw_d);
+    dessicant_canister_body(s);
+    translate([s[0] + 12, 0, 0])
+        dessicant_lid(s);
+}
+
+module dessicant_funnel(dims = undef) {
+    raw_d = is_undef(dims) ? _des_dims : dims;
+    s = _sort3(raw_d);
+    s0 = max(20.0, s[0]);
+    s1 = max(25.0, s[1]);
+    w = dessicant_wall_thickness;
+    d_g = 1.2;
+    t_stop = 2.0;
+    
+    open_w = s0 - 2 * (w + d_g);
+    open_d = s1 - w - t_stop;
+    
+    spout_ox = max(10.0, open_w - 0.7);
+    spout_oy = max(10.0, open_d - 0.7);
+    spout_h = 10.0;
+    wf = 1.2;
+    
+    spout_ix = spout_ox - 2 * wf;
+    spout_iy = spout_oy - 2 * wf;
+    
+    cone_h = 35.0;
+    dia_top = max(55.0, max(spout_ox, spout_oy) + 16.0);
+    rim_h = 5.0;
+    
+    difference() {
+        union() {
+            // Spout outer
+            translate([-spout_ox / 2, -spout_oy / 2, 0])
+                cube([spout_ox, spout_oy, spout_h]);
+            // Cone transition from rect spout to circular mouth
+            hull() {
+                translate([-spout_ox / 2, -spout_oy / 2, spout_h - 0.1])
+                    cube([spout_ox, spout_oy, 0.2]);
+                translate([0, 0, spout_h + cone_h])
+                    cylinder(d = dia_top, h = 0.2, $fn = 48);
+            }
+            // Top cylindrical rim
+            translate([0, 0, spout_h + cone_h])
+                cylinder(d = dia_top, h = rim_h, $fn = 48);
+        }
+        
+        // Inner spout hollow
+        translate([-spout_ix / 2, -spout_iy / 2, -0.5])
+            cube([spout_ix, spout_iy, spout_h + 0.6]);
+            
+        // Inner cone hollow
+        hull() {
+            translate([-spout_ix / 2, -spout_iy / 2, spout_h - 0.1])
+                cube([spout_ix, spout_iy, 0.2]);
+            translate([0, 0, spout_h + cone_h])
+                cylinder(d = dia_top - 2 * wf, h = 0.2, $fn = 48);
+        }
+        
+        // Top bore
+        translate([0, 0, spout_h + cone_h - 0.1])
+            cylinder(d = dia_top - 2 * wf, h = rim_h + 1.0, $fn = 48);
+    }
+}
+
+
+// ============================================================
+//  SECTION 13.2: LOADING TRAY (UPRIGHT AMMO CANS)
+// ============================================================
+
+module loading_tray_base() {
+    t_base = tray_bottom_thickness;
+    nx = max(1, _as_built_f0[2]);
+    ny = max(1, _as_built_f0[3]);
+    rot = _as_built_f0[5];
+    bw = _box_width;
+    bd = _box_depth;
+    nd = _square ? 0 : _nest_depth;
+    
+    px = (rot == 0) ? bw - nd + container_gap : bd + container_gap;
+    py = (rot == 0) ? bd + container_gap : bw - nd + container_gap;
+    fx = (rot == 0) ? bw : bd;
+    fy = (rot == 0) ? bd : bw;
+    
+    span_x = fx + (nx - 1) * px;
+    span_y = fy + (ny - 1) * py;
+    
+    n_tabs = (span_y > 110) ? 4 : 3;
+    tab_w = min(10.0, max(6.0, span_y / (n_tabs * 2.5)));
+    tab_l = tray_handle_thickness + 0.2;
+    pitch_y = span_y / (n_tabs + 1);
+    
+    difference() {
+        union() {
+            // Flat tray base plate with rounded corners
+            hull() {
+                r = 3.0;
+                translate([r, r, 0]) cylinder(r = r, h = t_base, $fn = 16);
+                translate([span_x - r, r, 0]) cylinder(r = r, h = t_base, $fn = 16);
+                translate([span_x - r, span_y - r, 0]) cylinder(r = r, h = t_base, $fn = 16);
+                translate([r, span_y - r, 0]) cylinder(r = r, h = t_base, $fn = 16);
+            }
+            
+            // Multiple smaller mortise tabs extending from -X and +X ends for strength
+            for (i = [1 : n_tabs]) {
+                yc = i * pitch_y;
+                translate([-tab_l, yc - tab_w / 2, 0])
+                    cube([tab_l + 0.05, tab_w, t_base]);
+                translate([span_x - 0.05, yc - tab_w / 2, 0])
+                    cube([tab_l + 0.05, tab_w, t_base]);
+            }
+            
+            // Embossed stacking rings for each ammo box on the tray
+            for (i = [0 : nx - 1], j = [0 : ny - 1]) {
+                _pack_place(i * px, j * py, t_base, rot, bd)
+                    linear_extrude(stacking_lip_height)
+                        profile_lip_gen(_use_cols, _use_rows, _lip_inset, stacking_lip_width);
+            }
+        }
+        
+        // Skeletonized weight-relief cutouts inside each box footprint to save material
+        for (i = [0 : nx - 1], j = [0 : ny - 1]) {
+            _pack_place(i * px, j * py, -0.5, rot, bd) {
+                inset_cut = _lip_inset + stacking_lip_width + 4.0;
+                w_cut = _box_width - 2 * inset_cut;
+                d_cut = _box_depth - 2 * inset_cut;
+                if (w_cut > 14.0 && d_cut > 14.0) {
+                    translate([inset_cut, inset_cut, 0])
+                        cube([w_cut, d_cut, t_base + 1.0]);
+                }
+            }
+        }
+    }
+    
+    // Thick diagonal truss supports inside skeletonized base pockets for greater strength
+    d_diag = 4.5;
+    for (i = [0 : nx - 1], j = [0 : ny - 1]) {
+        _pack_place(i * px, j * py, 0, rot, bd) {
+            inset_cut = _lip_inset + stacking_lip_width + 4.0;
+            w_cut = _box_width - 2 * inset_cut;
+            d_cut = _box_depth - 2 * inset_cut;
+            if (w_cut > 14.0 && d_cut > 14.0) {
+                translate([inset_cut, inset_cut, 0]) {
+                    hull() {
+                        translate([2, 2, 0]) cylinder(d = d_diag, h = t_base, $fn = 16);
+                        translate([w_cut - 2, d_cut - 2, 0]) cylinder(d = d_diag, h = t_base, $fn = 16);
+                    }
+                    hull() {
+                        translate([2, d_cut - 2, 0]) cylinder(d = d_diag, h = t_base, $fn = 16);
+                        translate([w_cut - 2, 2, 0]) cylinder(d = d_diag, h = t_base, $fn = 16);
+                    }
+                }
+            }
+        }
+    }
+}
+
+module _single_loading_handle() {
+    t_h = tray_handle_thickness;
+    t_base = tray_bottom_thickness;
+    c = 0.2; // slot fit clearance
+    
+    ny = max(1, _as_built_f0[3]);
+    rot = _as_built_f0[5];
+    span_y = (rot == 0) ? _box_depth + (ny - 1) * (_box_depth + container_gap) : _box_width + (ny - 1) * (_box_width - _nest_depth + container_gap);
+    
+    handle_h = min(_d0_base[2] - 5.0, _as_built_f0[4] * _box_total_height + 25.0);
+    handle_w = span_y; // Full width handle
+    
+    n_tabs = (span_y > 110) ? 4 : 3;
+    tab_w = min(10.0, max(6.0, span_y / (n_tabs * 2.5)));
+    pitch_y = span_y / (n_tabs + 1);
+    
+    // Bottom perimeter wall below slot: exceptionally thin (1.6mm)
+    bot_perim = 1.6;
+    
+    skel_y0 = bot_perim + t_base + 2 * c + 5.0;
+    skel_y1 = handle_h - 32.0;
+    skel_h = skel_y1 - skel_y0;
+    n_win = (handle_w > 90.0) ? 3 : 2;
+    win_w = (handle_w - 16.0 - (n_win - 1) * 4.0) / n_win;
+    
+    union() {
+        difference() {
+            // Flat handle plate
+            hull() {
+                r = 4.0;
+                translate([r, r, 0]) cylinder(r = r, h = t_h, $fn = 16);
+                translate([handle_w - r, r, 0]) cylinder(r = r, h = t_h, $fn = 16);
+                translate([handle_w - r, handle_h - r, 0]) cylinder(r = r, h = t_h, $fn = 16);
+                translate([r, handle_h - r, 0]) cylinder(r = r, h = t_h, $fn = 16);
+            }
+            
+            // Full-width ergonomic top finger grip cutout
+            grip_w = max(40.0, handle_w - 24.0);
+            translate([handle_w / 2, handle_h - 18, -0.5]) {
+                hull() {
+                    translate([-grip_w / 2 + 7, 0, 0]) cylinder(r = 7, h = t_h + 1.0, $fn = 20);
+                    translate([ grip_w / 2 - 7, 0, 0]) cylinder(r = 7, h = t_h + 1.0, $fn = 20);
+                }
+            }
+            
+            // Mortise slots near bottom for base tabs (bottom wall is 1.6mm)
+            for (i = [1 : n_tabs]) {
+                yc = i * pitch_y;
+                translate([yc - tab_w / 2 - c, bot_perim, -0.5])
+                    cube([tab_w + 2 * c, t_base + 2 * c, t_h + 1.0]);
+            }
+            
+            // Skeletonized weight-relief truss cutouts along upright body
+            if (skel_h > 15.0 && handle_w > 30.0) {
+                for (w_i = [0 : n_win - 1]) {
+                    wx = 8.0 + w_i * (win_w + 4.0);
+                    translate([wx, skel_y0, -0.5]) {
+                        hull() {
+                            r_w = 3.0;
+                            translate([r_w, r_w, 0]) cylinder(r = r_w, h = t_h + 1.0, $fn = 16);
+                            translate([win_w - r_w, r_w, 0]) cylinder(r = r_w, h = t_h + 1.0, $fn = 16);
+                            translate([win_w - r_w, skel_h - r_w, 0]) cylinder(r = r_w, h = t_h + 1.0, $fn = 16);
+                            translate([r_w, skel_h - r_w, 0]) cylinder(r = r_w, h = t_h + 1.0, $fn = 16);
+                        }
+                    }
+                }
+            }
+        }
+        
+        // Thin bottom support lip (1.6mm thick, 4 perimeters) matching outer perimeter below slots
+        lip_t = 1.6;
+        translate([2.0, 0, t_h])
+            cube([handle_w - 4.0, bot_perim, lip_t]);
+            
+        // Thick diagonal truss supports in window bays for greater strength
+        if (skel_h > 15.0 && handle_w > 30.0) {
+            d_diag = 4.5;
+            for (w_i = [0 : n_win - 1]) {
+                wx = 8.0 + w_i * (win_w + 4.0);
+                hull() {
+                    translate([wx + 2, skel_y0 + 2, 0]) cylinder(d = d_diag, h = t_h, $fn = 16);
+                    translate([wx + win_w - 2, skel_y0 + skel_h - 2, 0]) cylinder(d = d_diag, h = t_h, $fn = 16);
+                }
+                hull() {
+                    translate([wx + 2, skel_y0 + skel_h - 2, 0]) cylinder(d = d_diag, h = t_h, $fn = 16);
+                    translate([wx + win_w - 2, skel_y0 + 2, 0]) cylinder(d = d_diag, h = t_h, $fn = 16);
+                }
+            }
+        }
+    }
+}
+
+module loading_tray_handles() {
+    ny = max(1, _as_built_f0[3]);
+    rot = _as_built_f0[5];
+    span_y = (rot == 0) ? _box_depth + (ny - 1) * (_box_depth + container_gap) : _box_width + (ny - 1) * (_box_width - _nest_depth + container_gap);
+    
+    _single_loading_handle();
+    translate([span_y + 12, 0, 0]) _single_loading_handle();
+}
+
+module plate_loading_tray() {
+    loading_tray_base();
+    
+    ny = max(1, _as_built_f0[3]);
+    rot = _as_built_f0[5];
+    span_y = (rot == 0) ? _box_depth + (ny - 1) * (_box_depth + container_gap) : _box_width + (ny - 1) * (_box_width - _nest_depth + container_gap);
+    
+    translate([0, span_y + 12, 0])
+        loading_tray_handles();
+}
+
+
+
+// ============================================================
 //  SECTION 14: DISPATCH
 // ============================================================
 
@@ -2775,6 +3549,13 @@ else if (render_part == "box_backing")             plate_box_backing();
 // Accessories & Tools
 else if (render_part == "stacking_lip")            plate_lip();
 else if (render_part == "lapping_cartridge")       lapping_cartridge();
+else if (render_part == "dessicant_holder" || render_part == "dessicant_can") plate_dessicant_holder();
+else if (render_part == "dessicant_body")          dessicant_canister_body();
+else if (render_part == "dessicant_lid")           dessicant_lid();
+else if (render_part == "dessicant_funnel" || render_part == "funnel") dessicant_funnel();
+else if (render_part == "loading_tray" || render_part == "tray_plated") plate_loading_tray();
+else if (render_part == "tray_base")               loading_tray_base();
+else if (render_part == "tray_handles" || render_part == "tray_handle") loading_tray_handles();
 
 // Diagnostics & Checks
 else if (render_part == "nest_check")              nest_check();

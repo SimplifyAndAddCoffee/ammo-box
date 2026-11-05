@@ -71,6 +71,9 @@ ALL_PARTS = [
     {"key": "stacking_lip",            "render": "stacking_lip",            "box_back": False, "lid_back": False, "requires_latch": False},
     {"key": "tri_can_preview",         "render": "tri_can_preview",         "box_back": False, "lid_back": False, "requires_latch": False},
     {"key": "lapping_cartridge",       "render": "lapping_cartridge",       "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "dessicant_can",          "render": "dessicant_can",          "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "dessicant_funnel",       "render": "dessicant_funnel",       "box_back": False, "lid_back": False, "requires_latch": False},
+    {"key": "loading_tray",           "render": "loading_tray",           "box_back": False, "lid_back": False, "requires_latch": False},
 
     # Legacy aliases (fully preserved for workflow compatibility)
     {"key": "box",                     "render": "box",                     "box_back": False, "lid_back": False, "requires_latch": False},
@@ -93,7 +96,8 @@ ALL_PARTS = [
 DEFAULT_PARTS = [
     "box_no_backing", "box_with_backing", "box_labels", "box_backing",
     "lid_pip", "lid_no_backing", "lid_with_backing", "lid_labels", "lid_backing",
-    "latches_plated", "latches_multimaterial", "stacking_lip", "lapping_cartridge"
+    "latches_plated", "latches_multimaterial", "stacking_lip", "lapping_cartridge",
+    "dessicant_can", "dessicant_funnel"
 ]
 
 # ANSI colors for terminal output
@@ -195,6 +199,8 @@ def parse_config_file(config_path: Path) -> dict:
         "zip": None,
         "overwrite": None,
         "delete_after_zip": None,
+        "retry": None,
+        "max_retries": None,
         "combinations": {},  # List-valued custom parameters for combinatorial permutation
         "scalars": {},       # Scalar custom parameters
     }
@@ -290,6 +296,13 @@ def parse_config_file(config_path: Path) -> dict:
                 config["zip"] = bool(val_parsed)
             elif key in ("overwrite", "force"):
                 config["overwrite"] = bool(val_parsed)
+            elif key in ("retry", "retry_failed"):
+                config["retry"] = bool(val_parsed)
+            elif key in ("max_retries", "retries"):
+                try:
+                    config["max_retries"] = int(val_parsed)
+                except ValueError:
+                    config["max_retries"] = 2
             elif key in ("delete_after_zip", "delete_source_after_zip", "cleanup_zip", "delete_files_after_zip"):
                 config["delete_after_zip"] = bool(val_parsed)
             elif key in ("manifold_only", "require_manifold"):
@@ -418,7 +431,7 @@ def check_stl_manifold(stl_path: Path) -> dict:
             num_tri_bytes = f.read(4)
             num_triangles = struct.unpack("<I", num_tri_bytes)[0]
             expected_size = 84 + num_triangles * 50
-            is_binary = (file_size == expected_size and not header.startswith(b"solid "))
+            is_binary = (file_size == expected_size)
 
         if is_binary:
             with open(stl_path, "rb") as f:
@@ -774,7 +787,8 @@ def run_job(job: dict) -> dict:
         size = os.path.getsize(out_file) if os.path.isfile(out_file) else 0
 
         min_thresh = 500 if is_preview else 300
-        if exit_code != 0:
+        has_font_err = bool(re.search(r"Can't get font", proc.stderr + "\n" + proc.stdout, re.IGNORECASE))
+        if exit_code != 0 or has_font_err:
             status = "FAILED"
         elif size < min_thresh:
             status = "EMPTY"
@@ -798,7 +812,7 @@ def run_job(job: dict) -> dict:
                     if cleaned and not wine_noise_re.search(cleaned):
                         combined_lines.append(cleaned)
 
-            err_lines = [ln for ln in combined_lines if re.search(r"(ERROR:|Assertion|syntax error|failed:)", ln, re.IGNORECASE)]
+            err_lines = [ln for ln in combined_lines if re.search(r"(ERROR:|Assertion|syntax error|failed:|Can't get font)", ln, re.IGNORECASE)]
             if err_lines:
                 tail_err = err_lines[-4:]
             elif combined_lines:
@@ -983,6 +997,14 @@ def main():
         help="Overwrite files that already exist on disk."
     )
     parser.add_argument(
+        "-retry", "--retry", action="store_true", dest="retry",
+        help="Re-try only the exports that failed from the last batch."
+    )
+    parser.add_argument(
+        "--max-retries", type=int, default=2, dest="max_retries",
+        help="Number of times to retry failed exports within a batch before giving up (default: 2)."
+    )
+    parser.add_argument(
         "-delete-after-zip", "--delete-after-zip", action="store_true", dest="delete_after_zip",
         help="In zip mode, delete uncompressed output folder and STL files after verifying archive integrity."
     )
@@ -1097,6 +1119,10 @@ def main():
     do_delete_after_zip = bool(args.delete_after_zip or file_cfg.get("delete_after_zip", False))
     if do_delete_after_zip:
         do_zip = True
+
+    # Retry flags
+    do_retry = bool(args.retry or file_cfg.get("retry", False))
+    max_retries = args.max_retries if args.max_retries is not None else file_cfg.get("max_retries", 2)
 
     # Extra OpenSCAD parameter definitions (-D) and scalar config overrides
     extra_defines = {}
@@ -1257,6 +1283,8 @@ def main():
                             "combo_defs": combo,
                         })
     elif do_clean_manifest:
+        pass
+    elif do_retry:
         pass
     else:
         print(f"{C_RED}Error: Must provide cartridges and arrangements (via CLI or config file), or --preset.{C_RESET}", file=sys.stderr)
@@ -1459,6 +1487,7 @@ def main():
                 "crop_padding": crop_padding,
                 "check_manifold": False,
                 "zip_path": None,
+                "pkg_key": pkg_key,
             })
 
         # Queue mesh part export jobs
@@ -1514,11 +1543,129 @@ def main():
                 "repair_mesh": do_repair,
                 "zip_path": zip_path,
                 "arcname_in_zip": part_zip_name,
+                "pkg_key": pkg_key,
             })
+
+    # Handle --retry flag: filter planned jobs or reload failed jobs from last batch
+    failed_state_path = out_root / ".last_failed.json"
+    if not failed_state_path.is_file():
+        alt_path = Path("./stl/.last_failed.json").resolve()
+        if alt_path.is_file():
+            failed_state_path = alt_path
+
+    if do_retry:
+        if not targets:
+            # Standalone retry mode: reload failed jobs and packages from .last_failed.json
+            if failed_state_path.is_file():
+                try:
+                    with open(failed_state_path, "r", encoding="utf-8") as f:
+                        f_data = json.load(f)
+                    failed_jobs_raw = f_data.get("failed_jobs", [])
+                    job_list = []
+                    for j in failed_jobs_raw:
+                        pk = tuple(j["pkg_key"]) if j.get("pkg_key") else None
+                        job_list.append({
+                            "name": j["name"],
+                            "cartridge": j["cartridge"],
+                            "pattern": j["pattern"],
+                            "layout": j["layout"],
+                            "part": j["part"],
+                            "rounds": j["rounds"],
+                            "out": j["out"],
+                            "log": j["log"],
+                            "cmd": j["cmd"],
+                            "is_preview": j.get("is_preview", False),
+                            "crop_preview": j.get("crop_preview", True),
+                            "crop_padding": j.get("crop_padding", 30),
+                            "check_manifold": j.get("check_manifold", True),
+                            "repair_mesh": j.get("repair_mesh", False),
+                            "zip_path": Path(j["zip_path"]) if j.get("zip_path") else None,
+                            "arcname_in_zip": j.get("arcname_in_zip"),
+                            "pkg_key": pk,
+                        })
+                    for k_str, pkg in f_data.get("packages", {}).items():
+                        parts = k_str.split("::", 1)
+                        pk = (parts[0], parts[1]) if len(parts) == 2 else (pkg["type"], pkg["folder"])
+                        packages[pk] = {
+                            "type": pkg["type"],
+                            "folder": Path(pkg["folder"]),
+                            "zip_path": Path(pkg["zip_path"]),
+                            "config_stem": pkg["config_stem"],
+                        }
+                    print(f"{C_CYAN}--retry: Loaded {len(job_list)} failed export(s) from last batch ({failed_state_path.name}){C_RESET}")
+                except Exception as ex:
+                    print(f"{C_RED}Error loading {failed_state_path}: {ex}{C_RESET}")
+                    return
+
+            if not job_list:
+                # Fallback to checking manifest.csv
+                manifest_path = out_root / "manifest.csv"
+                fail_cnt_csv = 0
+                if manifest_path.is_file():
+                    try:
+                        with open(manifest_path, "r", encoding="utf-8", errors="replace") as f:
+                            for line in f:
+                                if ",FAILED," in line or ",TIMEOUT," in line:
+                                    fail_cnt_csv += 1
+                    except Exception:
+                        pass
+                if fail_cnt_csv > 0:
+                    print(f"{C_YELLOW}No .last_failed.json found, but {fail_cnt_csv} failed export(s) were found in manifest.csv.{C_RESET}")
+                    print(f"{C_YELLOW}Please specify your export command with --retry added (e.g. ./export_ammoboxes.py --preset <preset> --retry).{C_RESET}")
+                else:
+                    print(f"{C_GREEN}No failed exports found from the last batch. Nothing to retry!{C_RESET}")
+                return
+        else:
+            # Targets were specified with --retry (filter planned job_list down to only failed jobs)
+            failed_target_outs = set()
+            failed_target_names = set()
+
+            if failed_state_path.is_file():
+                try:
+                    with open(failed_state_path, "r", encoding="utf-8") as f:
+                        f_data = json.load(f)
+                    for fj in f_data.get("failed_jobs", []):
+                        if "out" in fj:
+                            failed_target_outs.add(fj["out"])
+                        if "name" in fj:
+                            failed_target_names.add(fj["name"])
+                except Exception:
+                    pass
+
+            if not failed_target_outs and not failed_target_names:
+                manifest_path = out_root / "manifest.csv"
+                if manifest_path.is_file():
+                    try:
+                        with open(manifest_path, "r", encoding="utf-8", errors="replace") as f:
+                            h_line = f.readline()
+                            if h_line:
+                                headers = [h.strip().strip('"') for h in h_line.split(",")]
+                                for line in f:
+                                    parts = [p.strip().strip('"') for p in re.split(r',(?=(?:[^"]*"[^"]*")*[^"]*$)', line.strip())]
+                                    if len(parts) >= 7:
+                                        rec = dict(zip(headers, parts))
+                                        if rec.get("Status") in ["FAILED", "TIMEOUT"]:
+                                            if rec.get("File"):
+                                                failed_target_outs.add(rec["File"])
+                                            if rec.get("Name"):
+                                                failed_target_names.add(rec["Name"])
+                    except Exception:
+                        pass
+
+            orig_len = len(job_list)
+            job_list = [
+                j for j in job_list
+                if str(j["out"]) in failed_target_outs or j["name"] in failed_target_names
+            ]
+            if not job_list:
+                print(f"{C_GREEN}None of the planned {orig_len} export(s) failed in the last batch. Nothing to retry!{C_RESET}")
+                return
+            print(f"{C_CYAN}--retry: Filtered {orig_len} planned export(s) down to {len(job_list)} that failed in the last batch.{C_RESET}")
 
     total_jobs = len(job_list)
     pkg_count = len(packages)
-    print(f"\nPlanned : {total_jobs} job(s) across {len(targets)} target tier(s) and {pkg_count} package(s).")
+    tier_desc = f"{len(targets)} target tier(s)" if targets else "retried batch"
+    print(f"\nPlanned : {total_jobs} job(s) across {tier_desc} and {pkg_count} package(s).")
     print(f"Output  : {out_root}\n")
 
     if args.dry_run:
@@ -1534,22 +1681,25 @@ def main():
         already_done = False
         skip_reason = "(exists)"
         size = 0
+        min_thresh = 500 if j.get("is_preview") else 300
 
-        if os.path.isfile(j["out"]):
-            size = os.path.getsize(j["out"])
-            if not is_overwrite:
-                already_done = True
-        elif not is_overwrite and do_zip and j.get("zip_path") and j["zip_path"].is_file():
-            try:
-                with zipfile.ZipFile(j["zip_path"], "r") as zf:
-                    target_filename = j.get("arcname_in_zip") or Path(j["out"]).name
-                    if target_filename in zf.namelist():
-                        zinfo = zf.getinfo(target_filename)
-                        size = zinfo.file_size
-                        already_done = True
-                        skip_reason = f"(archived in {j['zip_path'].name})"
-            except Exception:
-                pass
+        if not is_overwrite and not do_retry:
+            if os.path.isfile(j["out"]):
+                size = os.path.getsize(j["out"])
+                if size >= min_thresh:
+                    already_done = True
+            elif do_zip and j.get("zip_path") and j["zip_path"].is_file():
+                try:
+                    with zipfile.ZipFile(j["zip_path"], "r") as zf:
+                        target_filename = j.get("arcname_in_zip") or Path(j["out"]).name
+                        if target_filename in zf.namelist():
+                            zinfo = zf.getinfo(target_filename)
+                            if zinfo.file_size >= min_thresh:
+                                size = zinfo.file_size
+                                already_done = True
+                                skip_reason = f"(archived in {j['zip_path'].name})"
+                except Exception:
+                    pass
 
         if already_done:
             idx = len(results) + 1
@@ -1573,14 +1723,33 @@ def main():
             pending_jobs.append(j)
 
     start_wall = time.time()
+    final_results = {}
+    current_run_jobs = list(pending_jobs)
+    attempt = 1
+    max_attempts = max(1, max_retries + 1)
 
-    if pending_jobs:
+    while current_run_jobs and attempt <= max_attempts:
+        if attempt > 1:
+            retry_round = attempt - 1
+            print(f"\n{C_YELLOW}{C_BOLD}Retrying {len(current_run_jobs)} failed export(s) (attempt {attempt}/{max_attempts}, retry {retry_round}/{max_retries})...{C_RESET}\n")
+            time.sleep(1.0)
+
+        next_failed_jobs = []
+
         with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.jobs)) as executor:
-            future_to_job = {executor.submit(run_job, j): j for j in pending_jobs}
+            future_to_job = {executor.submit(run_job, j): j for j in current_run_jobs}
             for future in concurrent.futures.as_completed(future_to_job):
                 res = future.result()
                 j = res["job"]
-                idx = len(results) + 1
+
+                is_failed = (res["status"] in ["FAILED", "TIMEOUT"] or res["exit_code"] != 0)
+
+                if attempt == 1:
+                    idx = len(results) + len(final_results) + 1
+                    prefix = f"[{idx:4d}/{total_jobs}]"
+                else:
+                    retry_round = attempt - 1
+                    prefix = f"[RETRY {retry_round}/{max_retries}]"
 
                 color = C_GREEN if res["status"] == "OK" else (C_YELLOW if res["status"] == "EMPTY" else C_RED)
                 m_info = ""
@@ -1593,7 +1762,7 @@ def main():
                     else:
                         m_info = f" {C_YELLOW}[holes:{mf['boundary_edges']}, non-manifold:{mf['non_manifold_edges']}]{C_RESET}"
 
-                print(f"[{idx:4d}/{total_jobs}] {color}{res['status']:<7}{C_RESET} {res['size']:9,d} B  {j['name']} ({res['seconds']}s){m_info}")
+                print(f"{prefix} {color}{res['status']:<7}{C_RESET} {res['size']:9,d} B  {j['name']} ({res['seconds']}s){m_info}")
 
                 if res["status"] == "EMPTY":
                     print(f"           {C_YELLOW}-> No geometry. Check backing parameters or rail clearance.{C_RESET}")
@@ -1601,26 +1770,100 @@ def main():
                     for ln in res["tail_err"]:
                         print(f"           {C_RED}{ln}{C_RESET}")
 
-                results.append({
+                if is_failed:
+                    if attempt < max_attempts:
+                        next_failed_jobs.append(j)
+                    else:
+                        final_results[j["out"]] = res
+                else:
+                    final_results[j["out"]] = res
+
+        current_run_jobs = next_failed_jobs
+        attempt += 1
+
+    for j in pending_jobs:
+        if j["out"] in final_results:
+            res = final_results[j["out"]]
+            results.append({
+                "name": j["name"],
+                "cartridge": j["cartridge"],
+                "pattern": j["pattern"],
+                "layout": j["layout"],
+                "part": j["part"],
+                "rounds": j["rounds"],
+                "status": res["status"],
+                "exit_code": res["exit_code"],
+                "bytes": res["size"],
+                "seconds": res["seconds"],
+                "file": j["out"],
+                "fit": res["fit"],
+                "manifold": res.get("manifold"),
+            })
+
+    total_wall = time.time() - start_wall
+
+    now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    src_label = args.preset[0] if (args.preset and len(args.preset) == 1) else (Path(args.config).name if args.config else "CLI")
+
+    # Final failed jobs check across this run
+    failed_jobs_final = [
+        j for j in pending_jobs
+        if final_results.get(j["out"], {}).get("status") in ["FAILED", "TIMEOUT"]
+    ]
+
+    failed_state_path = out_root / ".last_failed.json"
+    if failed_jobs_final:
+        failed_save_data = {
+            "timestamp": now_iso,
+            "source": src_label,
+            "out_root": str(out_root),
+            "failed_jobs": [
+                {
                     "name": j["name"],
                     "cartridge": j["cartridge"],
                     "pattern": j["pattern"],
                     "layout": j["layout"],
                     "part": j["part"],
                     "rounds": j["rounds"],
-                    "status": res["status"],
-                    "exit_code": res["exit_code"],
-                    "bytes": res["size"],
-                    "seconds": res["seconds"],
-                    "file": j["out"],
-                    "fit": res["fit"],
-                    "manifold": res.get("manifold"),
-                })
-
-    total_wall = time.time() - start_wall
-
-    now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    src_label = args.preset[0] if (args.preset and len(args.preset) == 1) else (Path(args.config).name if args.config else "CLI")
+                    "out": str(j["out"]),
+                    "log": str(j["log"]),
+                    "cmd": j["cmd"],
+                    "is_preview": j.get("is_preview", False),
+                    "crop_preview": j.get("crop_preview", True),
+                    "crop_padding": j.get("crop_padding", 30),
+                    "check_manifold": j.get("check_manifold", True),
+                    "repair_mesh": j.get("repair_mesh", False),
+                    "zip_path": str(j["zip_path"]) if j.get("zip_path") else None,
+                    "arcname_in_zip": j.get("arcname_in_zip"),
+                    "pkg_key": list(j["pkg_key"]) if j.get("pkg_key") else None,
+                }
+                for j in failed_jobs_final
+            ],
+            "packages": {
+                f"{k[0]}::{k[1]}": {
+                    "type": pkg["type"],
+                    "folder": str(pkg["folder"]),
+                    "zip_path": str(pkg["zip_path"]),
+                    "config_stem": pkg["config_stem"],
+                }
+                for k, pkg in packages.items()
+                if any(j.get("pkg_key") == k for j in failed_jobs_final)
+            }
+        }
+        try:
+            with open(failed_state_path, "w", encoding="utf-8") as f:
+                json.dump(failed_save_data, f, indent=2)
+            rel_f = failed_state_path.relative_to(out_root) if failed_state_path.is_relative_to(out_root) else failed_state_path
+            print(f"\n{C_YELLOW}Recorded {len(failed_jobs_final)} failed export(s) to {rel_f}. Use --retry to re-run only these.{C_RESET}")
+        except Exception as ex:
+            print(f"{C_YELLOW}Warning: Could not save failure state: {ex}{C_RESET}")
+    else:
+        if failed_state_path.is_file():
+            try:
+                failed_state_path.unlink()
+                print(f"\n{C_GREEN}All exports succeeded. Cleared failure record ({failed_state_path.name}).{C_RESET}")
+            except Exception:
+                pass
 
     # Generate package-local manifest.json for each package before archiving
     for pkg_key, pkg in packages.items():
