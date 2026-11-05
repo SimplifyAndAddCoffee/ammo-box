@@ -1041,9 +1041,22 @@ function _fit_current_box_in_dims(Lx, Ly, Lz) =
 _d0_base = _ctr_use_base;
 _u_z_base = (_d0_base[2] > 0) ? _d0_base[2] - container_gap : 0;
 _u_lvls_base = (_u_z_base > 0) ? floor(_u_z_base / _box_total_height) : 0;
-_u_layer_cnts = (_u_lvls_base >= 1) ? [for (k = [0 : _u_lvls_base - 1]) _eval_layer_pack(_can_layer_x(k), _can_layer_y(k))[0]] : [0];
+
+function _can_upright_layer_x(k) =
+    let(tx = (container_preset == "Custom") ? container_trap_x : (is_undef(_ctr_can) ? 0 : can_trap_x_top(_ctr_can)))
+    (is_undef(tx) || tx <= _d0_base[0] || _d0_base[2] <= 0)
+    ? (_d0_base[0] - 2 * container_gap)
+    : _d0_base[0] + (tx - _d0_base[0]) * min(1, (k * _box_total_height) / _d0_base[2]) - 2 * container_gap;
+
+function _can_upright_layer_y(k) =
+    let(ty = (container_preset == "Custom") ? container_trap_y : (is_undef(_ctr_can) ? 0 : can_trap_y_top(_ctr_can)))
+    (is_undef(ty) || ty <= _d0_base[1] || _d0_base[2] <= 0)
+    ? (_d0_base[1] - 2 * container_gap)
+    : _d0_base[1] + (ty - _d0_base[1]) * min(1, (k * _box_total_height) / _d0_base[2]) - 2 * container_gap;
+
+_u_layer_cnts = (_u_lvls_base >= 1) ? [for (k = [0 : _u_lvls_base - 1]) _eval_layer_pack(_can_upright_layer_x(k), _can_upright_layer_y(k))[0]] : [0];
 _u_tot_bxs = (_u_lvls_base >= 1) ? _sum_vec(_u_layer_cnts) : 0;
-_u_l0_res = (_u_lvls_base >= 1) ? _eval_layer_pack(_can_layer_x(0), _can_layer_y(0)) : [0, 0, 0, 0, 0, 0, "none"];
+_u_l0_res = (_u_lvls_base >= 1) ? _eval_layer_pack(_can_upright_layer_x(0), _can_upright_layer_y(0)) : [0, 0, 0, 0, 0, 0, "none"];
 
 _as_built_f0 = [_u_tot_bxs, _u_tot_bxs * _num_rnds, _u_l0_res[2], _u_l0_res[3], _u_lvls_base, _u_l0_res[1], 0];
 
@@ -1054,9 +1067,14 @@ _as_built_f2_raw = _fit_current_box_in_dims(_d0_base[1], _d0_base[2], _d0_base[0
 _as_built_f2 = [_as_built_f2_raw[0], _as_built_f2_raw[1], _as_built_f2_raw[2], _as_built_f2_raw[3], _as_built_f2_raw[4], _as_built_f2_raw[5], 2];
 
 _best_as_built_boxes = max(_as_built_f0[0], max(_as_built_f1[0], _as_built_f2[0]));
-_eff_orient = (_as_built_f0[0] == _best_as_built_boxes && _as_built_f0[0] > 0) ? 0
-            : ((_as_built_f1[0] == _best_as_built_boxes && _as_built_f1[0] > 0) ? 1
-            : (_as_built_f2[0] > 0 ? 2 : 0));
+_eff_orient = (_best_as_built_boxes <= 0) ? 0
+            : (container_orientation == 0 && _as_built_f0[0] == _best_as_built_boxes) ? 0
+            : (container_orientation == 1 && _as_built_f1[0] == _best_as_built_boxes) ? 1
+            : (container_orientation == 2 && _as_built_f2[0] == _best_as_built_boxes) ? 2
+            : (_as_built_f1[0] == _best_as_built_boxes) ? 1
+            : (_as_built_f2[0] == _best_as_built_boxes) ? 2
+            : (_as_built_f0[0] == _best_as_built_boxes) ? 0
+            : 0;
 _eff_fit = (_eff_orient == 0) ? _as_built_f0 : ((_eff_orient == 1) ? _as_built_f1 : _as_built_f2);
 
 // Packing counts and placements for as-built configuration
@@ -1344,7 +1362,7 @@ echo("════════════════════════�
 if (container_check) {
     echo(str("──────── Container: ", container_preset, " (As-Built Best: ", can_orientation_name(_eff_orient), ") ────────"));
     echo(str("  Interior envelope: ", _eff_can_x, " x ", _eff_can_y, " x ", _eff_can_z, " mm  (usable: ", _eff_can_x - 2 * container_gap, " x ", _eff_can_y - 2 * container_gap, " x ", _eff_can_z - container_gap, " mm)"));
-    if (can_is_trapezoidal(_ctr_can)) {
+    if (can_is_trapezoidal(_ctr_can) && _eff_orient == 0) {
         echo(str("  Trapezoidal drafted can: top expands to ", _ctr_can_tx, " x ", _ctr_can_ty, " mm"));
         echo(str("  Trapezoidal draft angles: length end = ", can_draft_angle_x(_ctr_can), "°, width side = ", can_draft_angle_y(_ctr_can), "°"));
     }
@@ -3240,11 +3258,21 @@ module _place_desiccant_canister(cand, dims = undef) {
         }
     } else if (cand == "side_y") {
         // Stand upright along side wall: Y is thickness s0 in [0, s0], X is length s1 in [0, s1], Z is height s2 in [0, s2]
-        translate([s1, 0, 0]) rotate([0, 0, 90])
-            dessicant_canister_assembled(raw_d);
+        if (raw_d[0] > raw_d[2]) {
+            translate([s2, s0, 0]) rotate([90, 0, -90])
+                dessicant_canister_assembled(raw_d);
+        } else {
+            translate([s1, 0, 0]) rotate([0, 0, 90])
+                dessicant_canister_assembled(raw_d);
+        }
     } else {
         // Stand upright along end wall (side_x): X is thickness s0 in [0, s0], Y is width s1 in [0, s1], Z is height s2 in [0, s2]
-        dessicant_canister_assembled(raw_d);
+        if (raw_d[1] > raw_d[2]) {
+            translate([0, s2, 0]) rotate([90, 0, 0])
+                dessicant_canister_assembled(raw_d);
+        } else {
+            dessicant_canister_assembled(raw_d);
+        }
     }
 }
 
