@@ -1,0 +1,89 @@
+# ==============================================================================
+# export_config.example.txt — Multi-Combinational Batch Export Configuration
+# ==============================================================================
+# Use this configuration file with export_ammoboxes.py to export multiple
+# cartridges, grid arrangements, latching options, and part sets in one run.
+#
+# Execution Examples:
+#   python3 export_ammoboxes.py -config export_config.example.txt
+#   python3 export_ammoboxes.py -config export_config.example.txt -shelltype "9x19mm"
+#   python3 export_ammoboxes.py -config export_config.example.txt -a 10rx7c --dry-run
+#
+# Precedence Hierarchy:
+#   1. Command-line flags (e.g. -shelltype, -arrangement, --only, --preview, --zip)
+#   2. Configuration file settings (below)
+#   3. OpenSCAD script default parameters
+# ==============================================================================
+
+# Target Cartridge Chamberings
+# Must match names defined in cartridge_db.scad exactly (one per line).
+shelltype = {
+    9x19mm
+    .357 Magnum
+}
+
+# Grid Arrangements (ROWSxCOLS or #rx#c)
+# Rows (along Y) x Columns (along X).
+# Examples: 10rx7c (or 10x7), 10rx8c (or 10x8)
+arrangement = {
+    10rx7c
+    10rx8c
+}
+
+# Packing Pattern: hex, square, or both
+pattern = hex
+
+# Active Sliding Latch Permutations
+# When multiple values are listed in braces, the exporter generates a full
+# combinatorial matrix: with_latches/ and no_latches/ subfolders for each layout.
+locking_latch_enable = {
+    true
+    false
+}
+
+# Parts to Export
+# Available keys:
+#   box_no_backing       - Standard hollowed box body
+#   box_with_backing    - Box body with cavity pockets for enclosed contrast plaque
+#   box_labels          - Standalone debossed text geometry for multi-material bodies
+#   box_backing         - Enclosed contrast backing plaque for transparent shells
+#   lid_pip             - Print-in-place lid with captive sliding dovetail latches
+#   lid_no_backing      - Clean sliding lid without contrast plaque pockets
+#   lid_with_backing    - Sliding lid with cavity pockets for enclosed contrast plaque
+#   lid_labels          - Standalone lid text geometry for multi-material bodies
+#   lid_backing         - Enclosed lid contrast backing plaque for transparent shells
+#   latches_plated      - Standalone pair of sliding dovetail latches flat on build plate
+#   latches_multimaterial - Latches positioned in lid track for multi-material slicing
+#   stacking_lip        - Dual-sided snap-in stacking lip perimeter insert
+#   lapping_cartridge   - Drill-mountable mandrel tool for sandpaper bore smoothing
+output = {
+    box_no_backing
+    lid_pip
+    stacking_lip
+}
+
+# Render 1080p 3D Assembly Preview Image (<config>.png outside .zip in parent folder)
+preview = true
+
+# Automatically crop excess background whitespace around preview images (default: true, padding: 30)
+# crop_preview = true
+# crop_padding = 30
+
+# Bundle each exported configuration folder into a standalone .zip archive
+zip = true
+
+# Overwrite existing files on disk instead of skipping them (alias for -overwrite / -f)
+# overwrite = true
+
+# Delete uncompressed STL files and source folder after verifying archive integrity
+# Leaves only <config>.zip and <config>.png in the parent folder
+# delete_after_zip = true
+
+# ------------------------------------------------------------------------------
+# Optional OpenSCAD Parameter Overrides
+# ------------------------------------------------------------------------------
+# Any valid variable in ammo_box.scad can be assigned as a scalar override:
+# layer_height = 0.20
+# box_bottom_thickness = 2.0
+# lid_rail_style = half
+# container_preset = HF Plastic 30 Cal
