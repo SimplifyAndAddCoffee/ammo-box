@@ -1056,6 +1056,47 @@ function _fit_current_box_in_dims(Lx, Ly, Lz) =
 _d0_base = _ctr_use_base;
 _u_z_base = (_d0_base[2] > 0) ? _d0_base[2] - container_gap : 0;
 _u_lvls_base = (_u_z_base > 0) ? floor(_u_z_base / _box_total_height) : 0;
+_u_layer_cnts = (_u_lvls_base >= 1) ? [for (k = [0 : _u_lvls_base - 1]) _eval_layer_pack(_can_layer_x(k), _can_layer_y(k))[0]] : [0];
+_u_tot_bxs = (_u_lvls_base >= 1) ? _sum_vec(_u_layer_cnts) : 0;
+_u_l0_res = (_u_lvls_base >= 1) ? _eval_layer_pack(_can_layer_x(0), _can_layer_y(0)) : [0, 0, 0, 0, 0, 0, "none"];
+
+_as_built_f0 = [_u_tot_bxs, _u_tot_bxs * _num_rnds, _u_l0_res[2], _u_l0_res[3], _u_lvls_base, _u_l0_res[1], 0];
+
+_as_built_f1_raw = _fit_current_box_in_dims(_d0_base[0], _d0_base[2], _d0_base[1]);
+_as_built_f1 = [_as_built_f1_raw[0], _as_built_f1_raw[1], _as_built_f1_raw[2], _as_built_f1_raw[3], _as_built_f1_raw[4], _as_built_f1_raw[5], 1];
+
+function _sum_vec(v, i = 0) = i >= len(v) ? 0 : v[i] + _sum_vec(v, i + 1);
+
+// Evaluate fitment of CURRENT AS-BUILT BOX in container dimensions [Lx, Ly, Lz]
+function _fit_current_box_in_dims(Lx, Ly, Lz) =
+    let(ux = Lx - 2 * container_gap,
+        uy = Ly - 2 * container_gap,
+        uz = (Lz > 0) ? Lz - container_gap : 0,
+        lvls = (uz > 0) ? floor(uz / _box_total_height) : 0)
+    (lvls < 1 || ux <= 0 || uy <= 0) ? [0, 0, 0, 0, 0, 0]
+    : let(
+        // Rot = 0: box width along X, box depth along Y
+        nx0 = _pk_n(ux, _box_width, _box_width - _nest_depth + container_gap),
+        ny0 = _pk_n(uy, _box_depth, _box_depth + container_gap),
+        cnt0 = nx0 * ny0,
+        
+        // Rot = 90: box depth along X, box width along Y
+        nx90 = _pk_n(ux, _box_depth, _box_depth + container_gap),
+        ny90 = _pk_n(uy, _box_width, _box_width - _nest_depth + container_gap),
+        cnt90 = nx90 * ny90,
+        
+        best_rot = (cnt90 > cnt0) ? 90 : 0,
+        best_nx  = (best_rot == 0) ? nx0 : nx90,
+        best_ny  = (best_rot == 0) ? ny0 : ny90,
+        best_cnt = best_nx * best_ny,
+        tot_rds  = best_cnt * lvls * _num_rnds
+    )
+    [best_cnt * lvls, tot_rds, best_nx, best_ny, lvls, best_rot];
+
+// ── Multi-Orientation Evaluation for As-Built Box ──
+_d0_base = _ctr_use_base;
+_u_z_base = (_d0_base[2] > 0) ? _d0_base[2] - container_gap : 0;
+_u_lvls_base = (_u_z_base > 0) ? floor(_u_z_base / _box_total_height) : 0;
 
 function _can_upright_layer_x(k) =
     let(tx = (container_preset == "Custom") ? container_trap_x : (is_undef(_ctr_can) ? 0 : can_trap_x_top(_ctr_can)))
