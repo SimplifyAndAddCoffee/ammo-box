@@ -93,10 +93,6 @@ Active sliding latches on both sides lock the lid to the box body:
 
 ### Guaranteed Wall Spacing & Rim Handling
 - **Optimal Packing for Shotshells & Rimmed Rounds**: Cartridges sit nose-down in the box with their case heads and rims resting at the top inside the hollow lid cavity. The cell inscriber equation governs spacing:
-  ```text
-  _cell_insc_r = max(_governing_r, _hole_r + box_inner_wall_thickness / 2)
-  ```
-  $$\text{pitch}_{\text{cell}} = 2 \cdot \max\left(r_{\text{governing}}, r_{\text{hole}} + \frac{t_{\text{inner wall}}}{2}\right)$$
   - **Inter-Bore Webbing**: The physical plastic webbing between pocket bores inside the box is determined by the main cartridge body radius (`_hole_r`). Because cartridge rims are already wider than the body (e.g. 12 Gauge rims at $22.73\,\text{mm}$ are $1.14\,\text{mm}$ wider than the $21.59\,\text{mm}$ base), spacing by the rim boundary naturally yields a solid $>1.1\,\text{mm}$ structural plastic web between bores without charging for inner wall thickness on top of the rim.
   - **Outer Rim Clearance (`cavity_side_clearance`)**: The outer box and lid sidewalls clear the outermost rim edges by `cavity_side_clearance` (applied outside `_governing_r`), guaranteeing the tightest possible packing while ensuring rims never rub against interior walls.
 - **Rim Counterbores**: Rimmed rounds sit recessed into counterbored pockets so cartridge rims rest flush with the pocket deck, keeping overall box height compact and headspace uniform.
